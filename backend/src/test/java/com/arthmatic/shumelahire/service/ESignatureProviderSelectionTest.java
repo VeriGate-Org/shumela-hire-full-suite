@@ -22,7 +22,8 @@ class ESignatureProviderSelectionTest {
     // Registered as component classes, not @Bean methods, so the class-level
     // @ConditionalOnProperty on each implementation is actually evaluated.
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-        .withUserConfiguration(StubDependencies.class, LocalESignatureService.class, DocuSignService.class);
+        .withUserConfiguration(StubDependencies.class, LocalESignatureService.class, DocuSignService.class,
+            KofaxSignDocService.class);
 
     @Test
     void defaultsToTheSimulatedProvider() {
@@ -31,6 +32,7 @@ class ESignatureProviderSelectionTest {
             assertThat(context.getBeansOfType(ESignatureService.class)).hasSize(1);
             assertThat(context).hasSingleBean(LocalESignatureService.class);
             assertThat(context).doesNotHaveBean(DocuSignService.class);
+            assertThat(context).doesNotHaveBean(KofaxSignDocService.class);
         });
     }
 
@@ -39,6 +41,7 @@ class ESignatureProviderSelectionTest {
         runner.withPropertyValues("esignature.provider=local").run(context -> {
             assertThat(context).hasSingleBean(LocalESignatureService.class);
             assertThat(context).doesNotHaveBean(DocuSignService.class);
+            assertThat(context).doesNotHaveBean(KofaxSignDocService.class);
         });
     }
 
@@ -55,6 +58,22 @@ class ESignatureProviderSelectionTest {
             assertThat(context.getBeansOfType(ESignatureService.class)).hasSize(1);
             assertThat(context).hasSingleBean(DocuSignService.class);
             assertThat(context).doesNotHaveBean(LocalESignatureService.class);
+            assertThat(context).doesNotHaveBean(KofaxSignDocService.class);
+        });
+    }
+
+    @Test
+    void kofaxProviderSelectsTheRealImplementation() {
+        runner.withPropertyValues(
+            "esignature.provider=kofax",
+            "kofax.base-url=https://signdoc.idc.example/signdoc",
+            "kofax.username=svc-shumelahire",
+            "kofax.password=secret"
+        ).run(context -> {
+            assertThat(context.getBeansOfType(ESignatureService.class)).hasSize(1);
+            assertThat(context).hasSingleBean(KofaxSignDocService.class);
+            assertThat(context).doesNotHaveBean(LocalESignatureService.class);
+            assertThat(context).doesNotHaveBean(DocuSignService.class);
         });
     }
 

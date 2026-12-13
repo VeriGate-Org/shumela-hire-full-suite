@@ -36,6 +36,7 @@ s3:
 # 'local'    — simulated provider, no credentials needed, signatures are NOT legally binding
 # 'docusign' — real provider; deployed environments resolve the credentials below from
 #              the DocuSign secret (DOCUSIGN_SECRET_ARN), not from these defaults
+# 'kofax'    — real provider; talks to a Kofax SignDoc v8 REST deployment
 esignature:
   provider: ${ESIGNATURE_PROVIDER:local}
 
@@ -49,6 +50,13 @@ docusign:
   webhook-hmac-key: ${DOCUSIGN_WEBHOOK_HMAC_KEY:}
   private-key: ${DOCUSIGN_PRIVATE_KEY:}
   auth-server: ${DOCUSIGN_AUTH_SERVER:https://account-d.docusign.com}
+
+# Kofax SignDoc Configuration (only read when esignature.provider=kofax)
+kofax:
+  base-url: ${KOFAX_BASE_URL:}
+  username: ${KOFAX_USERNAME:}
+  password: ${KOFAX_PASSWORD:}
+  webhook-auth-token: ${KOFAX_WEBHOOK_AUTH_TOKEN:}
 
 # Data Residency
 data-residency:

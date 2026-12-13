@@ -195,7 +195,19 @@ public class ESignatureController {
     // ==================== Webhook ====================
 
     @PostMapping("/webhook")
-    public ResponseEntity<Void> handleWebhook(@RequestBody Map<String, Object> event) {
+    public ResponseEntity<Void> handleWebhook(
+            @RequestBody Map<String, Object> event,
+            @RequestHeader HttpHeaders requestHeaders) {
+        // HttpHeaders is case-insensitive on lookup; a plain Map<String,String> is not,
+        // and provider webhook senders don't agree on the case of their auth header.
+        Map<String, String> headers = new java.util.HashMap<>();
+        requestHeaders.forEach((name, values) -> {
+            if (!values.isEmpty()) headers.put(name.toLowerCase(), values.get(0));
+        });
+
+        if (!eSignatureService.verifyWebhookSignature(headers, event)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
         eSignatureService.handleWebhookEvent(event);
         return ResponseEntity.ok().build();
     }
