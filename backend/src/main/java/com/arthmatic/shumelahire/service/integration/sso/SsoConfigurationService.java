@@ -9,8 +9,10 @@ import com.arthmatic.shumelahire.service.AuditLogService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestTemplate;
 
 import java.util.HashMap;
 import java.util.List;
@@ -28,6 +30,8 @@ public class SsoConfigurationService {
 
     @Autowired
     private AuditLogService auditLogService;
+
+    private final RestTemplate restTemplate = new RestTemplate();
 
     @Transactional(readOnly = true)
     public List<SsoConfiguration> getAllConfigurations() {
@@ -119,73 +123,91 @@ public class SsoConfigurationService {
     }
 
     /**
-     * Test SSO connection - mock implementation that returns success with sample endpoints.
+     * Test SSO connection — makes a real HTTP call to the provider's discovery/metadata
+     * endpoint and reports honest success/failure. Previously this fabricated plausible-looking
+     * endpoint URLs and always returned {@code success: true} without ever touching the network;
+     * an administrator using the screen believed a connection had been verified when nothing had
+     * been checked. See {@code shumelahire-sso-and-mocks} for the full history.
      */
     public SsoTestResult testConnection(String id) {
         SsoConfiguration config = ssoConfigurationRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("SSO configuration not found with id: " + id));
 
-        Map<String, String> discoveredEndpoints = new HashMap<>();
-
-        switch (config.getProvider()) {
-            case AZURE_AD:
-                String tenantId = config.getTenantIdentifier() != null ? config.getTenantIdentifier() : "common";
-                discoveredEndpoints.put("authorization_endpoint",
-                        "https://login.microsoftonline.com/" + tenantId + "/oauth2/v2.0/authorize");
-                discoveredEndpoints.put("token_endpoint",
-                        "https://login.microsoftonline.com/" + tenantId + "/oauth2/v2.0/token");
-                discoveredEndpoints.put("userinfo_endpoint",
-                        "https://graph.microsoft.com/oidc/userinfo");
-                discoveredEndpoints.put("jwks_uri",
-                        "https://login.microsoftonline.com/" + tenantId + "/discovery/v2.0/keys");
-                discoveredEndpoints.put("end_session_endpoint",
-                        "https://login.microsoftonline.com/" + tenantId + "/oauth2/v2.0/logout");
-                break;
-
-            case OKTA:
-                String oktaDomain = config.getDiscoveryUrl() != null ? config.getDiscoveryUrl() : "https://dev-example.okta.com";
-                discoveredEndpoints.put("authorization_endpoint",
-                        oktaDomain + "/oauth2/v1/authorize");
-                discoveredEndpoints.put("token_endpoint",
-                        oktaDomain + "/oauth2/v1/token");
-                discoveredEndpoints.put("userinfo_endpoint",
-                        oktaDomain + "/oauth2/v1/userinfo");
-                discoveredEndpoints.put("jwks_uri",
-                        oktaDomain + "/oauth2/v1/keys");
-                break;
-
-            case ON_PREM_AD:
-                String adfsUrl = config.getDiscoveryUrl() != null ? config.getDiscoveryUrl() : "https://adfs.example.com";
-                discoveredEndpoints.put("federation_metadata",
-                        adfsUrl + "/FederationMetadata/2007-06/FederationMetadata.xml");
-                discoveredEndpoints.put("adfs_token_endpoint",
-                        adfsUrl + "/adfs/oauth2/token");
-                discoveredEndpoints.put("adfs_authorize_endpoint",
-                        adfsUrl + "/adfs/oauth2/authorize");
-                break;
-
-            case CUSTOM_SAML:
-                discoveredEndpoints.put("sso_service_url",
-                        "https://idp.example.com/saml2/sso");
-                discoveredEndpoints.put("slo_service_url",
-                        "https://idp.example.com/saml2/slo");
-                discoveredEndpoints.put("metadata_url",
-                        "https://idp.example.com/saml2/metadata");
-                break;
-        }
-
-        SsoTestResult result = new SsoTestResult(
-                true,
-                "Connection test successful for " + config.getProvider() + " provider '" + config.getDisplayName() + "'. "
-                        + discoveredEndpoints.size() + " endpoints discovered.",
-                discoveredEndpoints
-        );
+        SsoTestResult result = probeConnection(config);
 
         auditLogService.logSystemAction("TEST_CONNECTION", "SSO_CONFIGURATION",
-                "Tested SSO configuration: " + config.getDisplayName() + " (id=" + id + ", provider=" + config.getProvider() + ", success=true)");
-        logger.info("Tested SSO configuration: {} (id={}, success=true)", config.getDisplayName(), id);
+                "Tested SSO configuration: " + config.getDisplayName() + " (id=" + id + ", provider=" + config.getProvider() + ", success=" + result.isSuccess() + ")");
+        logger.info("Tested SSO configuration: {} (id={}, success={})", config.getDisplayName(), id, result.isSuccess());
 
         return result;
+    }
+
+    /**
+     * Azure AD and Okta are real OIDC providers with a standard well-known discovery document —
+     * fetch it and report the endpoints it actually advertises. On-prem AD (ADFS) and custom SAML
+     * have no universal well-known convention this codebase can assume, so they're only probed
+     * when an admin has supplied a discovery/metadata URL explicitly; absent that, this fails
+     * honestly rather than fabricating a URL nobody configured.
+     */
+    private SsoTestResult probeConnection(SsoConfiguration config) {
+        String discoveryUrl = resolveDiscoveryUrl(config);
+        if (discoveryUrl == null) {
+            return new SsoTestResult(false,
+                    "No discovery URL is configured for provider " + config.getProvider()
+                            + " — set one before testing the connection.",
+                    new HashMap<>());
+        }
+
+        try {
+            ResponseEntity<Map> response = restTemplate.getForEntity(discoveryUrl, Map.class);
+            if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
+                return new SsoTestResult(false,
+                        "Discovery endpoint " + discoveryUrl + " returned " + response.getStatusCode(),
+                        new HashMap<>());
+            }
+
+            Map<String, String> discoveredEndpoints = new HashMap<>();
+            response.getBody().forEach((key, value) -> {
+                if (value instanceof String stringValue) {
+                    discoveredEndpoints.put(String.valueOf(key), stringValue);
+                }
+            });
+
+            return new SsoTestResult(true,
+                    "Connection test successful for " + config.getProvider() + " provider '" + config.getDisplayName() + "'. "
+                            + discoveredEndpoints.size() + " endpoints discovered.",
+                    discoveredEndpoints);
+        } catch (Exception e) {
+            logger.warn("SSO connection test failed for {} ({}): {}", config.getDisplayName(), discoveryUrl, e.getMessage());
+            return new SsoTestResult(false, "Connection test failed: " + e.getMessage(), new HashMap<>());
+        }
+    }
+
+    private String resolveDiscoveryUrl(SsoConfiguration config) {
+        switch (config.getProvider()) {
+            case AZURE_AD:
+                String tenantId = config.getTenantIdentifier() != null && !config.getTenantIdentifier().isBlank()
+                        ? config.getTenantIdentifier() : "common";
+                return "https://login.microsoftonline.com/" + tenantId + "/v2.0/.well-known/openid-configuration";
+
+            case OKTA:
+                if (config.getDiscoveryUrl() == null || config.getDiscoveryUrl().isBlank()) {
+                    return null;
+                }
+                String oktaDomain = config.getDiscoveryUrl().replaceAll("/+$", "");
+                return oktaDomain.endsWith("/.well-known/openid-configuration")
+                        ? oktaDomain
+                        : oktaDomain + "/.well-known/openid-configuration";
+
+            case ON_PREM_AD:
+            case CUSTOM_SAML:
+                return (config.getDiscoveryUrl() == null || config.getDiscoveryUrl().isBlank())
+                        ? null
+                        : config.getDiscoveryUrl();
+
+            default:
+                return null;
+        }
     }
 
     /**

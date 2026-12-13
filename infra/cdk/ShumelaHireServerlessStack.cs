@@ -417,6 +417,7 @@ public class ShumelaHireServerlessStack : Stack
             ["ComplianceExpiries"] = ("cron(0 7 ? * MON *)", "Weekly scan for upcoming compliance expiries", true),
             ["SageSync"] = ("rate(5 minutes)", "Run Sage sync schedules that have fallen due", true),
             ["LeaveEscalation"] = ("cron(0 8 ? * MON-FRI *)", "Escalate leave requests waiting on approval", true),
+            ["RequisitionEscalation"] = ("cron(0 8 * * ? *)", "Escalate stale pending-executive-approval requisitions into the HC team", true),
             ["LeaveCarryForward"] = ("cron(0 1 1 1 ? *)", "Annual leave carry-forward processing", true),
             ["CertificationRenewal"] = ("cron(0 6 * * ? *)", "Warn on certifications about to expire", true),
 

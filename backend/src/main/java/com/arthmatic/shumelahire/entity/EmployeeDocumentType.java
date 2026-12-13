@@ -19,6 +19,8 @@ public enum EmployeeDocumentType {
     EXIT_INTERVIEW("Exit Interview"),
     CLEARANCE("Clearance"),
     BENEFITS_ENROLLMENT("Benefits Enrollment"),
+    BURSARY_OBLIGATION("Bursary Obligation Letter"),
+    RELOCATION_OBLIGATION("Relocation Obligation Letter"),
     OTHER("Other");
 
     private final String displayName;

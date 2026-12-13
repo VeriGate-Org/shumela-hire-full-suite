@@ -250,6 +250,40 @@ public class OfferService {
     return savedOffer;
   }
 
+  /**
+   * Record a change made to an offer after it has already moved past the normal edit window.
+   *
+   * <p>{@code OfferStatus.canBeEdited()} only permits {@code DRAFT}/{@code UNDER_NEGOTIATION} —
+   * there was no path at all, logged or otherwise, to change an {@code APPROVED} or later offer.
+   * This mirrors the shape of IDC's own Talent Acquisition Template Section D (aspect / reason /
+   * signatures / date, all free text), which is why it records a described change rather than
+   * reflecting over arbitrary {@link Offer} fields to mutate them.
+   */
+  public Offer amend(String id, String aspect, String before, String after, String reason,
+                      String actorUserId, String actorName) {
+    Offer offer = getOfferOrThrow(id);
+
+    if (offer.getStatus().canBeEdited()) {
+      throw new RuntimeException(
+          "Offer can still be edited normally in status " + offer.getStatus()
+              + " — use the normal update endpoint instead of amend()");
+    }
+
+    offer.recordAmendment(new OfferAmendment(aspect, before, after, reason, actorUserId, actorName));
+    offer.setUpdatedBy(actorUserId);
+
+    Offer savedOffer = offerRepository.save(offer);
+
+    auditLogService.logUserAction(
+        actorUserId,
+        "OFFER_AMENDED",
+        "Offer", savedOffer.getId(),
+        String.format("Offer %s amended post-approval — %s: '%s' -> '%s'. Reason: %s",
+            offer.getOfferNumber(), aspect, before, after, reason));
+
+    return savedOffer;
+  }
+
   public Offer sendOffer(String id, String sentBy) {
     Offer offer = getOfferOrThrow(id);
 

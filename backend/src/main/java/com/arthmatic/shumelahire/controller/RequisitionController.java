@@ -16,7 +16,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.util.Map;
 import java.util.Optional;
 
 @RestController
@@ -107,6 +110,36 @@ public class RequisitionController {
                                               @RequestBody Requisition requisition) {
         return ResponseEntity.ok(requisitionService.update(
                 id, requisition, actorResolver.userId(authentication).orElse(null)));
+    }
+
+    /** Attach a job profile document to the requisition. One file per requisition. */
+    @PostMapping("/{id}/job-profile")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    public ResponseEntity<?> attachJobProfile(Authentication authentication, @PathVariable String id,
+                                              @RequestParam("file") MultipartFile file) {
+        try {
+            Requisition requisition = requisitionService.attachJobProfile(
+                    id, file, actorResolver.userId(authentication).orElse(null));
+            return ResponseEntity.ok(requisition);
+        } catch (IOException e) {
+            return ResponseEntity.internalServerError().body(Map.of("error", "Failed to store job profile document"));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /** A signed URL to download the attached job profile document. */
+    @GetMapping("/{id}/job-profile")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    public ResponseEntity<?> getJobProfile(@PathVariable String id) {
+        try {
+            String url = requisitionService.getJobProfileDownloadUrl(id);
+            return ResponseEntity.ok(Map.of("url", url));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
     @DeleteMapping("/{id}")

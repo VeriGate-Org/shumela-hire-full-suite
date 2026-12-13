@@ -7,6 +7,8 @@ import jakarta.validation.constraints.DecimalMin;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Offer extends TenantAwareEntity {
@@ -141,6 +143,12 @@ public class Offer extends TenantAwareEntity {
     private LocalDateTime rejectedAt;
 
     private String rejectionReason;
+
+    /**
+     * Changes made to this offer after it had already moved past {@link OfferStatus#canBeEdited()}.
+     * Empty until the offer's first post-approval amendment.
+     */
+    private List<OfferAmendment> amendmentHistory = new ArrayList<>();
 
     // Negotiation Details
     private Integer negotiationRounds = 0;
@@ -773,6 +781,22 @@ public class Offer extends TenantAwareEntity {
 
     public void setRejectionReason(String rejectionReason) {
         this.rejectionReason = rejectionReason;
+    }
+
+    public List<OfferAmendment> getAmendmentHistory() {
+        return amendmentHistory;
+    }
+
+    public void setAmendmentHistory(List<OfferAmendment> amendmentHistory) {
+        this.amendmentHistory = amendmentHistory != null ? amendmentHistory : new ArrayList<>();
+    }
+
+    /** Append an amendment, tolerating a null list on legacy records. */
+    public void recordAmendment(OfferAmendment amendment) {
+        if (this.amendmentHistory == null) {
+            this.amendmentHistory = new ArrayList<>();
+        }
+        this.amendmentHistory.add(amendment);
     }
 
     public Integer getNegotiationRounds() {

@@ -170,6 +170,26 @@ public class OfferController {
         }
     }
 
+    // Amend offer post-approval — the TA Template's Section D (aspect / reason / signatures / date)
+    @PostMapping("/{id}/amend")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER')")
+    public ResponseEntity<?> amendOffer(
+            @PathVariable String id,
+            @RequestBody Map<String, String> request,
+            Authentication authentication) {
+        try {
+            String userId = resolveUserId(authentication);
+            String userName = authentication != null ? authentication.getName() : null;
+            Offer offer = offerService.amend(id,
+                    request.get("aspect"), request.get("before"), request.get("after"), request.get("reason"),
+                    userId, userName);
+            return ResponseEntity.ok(offer);
+        } catch (RuntimeException e) {
+            log.error("Failed to amend offer {}: {}", id, e.getMessage(), e);
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     // Send offer
     @PostMapping("/{id}/send")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")

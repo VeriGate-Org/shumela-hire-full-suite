@@ -13,6 +13,7 @@ import com.arthmatic.shumelahire.entity.User;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.DocumentDataRepository;
 import com.arthmatic.shumelahire.service.ApplicantService;
+import com.arthmatic.shumelahire.service.ApplicationDocumentService;
 import com.arthmatic.shumelahire.service.ApplicationService;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -21,7 +22,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -46,17 +49,20 @@ public class ApplicationController {
     private final ApplicantDataRepository applicantRepository;
     private final ApplicantService applicantService;
     private final ActorResolver actorResolver;
+    private final ApplicationDocumentService applicationDocumentService;
 
     public ApplicationController(ApplicationService applicationService,
                                  DocumentDataRepository documentRepository,
                                  ApplicantDataRepository applicantRepository,
                                  ApplicantService applicantService,
-                                 ActorResolver actorResolver) {
+                                 ActorResolver actorResolver,
+                                 ApplicationDocumentService applicationDocumentService) {
         this.applicationService = applicationService;
         this.documentRepository = documentRepository;
         this.applicantRepository = applicantRepository;
         this.actorResolver = actorResolver;
         this.applicantService = applicantService;
+        this.applicationDocumentService = applicationDocumentService;
     }
 
     /**
@@ -397,9 +403,15 @@ public class ApplicationController {
     /**
      * Get documents for an application
      * GET /api/applications/{id}/documents
+     *
+     * <p>Scoped by {@code requisitionAccess}: a hiring manager may only list documents for an
+     * application that sits under a requisition they are named on. Previously this was gated by
+     * role alone, so any {@code HIRING_MANAGER} could list — and, once the endpoints below existed,
+     * download — any candidate's documents system-wide.
      */
     @GetMapping("/{id}/documents")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER') "
+            + "or @requisitionAccess.maySeeApplicationDocuments(authentication, #id)")
     public ResponseEntity<?> getApplicationDocuments(@PathVariable String id) {
         try {
             List<DocumentResponse> documents = documentRepository.findByApplicationId(id)
@@ -409,6 +421,59 @@ public class ApplicationController {
             return ResponseEntity.ok(documents);
         } catch (Exception e) {
             logger.error("Error getting documents for application {}", id, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ErrorResponse("Internal server error"));
+        }
+    }
+
+    /**
+     * Download one application document's actual bytes.
+     * GET /api/applications/{id}/documents/{documentId}/download
+     *
+     * <p>Did not exist before this — {@link #getApplicationDocuments} returns metadata only, there
+     * was no endpoint anywhere that served the file itself for an application-linked document.
+     */
+    @GetMapping("/{id}/documents/{documentId}/download")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER') "
+            + "or @requisitionAccess.maySeeApplicationDocuments(authentication, #id)")
+    public ResponseEntity<?> downloadApplicationDocument(@PathVariable String id, @PathVariable String documentId) {
+        try {
+            byte[] bytes = applicationDocumentService.downloadDocument(id, documentId);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment")
+                    .body(bytes);
+        } catch (IllegalArgumentException e) {
+            logger.warn("Failed to download document {} for application {}: {}", documentId, id, e.getMessage());
+            return ResponseEntity.notFound().build();
+        } catch (Exception e) {
+            logger.error("Error downloading document {} for application {}", documentId, id, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ErrorResponse("Internal server error"));
+        }
+    }
+
+    /**
+     * Download several of an application's documents as one zip.
+     * POST /api/applications/{id}/documents/bulk-download
+     *
+     * <p>Mirrors {@code EmployeeController.bulkDownloadDocuments} / {@code
+     * EmployeeDocumentService.bulkDownloadAsZip} — the only zip-generation code in the codebase
+     * before this, built for employee documents, never for CVs.
+     */
+    @PostMapping("/{id}/documents/bulk-download")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER') "
+            + "or @requisitionAccess.maySeeApplicationDocuments(authentication, #id)")
+    public ResponseEntity<?> bulkDownloadApplicationDocuments(@PathVariable String id,
+                                                               @RequestBody List<String> documentIds) {
+        try {
+            byte[] zip = applicationDocumentService.bulkDownloadAsZip(id, documentIds);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"documents.zip\"")
+                    .body(zip);
+        } catch (Exception e) {
+            logger.error("Error bulk downloading documents for application {}", id, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ErrorResponse("Internal server error"));
         }

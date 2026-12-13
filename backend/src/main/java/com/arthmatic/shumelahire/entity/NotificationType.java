@@ -35,6 +35,9 @@ public enum NotificationType {
     SYSTEM_UPDATE("System Update", "System has been updated", "🆙", "SYSTEM", "bg-blue-100 text-blue-800"),
     SYSTEM_ALERT("System Alert", "System alert notification", "⚠️", "SYSTEM", "bg-red-100 text-red-800"),
     
+    // Requisition notifications
+    REQUISITION_ESCALATED("Requisition Escalated", "Requisition escalated after waiting too long on executive approval", "🚨", "REQUISITION", "bg-red-100 text-red-800"),
+
     // Pipeline notifications
     PIPELINE_STAGE_CHANGED("Stage Changed", "Application stage has changed", "🔄", "PIPELINE", "bg-purple-100 text-purple-800"),
     PIPELINE_STALLED("Pipeline Stalled", "Application pipeline has stalled", "⏸️", "PIPELINE", "bg-yellow-100 text-yellow-800"),
@@ -112,8 +115,8 @@ public enum NotificationType {
     }
 
     public boolean isUrgent() {
-        return this == INTERVIEW_REMINDER || this == OFFER_EXPIRED || 
-               this == SYSTEM_ALERT || this == TASK_DUE;
+        return this == INTERVIEW_REMINDER || this == OFFER_EXPIRED ||
+               this == SYSTEM_ALERT || this == TASK_DUE || this == REQUISITION_ESCALATED;
     }
 
     public boolean requiresAction() {

@@ -121,6 +121,11 @@ job-boards:
     mode: ${CAREER_JUNCTION_MODE:live}
     api-key: ${CAREER_JUNCTION_API_KEY:}
     partner-id: ${CAREER_JUNCTION_PARTNER_ID:}
+  # Scaffold only — needs IDC's real site/list and the existing microsoft.enabled=true (below)
+  # to do anything; reuses the same Microsoft Graph config Outlook/Teams already use.
+  sharepoint:
+    site-id: ${SHAREPOINT_SITE_ID:}
+    list-id: ${SHAREPOINT_LIST_ID:}
 
 # LinkedIn Social Posting (company page)
 linkedin:

@@ -96,6 +96,8 @@ public class OfferItem {
     private String rejectedBy;
     private String rejectedAt;
     private String rejectionReason;
+    /** Post-approval amendment log, serialised as JSON. Null on offers never amended. */
+    private String amendmentHistoryJson;
     private Integer negotiationRounds;
     private String lastNegotiationAt;
     private String negotiationNotes;
@@ -352,6 +354,9 @@ public class OfferItem {
 
     public String getRejectionReason() { return rejectionReason; }
     public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
+
+    public String getAmendmentHistoryJson() { return amendmentHistoryJson; }
+    public void setAmendmentHistoryJson(String amendmentHistoryJson) { this.amendmentHistoryJson = amendmentHistoryJson; }
 
     public Integer getNegotiationRounds() { return negotiationRounds; }
     public void setNegotiationRounds(Integer negotiationRounds) { this.negotiationRounds = negotiationRounds; }

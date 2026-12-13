@@ -7,6 +7,7 @@ public enum JobBoardType {
     INDEED("Indeed", true),
     PNET("PNet", true),
     CAREER_JUNCTION("CareerJunction", true),
+    SHAREPOINT("SharePoint", true),
     CUSTOM("Custom", false);
 
     private final String displayName;

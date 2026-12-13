@@ -16,8 +16,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -41,6 +44,9 @@ public class RequisitionService {
 
     @Autowired
     private RequisitionDataRepository requisitionRepository;
+
+    @Autowired
+    private StorageService storageService;
 
     @Autowired
     private DelegationMatrixService delegationMatrixService;
@@ -113,6 +119,7 @@ public class RequisitionService {
         addAmountChange(changes, "salary ceiling", existing.getSalaryMax(), updated.getSalaryMax());
         addChange(changes, "description", existing.getDescription(), updated.getDescription());
         addChange(changes, "justification", existing.getJustification(), updated.getJustification());
+        addChange(changes, "hiring manager", existing.getHiringManagerId(), updated.getHiringManagerId());
 
         existing.setJobTitle(updated.getJobTitle());
         existing.setDepartment(updated.getDepartment());
@@ -122,6 +129,7 @@ public class RequisitionService {
         existing.setSalaryMax(updated.getSalaryMax());
         existing.setDescription(updated.getDescription());
         existing.setJustification(updated.getJustification());
+        existing.setHiringManagerId(updated.getHiringManagerId());
 
         Requisition saved = requisitionRepository.save(existing);
 
@@ -130,6 +138,46 @@ public class RequisitionService {
                         ? "Requisition amended: no field values changed"
                         : "Requisition amended: " + String.join("; ", changes));
         return saved;
+    }
+
+    /**
+     * Attach a job profile document to a requisition. One file per requisition, no version
+     * history — the two fields it writes are the honest minimal shape for that, rather than a new
+     * document-attachment subsystem.
+     *
+     * <p>Attached at the requisition rather than the job posting: a requisition exists first in
+     * the flow, and {@code JobPosting.getRequisitionId()} already links back to it, so attaching
+     * here avoids duplicating storage for the same document.
+     */
+    public Requisition attachJobProfile(String id, MultipartFile file, String actorUserId) throws IOException {
+        Requisition requisition = requisitionRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Requisition not found: " + id));
+
+        String key = storageService.store(file, "job-profiles");
+        requisition.setJobProfileDocumentKey(key);
+        requisition.setJobProfileDocumentFilename(file.getOriginalFilename());
+
+        Requisition saved = requisitionRepository.save(requisition);
+
+        audit(actorUserId, "REQUISITION_JOB_PROFILE_ATTACHED", id,
+                "Job profile attached: " + file.getOriginalFilename());
+        return saved;
+    }
+
+    /**
+     * A signed URL to the attached job profile document. Unlike a CV, this is a low-sensitivity
+     * internal template document rather than personal data, so the signed-URL convenience
+     * convention ({@code EmployeeController}'s precedent) fits here where it would not for a CV.
+     */
+    public String getJobProfileDownloadUrl(String id) {
+        Requisition requisition = requisitionRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Requisition not found: " + id));
+
+        if (requisition.getJobProfileDocumentKey() == null) {
+            throw new IllegalArgumentException("Requisition " + id + " has no job profile document attached");
+        }
+
+        return storageService.generateSignedUrl(requisition.getJobProfileDocumentKey(), Duration.ofMinutes(15));
     }
 
     public void delete(String id) {

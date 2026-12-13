@@ -110,8 +110,8 @@ class OfferAuthorisationTest {
         Set<String> urlRule = urlRuleRoles(read(CONFIGS.get(0)));
         List<Set<String>> annotations = annotationRoles(read(CONTROLLER));
 
-        assertEquals(26, annotations.size(),
-                "expected twenty-six guarded endpoints — an unguarded one would be worse "
+        assertEquals(27, annotations.size(),
+                "expected twenty-seven guarded endpoints — an unguarded one would be worse "
                         + "than a mismatched one");
 
         for (int i = 0; i < annotations.size(); i++) {

@@ -4,11 +4,16 @@ import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.NegotiationStatus;
 import com.arthmatic.shumelahire.dto.OfferSummaryResponse;
 import com.arthmatic.shumelahire.entity.Offer;
+import com.arthmatic.shumelahire.entity.OfferAmendment;
 import com.arthmatic.shumelahire.entity.OfferStatus;
 import com.arthmatic.shumelahire.entity.OfferType;
 import com.arthmatic.shumelahire.repository.OfferDataRepository;
 import com.arthmatic.shumelahire.repository.dynamo.items.OfferItem;
 import com.arthmatic.shumelahire.service.DataEncryptionService;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -43,6 +48,9 @@ public class DynamoOfferRepository extends DynamoRepository<OfferItem, Offer>
         implements OfferDataRepository {
 
     private static final DateTimeFormatter ISO_FMT = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+
+    private static final ObjectMapper MAPPER = new ObjectMapper()
+            .registerModule(new JavaTimeModule());
 
     private final DataEncryptionService encryptionService;
 
@@ -451,6 +459,15 @@ public class DynamoOfferRepository extends DynamoRepository<OfferItem, Offer>
             offer.setRejectedAt(TimestampUtils.parseTimestamp(item.getRejectedAt()));
         }
         offer.setRejectionReason(item.getRejectionReason());
+        if (item.getAmendmentHistoryJson() != null) {
+            try {
+                offer.setAmendmentHistory(MAPPER.readValue(item.getAmendmentHistoryJson(),
+                        new TypeReference<List<OfferAmendment>>() {}));
+            } catch (JsonProcessingException e) {
+                // A malformed history must not make the offer unreadable.
+                offer.setAmendmentHistory(new ArrayList<>());
+            }
+        }
         offer.setNegotiationRounds(item.getNegotiationRounds());
         if (item.getLastNegotiationAt() != null) {
             offer.setLastNegotiationAt(TimestampUtils.parseTimestamp(item.getLastNegotiationAt()));
@@ -645,6 +662,13 @@ public class DynamoOfferRepository extends DynamoRepository<OfferItem, Offer>
             item.setRejectedAt(entity.getRejectedAt().format(ISO_FMT));
         }
         item.setRejectionReason(entity.getRejectionReason());
+        if (entity.getAmendmentHistory() != null && !entity.getAmendmentHistory().isEmpty()) {
+            try {
+                item.setAmendmentHistoryJson(MAPPER.writeValueAsString(entity.getAmendmentHistory()));
+            } catch (JsonProcessingException e) {
+                item.setAmendmentHistoryJson(null);
+            }
+        }
         item.setNegotiationRounds(entity.getNegotiationRounds());
         if (entity.getLastNegotiationAt() != null) {
             item.setLastNegotiationAt(entity.getLastNegotiationAt().format(ISO_FMT));

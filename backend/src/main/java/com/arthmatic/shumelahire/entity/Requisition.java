@@ -29,6 +29,18 @@ public class Requisition extends TenantAwareEntity {
 
     private String createdBy;
 
+    /** User id of the hiring manager this requisition is assigned to, if any. */
+    private String hiringManagerId;
+
+    /**
+     * Storage key and original filename of an uploaded job profile document, if one has been
+     * attached. One file per requisition — no version history asked for, so two strings rather
+     * than a document-attachment subsystem.
+     */
+    private String jobProfileDocumentKey;
+
+    private String jobProfileDocumentFilename;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     private LocalDateTime updatedAt = LocalDateTime.now();
@@ -85,6 +97,15 @@ public class Requisition extends TenantAwareEntity {
 
     public String getCreatedBy() { return createdBy; }
     public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+
+    public String getHiringManagerId() { return hiringManagerId; }
+    public void setHiringManagerId(String hiringManagerId) { this.hiringManagerId = hiringManagerId; }
+
+    public String getJobProfileDocumentKey() { return jobProfileDocumentKey; }
+    public void setJobProfileDocumentKey(String jobProfileDocumentKey) { this.jobProfileDocumentKey = jobProfileDocumentKey; }
+
+    public String getJobProfileDocumentFilename() { return jobProfileDocumentFilename; }
+    public void setJobProfileDocumentFilename(String jobProfileDocumentFilename) { this.jobProfileDocumentFilename = jobProfileDocumentFilename; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

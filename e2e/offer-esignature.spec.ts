@@ -51,6 +51,9 @@ async function stubApi(
     /** Per-offer e-signature status, keyed by offer id. */
     statuses?: Record<number, { status: string; envelopeId?: string }>;
     simulated?: boolean;
+    /** Explicit provider override. Defaults derived from `simulated` when omitted, so existing
+     *  callers that only set `simulated` keep their exact prior behaviour. */
+    provider?: 'local' | 'docusign' | 'kofax';
   } = {},
 ): Promise<Captured> {
   const captured: Captured = { sends: [] };
@@ -70,7 +73,9 @@ async function stubApi(
     const path = url.pathname;
 
     if (path === '/api/esignature/provider') {
-      return json(route, { provider: opts.simulated === false ? 'docusign' : 'local', simulated: opts.simulated !== false });
+      const provider = opts.provider ?? (opts.simulated === false ? 'docusign' : 'local');
+      // Only 'local' is ever simulated — Kofax and DocuSign are both real providers.
+      return json(route, { provider, simulated: provider === 'local' });
     }
     const statusMatch = path.match(/^\/api\/esignature\/offers\/(\d+)\/status$/);
     if (statusMatch) {
@@ -155,6 +160,20 @@ test.describe('Offer e-signature — the badge', () => {
     await page.getByRole('button', { name: /^Out with candidate/ }).click();
 
     await expect(page.getByText(/simulated/i).first()).toBeVisible();
+  });
+
+  test('does not mark a Kofax signature as simulated', async ({ page }) => {
+    // Kofax is a real provider, same as DocuSign — only 'local' is ever simulated.
+    await stubApi(page, {
+      offers: [OFFER({ status: 'AWAITING_SIGNATURE' })],
+      statuses: { 1: { status: 'sent', envelopeId: 'PKG-abc123' } },
+      provider: 'kofax',
+    });
+    await page.goto('/offers');
+    await page.getByRole('button', { name: /^Out with candidate/ }).click();
+
+    await expect(page.getByText(/E-Signature: sent/i)).toBeVisible();
+    await expect(page.getByText(/simulated/i)).toHaveCount(0);
   });
 
   test('stays absent when nothing has been sent', async ({ page }) => {

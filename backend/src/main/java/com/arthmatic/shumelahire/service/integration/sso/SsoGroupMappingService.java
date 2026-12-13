@@ -1,5 +1,6 @@
 package com.arthmatic.shumelahire.service.integration.sso;
 
+import com.arthmatic.shumelahire.config.CacheConfig;
 import com.arthmatic.shumelahire.dto.integration.SsoGroupMapping;
 import com.arthmatic.shumelahire.entity.integration.SsoConfiguration;
 import com.arthmatic.shumelahire.repository.SsoConfigurationDataRepository;
@@ -10,6 +11,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,7 +46,14 @@ public class SsoGroupMappingService {
 
     /**
      * Get group mappings from the first available SSO configuration.
+     *
+     * <p>Cached: {@link com.arthmatic.shumelahire.security.CognitoJwtConverter} calls this once per
+     * {@code cognito:groups} entry on every authenticated request, not just at sign-in — an
+     * uncached DB read here is a per-request cost, not a per-session one. Evicted wholesale by
+     * either update method below, so a mapping change takes effect on the next request rather
+     * than waiting out a TTL.
      */
+    @Cacheable(CacheConfig.SSO_GROUP_MAPPINGS_CACHE)
     @Transactional(readOnly = true)
     public List<SsoGroupMapping> getGroupMappingsForTenant() {
         List<SsoConfiguration> configs = ssoConfigurationRepository.findAll();
@@ -56,6 +66,7 @@ public class SsoGroupMappingService {
     /**
      * Update group mappings for a specific SSO configuration.
      */
+    @CacheEvict(value = CacheConfig.SSO_GROUP_MAPPINGS_CACHE, allEntries = true)
     public List<SsoGroupMapping> updateGroupMappings(String configId, List<SsoGroupMapping> mappings) {
         SsoConfiguration config = ssoConfigurationRepository.findById(configId)
                 .orElseThrow(() -> new RuntimeException("SSO configuration not found with id: " + configId));
@@ -76,6 +87,7 @@ public class SsoGroupMappingService {
     /**
      * Update group mappings for the first available SSO configuration.
      */
+    @CacheEvict(value = CacheConfig.SSO_GROUP_MAPPINGS_CACHE, allEntries = true)
     public List<SsoGroupMapping> updateGroupMappingsForTenant(List<SsoGroupMapping> mappings) {
         List<SsoConfiguration> configs = ssoConfigurationRepository.findAll();
         if (configs.isEmpty()) {

@@ -22,6 +22,7 @@ public class CacheConfig {
     public static final String NOTIFICATIONS_CACHE = "notifications";
     public static final String EMPLOYEES_CACHE = "employees";
     public static final String LOOKUPS_CACHE = "lookups";
+    public static final String SSO_GROUP_MAPPINGS_CACHE = "ssoGroupMappings";
 
     @Bean
     public CacheManager cacheManager() {
@@ -29,7 +30,7 @@ public class CacheConfig {
         cacheManager.setCacheNames(Arrays.asList(
             JOB_ADS_CACHE, APPLICATIONS_CACHE, USERS_CACHE, TEMPLATES_CACHE,
             ANALYTICS_CACHE, REPORTS_CACHE, SEARCH_CACHE, NOTIFICATIONS_CACHE,
-            EMPLOYEES_CACHE, LOOKUPS_CACHE
+            EMPLOYEES_CACHE, LOOKUPS_CACHE, SSO_GROUP_MAPPINGS_CACHE
         ));
         cacheManager.setAllowNullValues(false);
         return cacheManager;

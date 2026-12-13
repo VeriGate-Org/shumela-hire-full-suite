@@ -4,6 +4,7 @@ import com.arthmatic.shumelahire.entity.*;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.AuditLogDataRepository;
 import com.arthmatic.shumelahire.repository.JobBoardPostingDataRepository;
+import com.arthmatic.shumelahire.repository.ShortlistScoreDataRepository;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -31,14 +32,17 @@ public class VacancyReportService {
     private final ApplicationDataRepository applicationRepository;
     private final JobBoardPostingDataRepository jobBoardPostingRepository;
     private final AuditLogDataRepository auditLogRepository;
+    private final ShortlistScoreDataRepository shortlistScoreRepository;
 
     @Autowired
     public VacancyReportService(ApplicationDataRepository applicationRepository,
                                 JobBoardPostingDataRepository jobBoardPostingRepository,
-                                AuditLogDataRepository auditLogRepository) {
+                                AuditLogDataRepository auditLogRepository,
+                                ShortlistScoreDataRepository shortlistScoreRepository) {
         this.applicationRepository = applicationRepository;
         this.jobBoardPostingRepository = jobBoardPostingRepository;
         this.auditLogRepository = auditLogRepository;
+        this.shortlistScoreRepository = shortlistScoreRepository;
     }
 
     /**
@@ -303,6 +307,56 @@ public class VacancyReportService {
                         cs.showText(field[1]);
                         cs.endText();
                         y -= 16;
+                    }
+
+                    // Auto-shortlist score — computed by the shortlisting subsystem but, until now,
+                    // never rendered into this pack. "Not yet scored" rather than omitting the
+                    // section, so a line manager reading the pack knows the absence is a fact about
+                    // the candidate's record, not a missing page.
+                    y -= 10;
+                    cs.beginText();
+                    cs.setFont(fontBold, 11);
+                    cs.newLineAtOffset(margin, y);
+                    cs.showText("Match Score");
+                    cs.endText();
+                    y -= 16;
+
+                    Optional<ShortlistScore> score = shortlistScoreRepository.findByApplicationId(app.getId());
+                    if (score.isPresent() && score.get().getTotalScore() != null) {
+                        ShortlistScore s = score.get();
+                        String[][] scoreFields = {
+                            {"Overall", String.format("%.0f/100", s.getTotalScore())},
+                            {"Skills match", s.getSkillsMatchScore() != null ? String.format("%.0f/100", s.getSkillsMatchScore()) : "N/A"},
+                            {"Experience", s.getExperienceScore() != null ? String.format("%.0f/100", s.getExperienceScore()) : "N/A"},
+                            {"Education", s.getEducationScore() != null ? String.format("%.0f/100", s.getEducationScore()) : "N/A"},
+                        };
+                        for (String[] field : scoreFields) {
+                            cs.beginText();
+                            cs.setFont(fontBold, 9);
+                            cs.newLineAtOffset(margin + 10, y);
+                            cs.showText(field[0] + ": ");
+                            cs.setFont(fontRegular, 9);
+                            cs.showText(field[1]);
+                            cs.endText();
+                            y -= 14;
+                        }
+                        if (s.getAiSummary() != null && !s.getAiSummary().isEmpty()) {
+                            String summary = s.getAiSummary();
+                            if (summary.length() > 200) summary = summary.substring(0, 200) + "...";
+                            cs.beginText();
+                            cs.setFont(fontRegular, 9);
+                            cs.newLineAtOffset(margin + 10, y);
+                            cs.showText(summary);
+                            cs.endText();
+                            y -= 14;
+                        }
+                    } else {
+                        cs.beginText();
+                        cs.setFont(fontRegular, 9);
+                        cs.newLineAtOffset(margin + 10, y);
+                        cs.showText("Not yet scored");
+                        cs.endText();
+                        y -= 14;
                     }
 
                     if (app.getScreeningNotes() != null && !app.getScreeningNotes().isEmpty()) {

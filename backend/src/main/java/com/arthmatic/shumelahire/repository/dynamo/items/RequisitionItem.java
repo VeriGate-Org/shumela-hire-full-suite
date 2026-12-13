@@ -46,6 +46,9 @@ public class RequisitionItem {
     private String justification;
     private String status;
     private String createdBy;
+    private String hiringManagerId;
+    private String jobProfileDocumentKey;
+    private String jobProfileDocumentFilename;
     private String createdAt;
     private String updatedAt;
     /** Approval chain history, serialised as JSON. Null on records predating delegation routing. */
@@ -136,6 +139,15 @@ public class RequisitionItem {
 
     public String getCreatedBy() { return createdBy; }
     public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+
+    public String getHiringManagerId() { return hiringManagerId; }
+    public void setHiringManagerId(String hiringManagerId) { this.hiringManagerId = hiringManagerId; }
+
+    public String getJobProfileDocumentKey() { return jobProfileDocumentKey; }
+    public void setJobProfileDocumentKey(String jobProfileDocumentKey) { this.jobProfileDocumentKey = jobProfileDocumentKey; }
+
+    public String getJobProfileDocumentFilename() { return jobProfileDocumentFilename; }
+    public void setJobProfileDocumentFilename(String jobProfileDocumentFilename) { this.jobProfileDocumentFilename = jobProfileDocumentFilename; }
 
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }

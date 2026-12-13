@@ -1,8 +1,10 @@
 package com.arthmatic.shumelahire.security;
 
 import com.arthmatic.shumelahire.config.tenant.TenantContext;
+import com.arthmatic.shumelahire.dto.integration.SsoGroupMapping;
 import com.arthmatic.shumelahire.entity.User;
 import com.arthmatic.shumelahire.repository.UserDataRepository;
+import com.arthmatic.shumelahire.service.integration.sso.SsoGroupMappingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.convert.converter.Converter;
@@ -47,10 +49,13 @@ public class CognitoJwtConverter implements Converter<Jwt, AbstractAuthenticatio
 
     private final UserDataRepository userRepository;
     private final SignInAuditRecorder signInAuditRecorder;
+    private final SsoGroupMappingService ssoGroupMappingService;
 
-    public CognitoJwtConverter(UserDataRepository userRepository, SignInAuditRecorder signInAuditRecorder) {
+    public CognitoJwtConverter(UserDataRepository userRepository, SignInAuditRecorder signInAuditRecorder,
+                                SsoGroupMappingService ssoGroupMappingService) {
         this.userRepository = userRepository;
         this.signInAuditRecorder = signInAuditRecorder;
+        this.ssoGroupMappingService = ssoGroupMappingService;
     }
 
     @Override
@@ -104,10 +109,15 @@ public class CognitoJwtConverter implements Converter<Jwt, AbstractAuthenticatio
         LinkedHashSet<String> roleAuthorities = new LinkedHashSet<>();
         String resolvedVia = "DEFAULT";
 
-        // Map cognito:groups to ROLE_* authorities
+        // Map cognito:groups to ROLE_* authorities. A tenant admin may have configured an explicit
+        // AD-group -> role mapping (SsoConfiguration.groupMappings); try that first, falling back
+        // to the direct KNOWN_ROLES match so tenants with no mappings configured see unchanged
+        // behaviour.
         List<String> groups = extractGroups(jwt);
         for (String group : groups) {
-            normalizeRole(group).ifPresent(role -> roleAuthorities.add("ROLE_" + role));
+            resolveViaConfiguredMapping(group)
+                    .or(() -> normalizeRole(group))
+                    .ifPresent(role -> roleAuthorities.add("ROLE_" + role));
         }
         if (!roleAuthorities.isEmpty()) {
             resolvedVia = "cognito:groups=" + groups;
@@ -252,6 +262,38 @@ public class CognitoJwtConverter implements Converter<Jwt, AbstractAuthenticatio
         }
 
         return usernames;
+    }
+
+    /**
+     * Resolve a raw Cognito group name against the tenant's configured SSO group mappings
+     * (set via the SSO configuration screens), if any.
+     *
+     * <p>The mapped role still has to pass {@link #normalizeRole(String)}'s {@link #KNOWN_ROLES}
+     * gate below — a configured mapping can only select among the roles that already exist, it
+     * can never mint a new authority string from admin-entered config. This is the one
+     * load-bearing safety property: without it, a typo or a compromised SSO config could grant
+     * an arbitrary authority.
+     *
+     * <p>Never throws — a lookup failure here must not break authentication for every signed-in
+     * user, it should simply fall back to the direct {@code KNOWN_ROLES} match the caller already
+     * performs next.
+     */
+    private Optional<String> resolveViaConfiguredMapping(String group) {
+        if (group == null || group.isBlank()) {
+            return Optional.empty();
+        }
+        List<SsoGroupMapping> mappings;
+        try {
+            mappings = ssoGroupMappingService.getGroupMappingsForTenant();
+        } catch (Exception e) {
+            logger.warn("Failed to load SSO group mappings, falling back to direct role matching: {}", e.getMessage());
+            return Optional.empty();
+        }
+        return mappings.stream()
+                .filter(mapping -> group.equalsIgnoreCase(mapping.getAdGroupName()))
+                .findFirst()
+                .map(SsoGroupMapping::getMappedRole)
+                .flatMap(this::normalizeRole);
     }
 
     private Optional<String> normalizeRole(String rawRole) {

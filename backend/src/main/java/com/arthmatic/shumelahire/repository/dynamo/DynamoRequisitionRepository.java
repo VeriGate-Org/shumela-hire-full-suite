@@ -213,6 +213,9 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         if (item.getCreatedBy() != null) {
             entity.setCreatedBy(item.getCreatedBy());
         }
+        entity.setHiringManagerId(item.getHiringManagerId());
+        entity.setJobProfileDocumentKey(item.getJobProfileDocumentKey());
+        entity.setJobProfileDocumentFilename(item.getJobProfileDocumentFilename());
         if (item.getCreatedAt() != null) {
             entity.setCreatedAt(TimestampUtils.parseTimestamp(item.getCreatedAt()));
         }
@@ -277,6 +280,9 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         if (entity.getCreatedBy() != null) {
             item.setCreatedBy(entity.getCreatedBy());
         }
+        item.setHiringManagerId(entity.getHiringManagerId());
+        item.setJobProfileDocumentKey(entity.getJobProfileDocumentKey());
+        item.setJobProfileDocumentFilename(entity.getJobProfileDocumentFilename());
         if (entity.getCreatedAt() != null) {
             item.setCreatedAt(entity.getCreatedAt().format(ISO_FMT));
         }
