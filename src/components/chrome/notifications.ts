@@ -41,6 +41,7 @@ export const ATTENTION: readonly string[] = [
   'OFFER_WITHDRAWN',
   'PIPELINE_STALLED',
   'REMINDER',
+  'REQUISITION_ESCALATED',
   'SYSTEM_ALERT',
   'TASK_ASSIGNED',
   'TASK_DUE',
