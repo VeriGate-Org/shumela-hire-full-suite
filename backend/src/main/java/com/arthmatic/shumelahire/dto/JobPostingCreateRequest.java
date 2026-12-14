@@ -16,8 +16,10 @@ import java.time.LocalDateTime;
 
 public class JobPostingCreateRequest {
     
-    @NotBlank(message = "Job title is required")
+    /** Optional — a job posting can exist standalone, with no originating requisition. */
     private String requisitionId;
+
+    @NotBlank(message = "Job title is required")
     private String title;
     
     @NotBlank(message = "Department is required")

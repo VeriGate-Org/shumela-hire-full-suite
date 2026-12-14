@@ -1,0 +1,51 @@
+import { requisitionToFormData } from '../fromRequisition';
+import { RequisitionData, RequisitionStatus } from '@/types/workflow';
+
+function requisition(overrides: Partial<RequisitionData> = {}): RequisitionData {
+  return {
+    id: 'req-1',
+    jobTitle: 'Dealmaker',
+    department: 'Corporate Finance',
+    location: 'Sandton',
+    employmentType: 'FULL_TIME',
+    description: 'Originate and structure transactions.',
+    status: RequisitionStatus.DRAFT,
+    createdBy: 'user-1',
+    createdAt: new Date('2026-08-13T09:00:00Z'),
+    updatedAt: new Date('2026-08-20T09:00:00Z'),
+    approvalHistory: [],
+    ...overrides,
+  } as RequisitionData;
+}
+
+describe('requisitionToFormData', () => {
+  it('converts numeric salary fields to the strings the controlled inputs expect', () => {
+    const mapped = requisitionToFormData(requisition({ salaryMin: 800000, salaryMax: 1100000 }));
+
+    expect(mapped.salaryMin).toBe('800000');
+    expect(mapped.salaryMax).toBe('1100000');
+    expect(typeof mapped.salaryMin).toBe('string');
+    expect(typeof mapped.salaryMax).toBe('string');
+  });
+
+  it('renders an absent salary as an empty string, not "null" or "undefined"', () => {
+    const mapped = requisitionToFormData(requisition({ salaryMin: undefined, salaryMax: undefined }));
+
+    expect(mapped.salaryMin).toBe('');
+    expect(mapped.salaryMax).toBe('');
+  });
+
+  it('coalesces absent hiring manager / justification to empty strings, not undefined', () => {
+    const mapped = requisitionToFormData(requisition({ hiringManagerId: undefined, justification: undefined }));
+
+    expect(mapped.hiringManagerId).toBe('');
+    expect(mapped.justification).toBe('');
+  });
+
+  it('carries the pinned job-profile provenance through unchanged', () => {
+    const mapped = requisitionToFormData(requisition({ jobProfileId: 'profile-1', jobProfileVersionNumber: 2 }));
+
+    expect(mapped.jobProfileId).toBe('profile-1');
+    expect(mapped.jobProfileVersionNumber).toBe(2);
+  });
+});

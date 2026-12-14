@@ -1,0 +1,22 @@
+import { RequisitionData } from '@/types/workflow';
+
+/**
+ * RequisitionFormData's salaryMin/salaryMax are controlled-input strings; the fetched record's
+ * are BigDecimal-backed JSON numbers. Spreading the raw response in would hand the form a number
+ * where every input expects a string.
+ */
+export function requisitionToFormData(requisition: RequisitionData): Record<string, unknown> {
+  return {
+    jobTitle: requisition.jobTitle,
+    department: requisition.department,
+    location: requisition.location,
+    employmentType: requisition.employmentType,
+    salaryMin: requisition.salaryMin != null ? String(requisition.salaryMin) : '',
+    salaryMax: requisition.salaryMax != null ? String(requisition.salaryMax) : '',
+    description: requisition.description,
+    hiringManagerId: requisition.hiringManagerId ?? '',
+    justification: requisition.justification ?? '',
+    jobProfileId: requisition.jobProfileId,
+    jobProfileVersionNumber: requisition.jobProfileVersionNumber,
+  };
+}

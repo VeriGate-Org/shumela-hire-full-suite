@@ -1,25 +1,78 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import RequisitionForm from '@/components/RequisitionForm';
+import { apiFetch } from '@/lib/api-fetch';
+import { useToast } from '@/components/Toast';
+import { requisitionToFormData } from './fromRequisition';
 
-export default function NewRequisitionPage() {
+/** `?edit=<id>` edits an existing DRAFT requisition — mirrors job-postings/new's `?edit=` convention. */
+function NewRequisitionPageInner() {
   const router = useRouter();
+  const params = useSearchParams();
+  const { toast } = useToast();
+
+  const editId = params.get('edit') ?? undefined;
+
+  const [editData, setEditData] = useState<Record<string, unknown> | undefined>();
+  const [loadingEdit, setLoadingEdit] = useState(Boolean(editId));
+
+  const loadForEdit = useCallback(async () => {
+    if (!editId) return;
+    try {
+      const response = await apiFetch(`/api/requisitions/${editId}`);
+      if (!response.ok) {
+        toast('Could not load that requisition to edit', 'error');
+        return;
+      }
+      setEditData(requisitionToFormData(await response.json()));
+    } catch {
+      toast('Could not load that requisition to edit', 'error');
+    } finally {
+      setLoadingEdit(false);
+    }
+  }, [editId, toast]);
+
+  useEffect(() => {
+    loadForEdit();
+  }, [loadForEdit]);
+
+  const title = editId ? 'Edit Requisition' : 'New Requisition';
+  const subtitle = editId
+    ? 'Changes take effect once saved.'
+    : 'Create a new job requisition for your department';
+
+  if (loadingEdit) {
+    return (
+      <PageWrapper>
+        <IdentityBand eyebrow="Recruitment" title={title} subtitle={subtitle} />
+        <div className="flex items-center justify-center py-16">
+          <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
+        </div>
+      </PageWrapper>
+    );
+  }
 
   return (
     <PageWrapper>
-      <IdentityBand
-        eyebrow="Recruitment"
-        title="New Requisition"
-        subtitle="Create a new job requisition for your department"
-      />
+      <IdentityBand eyebrow="Recruitment" title={title} subtitle={subtitle} />
       <RequisitionForm
-        onSuccess={() => {
-          router.push('/requisitions');
-        }}
+        requisitionId={editId}
+        initialData={editData}
+        onSuccess={() => router.push('/requisitions')}
       />
     </PageWrapper>
+  );
+}
+
+export default function NewRequisitionPage() {
+  // useSearchParams needs a Suspense boundary for a statically exported route.
+  return (
+    <Suspense fallback={null}>
+      <NewRequisitionPageInner />
+    </Suspense>
   );
 }

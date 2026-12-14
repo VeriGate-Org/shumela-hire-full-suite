@@ -6,6 +6,8 @@ import { useToast } from '@/components/Toast';
 import { useWizardDraft } from '@/hooks/useWizardDraft';
 import { useDepartments } from '@/hooks/useDepartments';
 import { useEmploymentTypes } from '@/hooks/useLookups';
+import { useHiringManagers } from '@/hooks/useHiringManagers';
+import { requisitionService } from '@/services/requisitionService';
 import { jobProfileService } from '@/services/jobProfileService';
 import { JobProfile } from '@/types/jobProfile';
 import { CardSkeleton } from '@/components/LoadingComponents';
@@ -27,6 +29,8 @@ interface RequisitionFormData {
   salaryMin: string;
   salaryMax: string;
   description: string;
+  hiringManagerId?: string;
+  justification?: string;
   jobProfileId?: string;
   jobProfileVersionNumber?: number;
 }
@@ -45,6 +49,8 @@ interface RequisitionFormProps {
   onSaveDraft?: (data: RequisitionFormData) => void;
   onSubmitForApproval?: (data: RequisitionFormData) => void;
   initialData?: Partial<RequisitionFormData>;
+  /** The requisition being edited — present only in edit mode. Mirrors JobPostingForm's jobPostingId. */
+  requisitionId?: string;
   onSuccess?: (requisition: unknown) => void;
   variant?: 'page' | 'modal';
   onCancel?: () => void;
@@ -74,6 +80,8 @@ const DEFAULT_REQUISITION_DATA: RequisitionFormData = {
   salaryMin: '',
   salaryMax: '',
   description: '',
+  hiringManagerId: undefined,
+  justification: undefined,
   jobProfileId: undefined,
   jobProfileVersionNumber: undefined,
 };
@@ -82,6 +90,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
   onSaveDraft,
   onSubmitForApproval,
   initialData = {},
+  requisitionId,
   onSuccess,
   variant = 'page',
   onCancel,
@@ -89,6 +98,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
   const { toast } = useToast();
   const { departments } = useDepartments();
   const { employmentTypes } = useEmploymentTypes();
+  const { hiringManagers } = useHiringManagers();
   const [currentStep, setCurrentStep] = useState(0);
   const [formData, setFormData] = useState<RequisitionFormData>({
     jobTitle: initialData.jobTitle || '',
@@ -98,12 +108,15 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     salaryMin: initialData.salaryMin || '',
     salaryMax: initialData.salaryMax || '',
     description: initialData.description || '',
+    hiringManagerId: initialData.hiringManagerId || '',
+    justification: initialData.justification || '',
   });
 
-  const isEditMode = !!initialData.jobTitle;
+  const isEditMode = !!requisitionId;
 
   const draft = useWizardDraft(formData, {
     wizardType: 'requisition',
+    entityId: requisitionId,
     initialData: DEFAULT_REQUISITION_DATA,
     currentStep,
     enabled: !isEditMode,
@@ -280,7 +293,15 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     }
   };
 
-  const handleSaveDraft = async () => {
+  /**
+   * Edit-mode-only save. This repurposes what was a dead function: the "Save Draft" button's
+   * onClick never called the old handleSaveDraft — it called draft.saveDraftToBackend() directly,
+   * which is itself a true no-op in edit mode (useWizardDraft returns enabled:false here, required
+   * so a stale localStorage draft can't overwrite a just-fetched server record). Rewiring the
+   * button (below) to call this instead is what makes "Save Changes" in edit mode actually do
+   * something.
+   */
+  const handleSaveChanges = async () => {
     setIsSubmitting(true);
 
     const salaryErrors = validateSalary();
@@ -291,31 +312,20 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     }
 
     try {
-      if (onSaveDraft) {
-        onSaveDraft(formData);
-      } else {
-        const response = await apiFetch('/api/requisitions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...formData,
-            salaryMin: formData.salaryMin ? Number(formData.salaryMin) : undefined,
-            salaryMax: formData.salaryMax ? Number(formData.salaryMax) : undefined,
-          }),
-        });
-
-        if (response.ok) {
-          const result = await response.json();
-          toast('Draft saved successfully', 'success');
-          if (onSuccess) onSuccess(result);
-        } else {
-          const err = await response.json().catch(() => null);
-          toast(`Error: ${err?.message || 'Failed to save draft'}`, 'error');
-        }
-      }
+      // RequisitionService.update() is a full overwrite, not a merge-patch — every field on the
+      // existing record is unconditionally replaced from this payload. formData is fully populated
+      // from the fetched record on load, so sending the complete snapshot is correct; this must
+      // never be refactored into a "changed fields only" payload without also changing the
+      // backend to merge.
+      const updated = await requisitionService.updateRequisition(requisitionId!, {
+        ...formData,
+        salaryMin: formData.salaryMin ? Number(formData.salaryMin) : undefined,
+        salaryMax: formData.salaryMax ? Number(formData.salaryMax) : undefined,
+      });
+      toast('Changes saved', 'success');
+      if (onSuccess) onSuccess(updated);
     } catch (error) {
-      console.error('Error saving draft:', error);
-      toast('Error saving draft', 'error');
+      toast(error instanceof Error ? error.message : 'Error saving changes', 'error');
     }
 
     setIsSubmitting(false);
@@ -336,26 +346,48 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
       if (onSubmitForApproval) {
         onSubmitForApproval(formData);
       } else {
-        const createResponse = await apiFetch('/api/requisitions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...formData,
-            salaryMin: formData.salaryMin ? Number(formData.salaryMin) : undefined,
-            salaryMax: formData.salaryMax ? Number(formData.salaryMax) : undefined,
-          }),
-        });
+        let targetId: string;
 
-        if (!createResponse.ok) {
-          const err = await createResponse.json().catch(() => null);
-          toast(`Error creating requisition: ${err?.message || 'Failed to create'}`, 'error');
-          setIsSubmitting(false);
-          return;
+        if (isEditMode) {
+          // Save the edited draft before advancing it — the requisition being edited is always a
+          // DRAFT (the only entry point to this screen), so "Submit for Approval" still means
+          // save-then-advance, exactly as in create mode. Skipping the save here would silently
+          // submit the requisition's pre-edit field values.
+          try {
+            await requisitionService.updateRequisition(requisitionId!, {
+              ...formData,
+              salaryMin: formData.salaryMin ? Number(formData.salaryMin) : undefined,
+              salaryMax: formData.salaryMax ? Number(formData.salaryMax) : undefined,
+            });
+          } catch (err) {
+            toast(err instanceof Error ? err.message : 'Error saving requisition before submission', 'error');
+            setIsSubmitting(false);
+            return;
+          }
+          targetId = requisitionId!;
+        } else {
+          const createResponse = await apiFetch('/api/requisitions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...formData,
+              salaryMin: formData.salaryMin ? Number(formData.salaryMin) : undefined,
+              salaryMax: formData.salaryMax ? Number(formData.salaryMax) : undefined,
+            }),
+          });
+
+          if (!createResponse.ok) {
+            const err = await createResponse.json().catch(() => null);
+            toast(`Error creating requisition: ${err?.message || 'Failed to create'}`, 'error');
+            setIsSubmitting(false);
+            return;
+          }
+
+          const created = await createResponse.json();
+          targetId = created.id;
         }
 
-        const created = await createResponse.json();
-
-        const submitResponse = await apiFetch(`/api/requisitions/${created.id}/submit`, {
+        const submitResponse = await apiFetch(`/api/requisitions/${targetId}/submit`, {
           method: 'POST',
         });
 
@@ -511,6 +543,25 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
           <p role="alert" className="mt-1 text-xs text-red-600">{errors.employmentType}</p>
         )}
       </div>
+
+      <div>
+        <label htmlFor="hiringManagerId" className={labelClass}>Hiring Manager</label>
+        <select
+          id="hiringManagerId"
+          name="hiringManagerId"
+          value={formData.hiringManagerId}
+          onChange={handleInputChange}
+          className={inputClass}
+        >
+          <option value="">Select Hiring Manager</option>
+          {hiringManagers.map(hm => (
+            <option key={hm.id} value={hm.id}>{hm.name}</option>
+          ))}
+          {formData.hiringManagerId && !hiringManagers.some(hm => hm.id === formData.hiringManagerId) && (
+            <option value={formData.hiringManagerId}>{formData.hiringManagerId}</option>
+          )}
+        </select>
+      </div>
     </div>
   );
 
@@ -566,6 +617,19 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
   const renderDescriptionStep = () => (
     <div className="space-y-4">
       <div>
+        <label htmlFor="justification" className={labelClass}>Justification (internal)</label>
+        <textarea
+          id="justification"
+          name="justification"
+          rows={4}
+          value={formData.justification}
+          onChange={handleInputChange}
+          className={inputClass}
+          placeholder="Why is this role needed now? (headcount growth, backfill, restructure, etc.)"
+        />
+      </div>
+
+      <div>
         <label htmlFor="description" className={labelClass}>Job Description</label>
         <textarea
           id="description"
@@ -605,6 +669,17 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
         <ReviewCard
           label="Description"
           value={formData.description ? `${formData.description.length} characters` : 'Not provided'}
+        />
+        <ReviewCard
+          label="Hiring Manager"
+          value={
+            hiringManagers.find(hm => hm.id === formData.hiringManagerId)?.name
+              || (formData.hiringManagerId ? formData.hiringManagerId : 'Not specified')
+          }
+        />
+        <ReviewCard
+          label="Justification"
+          value={formData.justification ? `${formData.justification.length} characters` : 'Not provided'}
         />
       </div>
 
@@ -655,12 +730,14 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
       </button>
       <div className="flex items-center gap-2">
         <button
-          onClick={() => { void draft.saveDraftToBackend(); }}
+          onClick={() => { isEditMode ? void handleSaveChanges() : void draft.saveDraftToBackend(); }}
           disabled={isSubmitting || draft.isSavingToBackend}
           className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 dark:border-gray-700 rounded-full hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <BookmarkIcon className="w-3.5 h-3.5" />
-          {draft.isSavingToBackend ? 'Saving...' : 'Save Draft'}
+          {isEditMode
+            ? (isSubmitting ? 'Saving...' : 'Save Changes')
+            : (draft.isSavingToBackend ? 'Saving...' : 'Save Draft')}
         </button>
         <button
           onClick={handleSubmitForApproval}

@@ -9,7 +9,7 @@ import AuditLogViewer from '@/components/AuditLogViewer';
 import ErrorState from '@/components/ErrorState';
 import { FormSkeleton } from '@/components/LoadingComponents';
 import IdentityBand from '@/components/record/IdentityBand';
-import DecisionBar from '@/components/record/DecisionBar';
+import DecisionBar, { SecondaryAction } from '@/components/record/DecisionBar';
 import RoutingStrip from '@/components/record/RoutingStrip';
 import StageRail from '@/components/record/StageRail';
 import TermsGrid from '@/components/record/TermsGrid';
@@ -26,6 +26,8 @@ import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import {
   RequisitionRouting,
   buildStages,
+  canCreateJobPostingFromRequisition,
+  canEditRequisition,
   daysBetween,
   decisionFor,
   formatDate,
@@ -184,6 +186,9 @@ export default function RequisitionDetailPage() {
     .find((entry) => (entry as unknown as Record<string, unknown>).action === 'REJECT');
   const rejectionComment = (rejection as unknown as Record<string, unknown> | undefined)?.comment as string | undefined;
 
+  const canCreateJobPosting = canCreateJobPostingFromRequisition(requisition.status, user?.role);
+  const canEditThisRequisition = canEditRequisition(requisition.status);
+
   return (
     <PageWrapper>
       <button
@@ -241,6 +246,16 @@ export default function RequisitionDetailPage() {
             userRole={user.role as ApprovalRole}
             onAction={(action, comment) => handleWorkflowAction(action, comment)}
           />
+        )}
+        {canEditThisRequisition && (
+          <SecondaryAction onClick={() => router.push(`/requisitions/new?edit=${requisition.id}`)}>
+            Edit
+          </SecondaryAction>
+        )}
+        {canCreateJobPosting && (
+          <SecondaryAction onClick={() => router.push(`/job-postings/new?requisitionId=${requisition.id}`)}>
+            Create Job Posting
+          </SecondaryAction>
         )}
       </DecisionBar>
 
@@ -315,7 +330,16 @@ export default function RequisitionDetailPage() {
           <section className="overflow-hidden rounded-card border border-border bg-card shadow-[var(--shadow-sm)]">
             <div className="flex items-baseline justify-between gap-3 border-b border-border px-5 py-3.5">
               <h2 className="text-[0.8125rem] font-extrabold tracking-[-0.01em] text-foreground">Motivation</h2>
-              <span className="text-[0.6875rem] text-muted-foreground">As submitted</span>
+              {requisition.jobProfileId ? (
+                <Link
+                  href={`/job-profiles?view=${requisition.jobProfileId}`}
+                  className="text-[0.6875rem] text-primary hover:underline"
+                >
+                  View source job profile (v{requisition.jobProfileVersionNumber})
+                </Link>
+              ) : (
+                <span className="text-[0.6875rem] text-muted-foreground">As submitted</span>
+              )}
             </div>
             <div className="px-5 py-4">
               {requisition.description ? (

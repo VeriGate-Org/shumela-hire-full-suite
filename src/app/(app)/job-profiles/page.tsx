@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { Suspense, useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { JobProfile } from '@/types/jobProfile';
 import { jobProfileService } from '@/services/jobProfileService';
 import JobProfileList from '@/components/job-profiles/JobProfileList';
@@ -16,7 +17,10 @@ import { PlusIcon } from '@heroicons/react/24/outline';
  * JobProfile/JobProfileVersion simply don't carry. Fabricating one here would be inventing
  * business logic the backend doesn't support.
  */
-export default function JobProfilesPage() {
+function JobProfilesPageInner() {
+  const params = useSearchParams();
+  const viewId = params.get('view');
+
   const [profiles, setProfiles] = useState<JobProfile[]>([]);
   const [selectedProfile, setSelectedProfile] = useState<JobProfile | null>(null);
   const [mode, setMode] = useState<'create' | 'edit'>('create');
@@ -59,6 +63,16 @@ export default function JobProfilesPage() {
     setMode('create');
   };
 
+  // Deep-link from a requisition's "View source job profile" link. If the id doesn't match any
+  // loaded profile (e.g. it was later archived and the default list is ACTIVE-only), this simply
+  // doesn't pre-open anything rather than erroring.
+  useEffect(() => {
+    if (!viewId || profiles.length === 0) return;
+    const match = profiles.find((p) => p.id === viewId);
+    if (match) handleEdit(match);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewId, profiles]);
+
   return (
     <PageWrapper>
       {listError && (
@@ -72,7 +86,7 @@ export default function JobProfilesPage() {
       <IdentityBand
         eyebrow="Job profile library"
         title="Job Profiles"
-        subtitle={`${total} ${total === 1 ? 'profile' : 'profiles'} · reusable role content for new requisitions`}
+        subtitle={`${total} ${total === 1 ? 'profile' : 'profiles'} · reusable role content for new requisitions — distinct from Job Templates, which generate external ad copy`}
         figures={[
           { label: 'Active', value: activeCount },
           { label: 'Archived', value: archivedCount },
@@ -110,5 +124,14 @@ export default function JobProfilesPage() {
         </div>
       </div>
     </PageWrapper>
+  );
+}
+
+export default function JobProfilesPage() {
+  // useSearchParams needs a Suspense boundary for a statically exported route.
+  return (
+    <Suspense fallback={null}>
+      <JobProfilesPageInner />
+    </Suspense>
   );
 }
