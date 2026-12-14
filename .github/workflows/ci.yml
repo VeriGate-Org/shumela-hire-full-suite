@@ -97,7 +97,11 @@ jobs:
 
   e2e:
     name: E2E
-    runs-on: ubuntu-latest
+    # Pinned rather than ubuntu-latest: GitHub moved the "latest" label to 26.04 before
+    # Playwright added support for it, so `playwright install --with-deps` fails outright
+    # ("Playwright does not support chromium on ubuntu26.04-x64"). 24.04 is Playwright's
+    # last confirmed-supported LTS; revisit once a Playwright release adds 26.04 support.
+    runs-on: ubuntu-24.04
     # A green suite finishes in about three minutes. Twenty is a backstop, not a budget: without
     # it the job inherits GitHub's default of 360, and on 24 Aug four runs sat past forty-five
     # minutes at once with nothing to stop them. `maxFailures` in playwright.config.ts should end
