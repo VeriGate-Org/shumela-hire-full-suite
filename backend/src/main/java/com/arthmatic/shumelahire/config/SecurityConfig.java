@@ -146,6 +146,11 @@ public class SecurityConfig {
                 .requestMatchers(new AntPathRequestMatcher("/api/requisitions/*/reject")).hasAnyRole("ADMIN", "HR_MANAGER", "EXECUTIVE")
                 .requestMatchers(new AntPathRequestMatcher("/api/requisitions/**")).hasAnyRole("ADMIN", "HR_MANAGER", "HIRING_MANAGER", "EXECUTIVE")
 
+                // Job profile library endpoints
+                .requestMatchers(new AntPathRequestMatcher("/api/job-profiles/*/archive")).hasAnyRole("ADMIN", "HR_MANAGER")
+                .requestMatchers(new AntPathRequestMatcher("/api/job-profiles/*/reactivate")).hasAnyRole("ADMIN", "HR_MANAGER")
+                .requestMatchers(new AntPathRequestMatcher("/api/job-profiles/**")).hasAnyRole("ADMIN", "HR_MANAGER", "LINE_MANAGER", "HIRING_MANAGER", "RECRUITER", "EXECUTIVE")
+
                 // HR Manager endpoints
                 .requestMatchers(new AntPathRequestMatcher("/api/job-postings/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER")
                 .requestMatchers(new AntPathRequestMatcher("/api/analytics/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "EXECUTIVE")
