@@ -18,7 +18,7 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, message = 'opera
   ]);
 }
 
-async function getAuthToken(): Promise<string | null> {
+async function fetchSessionToken(): Promise<string | null> {
   try {
     const { fetchAuthSession } = await import('aws-amplify/auth');
     const session = await withTimeout(
@@ -28,10 +28,9 @@ async function getAuthToken(): Promise<string | null> {
     );
     // Prefer ID token because it reliably carries role/group and tenant claims
     // consumed by backend authorization and tenant resolution.
-    const token = session.tokens?.idToken?.toString()
+    return session.tokens?.idToken?.toString()
       || session.tokens?.accessToken?.toString()
       || null;
-    if (token) return token;
   } catch (err: unknown) {
     // Only swallow "Cognito not configured" style errors.
     // Log auth session failures so expired/invalid tokens are visible.
@@ -39,7 +38,26 @@ async function getAuthToken(): Promise<string | null> {
     if (!message.includes('Auth') || !message.includes('configured')) {
       console.warn('Failed to retrieve auth session:', message);
     }
+    return null;
   }
+}
+
+/** Gap between the first failed session lookup and the one retry below. */
+const AUTH_SESSION_RETRY_DELAY_MS = 300;
+
+async function getAuthToken(): Promise<string | null> {
+  let token = await fetchSessionToken();
+  if (!token) {
+    // AuthContext's own session check can resolve "authenticated" a moment before this
+    // independent fetchAuthSession() call has tokens ready — a caller gated on isAuthenticated
+    // (e.g. NotificationCenter) can fire here while this is still mid-race, silently sending an
+    // unauthenticated request that the backend then (correctly) rejects with a 401. One short,
+    // bounded retry absorbs that window instead of giving up immediately.
+    await new Promise((resolve) => setTimeout(resolve, AUTH_SESSION_RETRY_DELAY_MS));
+    token = await fetchSessionToken();
+  }
+  if (token) return token;
+
   if (typeof window !== 'undefined') {
     return sessionStorage.getItem('jwt_token');
   }
