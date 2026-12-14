@@ -83,7 +83,7 @@ public class AuditLogController {
      * GET /api/audit/user/{userId}
      */
     @GetMapping("/audit/user/{userId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<List<AuditLog>> getAuditLogsByUser(@PathVariable String userId) {
         List<AuditLog> logs = auditLogService.getLogsByUser(userId);
         return ResponseEntity.ok(logs);
@@ -107,7 +107,7 @@ public class AuditLogController {
      * GET /api/audit/action/{action}
      */
     @GetMapping("/audit/action/{action}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<List<AuditLog>> getAuditLogsByAction(@PathVariable String action) {
         List<AuditLog> logs = auditLogService.getLogsByAction(action);
         return ResponseEntity.ok(logs);
@@ -118,7 +118,7 @@ public class AuditLogController {
      * GET /api/audit/range?start=2023-12-01T00:00:00&end=2023-12-31T23:59:59
      */
     @GetMapping("/audit/range")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<List<AuditLog>> getAuditLogsByTimeRange(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime start,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime end) {
@@ -127,11 +127,19 @@ public class AuditLogController {
     }
 
     /**
-     * Get all audit logs with pagination (admin endpoint)
+     * Get all audit logs with pagination.
+     *
+     * <p>HR_MANAGER alongside ADMIN, not ADMIN alone: the URL-level rule for {@code /api/audit/**}
+     * in both security configs already grants this pair and {@code AuditAuthorisationTest} already
+     * asserts that set under the label "administrative" — this annotation had drifted narrower than
+     * what the URL layer already promised, so an HR_MANAGER request passed the URL filter only to be
+     * refused here. The HR dashboard's recent-activity widget called a URL that never existed at
+     * all ({@code /api/audit-logs}, not {@code /api/audit/all}) and would have hit this exact 403
+     * the moment the path was fixed without also fixing this.
      * GET /api/audit/all?page=0&size=50&sort=timestamp&direction=DESC
      */
     @GetMapping("/audit/all")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<Page<AuditLog>> getAllAuditLogs(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size,
