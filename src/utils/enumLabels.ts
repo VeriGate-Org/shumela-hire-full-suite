@@ -192,6 +192,11 @@ export const ENUM_LABELS: Record<string, Record<string, string>> = {
     UNPUBLISHED: 'Unpublished',
   },
 
+  jobProfileStatus: {
+    ACTIVE: 'Active',
+    ARCHIVED: 'Archived',
+  },
+
   postingStatus: {
     DRAFT: 'Draft',
     ACTIVE: 'Active',

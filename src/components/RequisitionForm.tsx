@@ -6,7 +6,17 @@ import { useToast } from '@/components/Toast';
 import { useWizardDraft } from '@/hooks/useWizardDraft';
 import { useDepartments } from '@/hooks/useDepartments';
 import { useEmploymentTypes } from '@/hooks/useLookups';
-import { ArrowLeftIcon, DocumentTextIcon, BookmarkIcon } from '@heroicons/react/24/outline';
+import { jobProfileService } from '@/services/jobProfileService';
+import { JobProfile } from '@/types/jobProfile';
+import { CardSkeleton } from '@/components/LoadingComponents';
+import ErrorState from '@/components/ErrorState';
+import {
+  ArrowLeftIcon,
+  DocumentTextIcon,
+  BookmarkIcon,
+  BookOpenIcon,
+  ChevronDownIcon,
+} from '@heroicons/react/24/outline';
 import WizardShell, { WizardStep } from '@/components/WizardShell';
 
 interface RequisitionFormData {
@@ -17,6 +27,8 @@ interface RequisitionFormData {
   salaryMin: string;
   salaryMax: string;
   description: string;
+  jobProfileId?: string;
+  jobProfileVersionNumber?: number;
 }
 
 interface FormErrors {
@@ -62,6 +74,8 @@ const DEFAULT_REQUISITION_DATA: RequisitionFormData = {
   salaryMin: '',
   salaryMax: '',
   description: '',
+  jobProfileId: undefined,
+  jobProfileVersionNumber: undefined,
 };
 
 const RequisitionForm: React.FC<RequisitionFormProps> = ({
@@ -140,9 +154,69 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Job profile library picker — separate from formData since this is selection UI state, not
+  // a form field itself.
+  const [jobProfiles, setJobProfiles] = useState<JobProfile[]>([]);
+  const [profilesLoading, setProfilesLoading] = useState(false);
+  const [profilesError, setProfilesError] = useState<string | null>(null);
+  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
+  const [showProfilePicker, setShowProfilePicker] = useState(false);
+
+  const loadJobProfiles = async () => {
+    try {
+      setProfilesLoading(true);
+      setProfilesError(null);
+      setJobProfiles(await jobProfileService.getAllProfiles({ status: 'ACTIVE' }));
+    } catch {
+      setProfilesError('Failed to load the job profile library');
+    } finally {
+      setProfilesLoading(false);
+    }
+  };
+
+  const handleSelectProfile = async (profile: JobProfile) => {
+    if (selectedProfileId === profile.id) {
+      // Deselect: clear provenance only, leave whatever the user has already typed.
+      setSelectedProfileId(null);
+      setFormData(prev => ({ ...prev, jobProfileId: undefined, jobProfileVersionNumber: undefined }));
+      return;
+    }
+    const detail = await jobProfileService.getProfile(profile.id);
+    if (!detail) return;
+    const { currentVersion: v } = detail;
+    const sections = [
+      v.description && `Description:\n${v.description}`,
+      v.requirements && `Requirements:\n${v.requirements}`,
+      v.responsibilities && `Responsibilities:\n${v.responsibilities}`,
+      v.qualifications && `Qualifications:\n${v.qualifications}`,
+    ].filter(Boolean);
+    setSelectedProfileId(profile.id);
+    setFormData(prev => ({
+      ...prev,
+      jobTitle: profile.title,
+      department: profile.department,
+      description: sections.join('\n\n'),
+      jobProfileId: profile.id,
+      jobProfileVersionNumber: profile.currentVersionNumber,
+    }));
+  };
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData(prev => {
+      const next = { ...prev, [name]: value };
+      // Hand-editing the title or department after picking a profile is the clear signal the
+      // library link no longer describes what's actually in the form — those two fields are
+      // exactly what's "pinned at the moment this requisition is built from a library entry".
+      // Editing description does NOT clear it: that field is already a lossy, editable
+      // concatenation by design, and tweaking it is expected.
+      if ((name === 'jobTitle' || name === 'department') && prev.jobProfileId) {
+        next.jobProfileId = undefined;
+        next.jobProfileVersionNumber = undefined;
+        setSelectedProfileId(null);
+      }
+      return next;
+    });
 
     if (errors[name as keyof FormErrors]) {
       setErrors(prev => ({ ...prev, [name]: undefined }));
@@ -307,6 +381,54 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
 
   const renderRoleStep = () => (
     <div className="space-y-5">
+      <div className="border border-border rounded-card">
+        <button
+          type="button"
+          onClick={() => {
+            const next = !showProfilePicker;
+            setShowProfilePicker(next);
+            if (next && jobProfiles.length === 0) loadJobProfiles();
+          }}
+          className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-foreground"
+        >
+          <span className="flex items-center gap-2">
+            <BookOpenIcon className="w-4 h-4" />
+            Start from a Job Profile (optional)
+          </span>
+          <ChevronDownIcon className={`w-4 h-4 transition-transform ${showProfilePicker ? 'rotate-180' : ''}`} />
+        </button>
+        {showProfilePicker && (
+          <div className="px-4 pb-4">
+            {profilesLoading && <CardSkeleton count={2} />}
+            {profilesError && (
+              <ErrorState title="Failed to load job profiles" message={profilesError} onRetry={loadJobProfiles} />
+            )}
+            {!profilesLoading && !profilesError && jobProfiles.length === 0 && (
+              <p className="text-sm text-muted-foreground">No active job profiles in the library yet.</p>
+            )}
+            {!profilesLoading && !profilesError && jobProfiles.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {jobProfiles.map(profile => (
+                  <div
+                    key={profile.id}
+                    onClick={() => handleSelectProfile(profile)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleSelectProfile(profile); }}
+                    className={`p-4 border-2 rounded-card cursor-pointer transition-colors ${
+                      selectedProfileId === profile.id ? 'border-cta bg-cta/10' : 'border-border hover:border-muted-foreground'
+                    }`}
+                  >
+                    <h3 className="text-sm font-semibold text-foreground">{profile.title}</h3>
+                    <p className="text-xs text-muted-foreground mt-1">{profile.department}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
       <div>
         <label htmlFor="jobTitle" className={labelClass}>Job Title *</label>
         <input

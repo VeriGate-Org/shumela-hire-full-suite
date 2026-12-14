@@ -14,6 +14,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'view_analytics', 'view_recruiter_analytics', 'view_reports',
     'manage_permissions', 'view_audit_logs', 'manage_departments',
     'view_training', 'manage_training', 'manage_integrations', 'manage_requisitions',
+    'manage_job_profiles',
     // HR module permissions
     'manage_leave', 'view_attendance', 'manage_attendance', 'manage_documents',
     'view_performance', 'manage_performance', 'manage_engagement',
@@ -39,6 +40,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'manage_applications', 'manage_workflow', 'view_salary_data',
     'view_analytics', 'view_recruiter_analytics', 'view_reports',
     'view_training', 'manage_training', 'manage_departments', 'manage_integrations', 'manage_requisitions',
+    'manage_job_profiles',
     // HR module permissions
     'manage_leave', 'view_attendance', 'manage_attendance', 'manage_documents',
     'view_performance', 'manage_performance', 'manage_engagement',
@@ -52,6 +54,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
   LINE_MANAGER: [
     'view_dashboard', 'view_internal_jobs', 'view_own_profile',
     'view_training', 'view_performance',
+    'manage_job_profiles',
     // Manager-specific
     'manage_leave', 'view_attendance', 'manage_attendance',
     // Self-service
@@ -145,6 +148,7 @@ export const PERMISSION_CATALOGUE: PermissionDefinition[] = [
 
   { id: 'manage_jobs', name: 'Manage vacancies', description: 'Create, edit and publish job postings', category: 'recruitment', level: 'write' },
   { id: 'manage_requisitions', name: 'Manage requisitions', description: 'Raise and progress requisitions', category: 'recruitment', level: 'write' },
+  { id: 'manage_job_profiles', name: 'Manage job profile library', description: 'Create, edit, archive and reactivate entries in the job profile library', category: 'recruitment', level: 'write' },
   { id: 'view_approvals', name: 'View approvals', description: 'See items awaiting an approval decision', category: 'recruitment', level: 'read' },
   { id: 'manage_workflow', name: 'Manage workflow', description: 'Configure approval and pipeline workflow', category: 'recruitment', level: 'admin' },
   { id: 'view_internal_jobs', name: 'View internal jobs', description: 'See the internal job board', category: 'recruitment', level: 'read' },

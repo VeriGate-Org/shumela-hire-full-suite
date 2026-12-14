@@ -141,6 +141,11 @@ export const ENUM_COLORS: Record<string, Record<string, string>> = {
     UNPUBLISHED: 'yellow',
   },
 
+  jobProfileStatus: {
+    ACTIVE: 'green',
+    ARCHIVED: 'gray',
+  },
+
   postingStatus: {
     DRAFT: 'gray',
     ACTIVE: 'green',
