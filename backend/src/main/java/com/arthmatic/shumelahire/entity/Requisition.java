@@ -41,6 +41,15 @@ public class Requisition extends TenantAwareEntity {
 
     private String jobProfileDocumentFilename;
 
+    /**
+     * Pinned at the moment this requisition is built from a library entry (see
+     * {@code JobProfile}/{@code JobProfileVersion}) — not retroactively updated if the library
+     * entry is later edited, so the requisition always reflects what it was actually built from.
+     */
+    private String jobProfileId;
+
+    private Integer jobProfileVersionNumber;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     private LocalDateTime updatedAt = LocalDateTime.now();
@@ -106,6 +115,12 @@ public class Requisition extends TenantAwareEntity {
 
     public String getJobProfileDocumentFilename() { return jobProfileDocumentFilename; }
     public void setJobProfileDocumentFilename(String jobProfileDocumentFilename) { this.jobProfileDocumentFilename = jobProfileDocumentFilename; }
+
+    public String getJobProfileId() { return jobProfileId; }
+    public void setJobProfileId(String jobProfileId) { this.jobProfileId = jobProfileId; }
+
+    public Integer getJobProfileVersionNumber() { return jobProfileVersionNumber; }
+    public void setJobProfileVersionNumber(Integer jobProfileVersionNumber) { this.jobProfileVersionNumber = jobProfileVersionNumber; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

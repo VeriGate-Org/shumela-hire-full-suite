@@ -49,6 +49,8 @@ public class RequisitionItem {
     private String hiringManagerId;
     private String jobProfileDocumentKey;
     private String jobProfileDocumentFilename;
+    private String jobProfileId;
+    private String jobProfileVersionNumber;
     private String createdAt;
     private String updatedAt;
     /** Approval chain history, serialised as JSON. Null on records predating delegation routing. */
@@ -148,6 +150,12 @@ public class RequisitionItem {
 
     public String getJobProfileDocumentFilename() { return jobProfileDocumentFilename; }
     public void setJobProfileDocumentFilename(String jobProfileDocumentFilename) { this.jobProfileDocumentFilename = jobProfileDocumentFilename; }
+
+    public String getJobProfileId() { return jobProfileId; }
+    public void setJobProfileId(String jobProfileId) { this.jobProfileId = jobProfileId; }
+
+    public String getJobProfileVersionNumber() { return jobProfileVersionNumber; }
+    public void setJobProfileVersionNumber(String jobProfileVersionNumber) { this.jobProfileVersionNumber = jobProfileVersionNumber; }
 
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }
