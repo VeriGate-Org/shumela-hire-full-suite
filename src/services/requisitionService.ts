@@ -1,5 +1,5 @@
 import { RequisitionData, RequisitionStatus } from '../types/workflow';
-import { apiFetch } from '@/lib/api-fetch';
+import { apiFetch, refusalMessage } from '@/lib/api-fetch';
 
 /**
  * Requisition Service
@@ -73,15 +73,21 @@ class RequisitionService {
     return asList(result);
   }
 
+  /**
+   * Throws rather than returning null on failure — a caller needs the real reason (e.g. the
+   * backend's "can only be edited while in DRAFT status" refusal), not a generic failure state.
+   */
   async updateRequisition(
     id: string,
     updates: Partial<RequisitionData>
-  ): Promise<RequisitionData | null> {
+  ): Promise<RequisitionData> {
     const response = await apiFetch(`/api/requisitions/${id}`, {
       method: 'PUT',
       body: JSON.stringify(updates),
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      throw new Error(await refusalMessage(response));
+    }
     const result = await response.json();
     return result.data || result;
   }

@@ -33,6 +33,8 @@ interface JobPostingFormProps {
 
 interface JobPostingData {
   id?: number;
+  /** Set when this posting was created from an approved requisition; never set otherwise. */
+  requisitionId?: string;
   title: string;
   department: string;
   location: string;
@@ -831,6 +833,9 @@ export default function JobPostingForm({ jobPostingId, initialData, currentUserI
             }
           />
           <ReviewCard label="Deadline" value={formData.applicationDeadline ? new Date(formData.applicationDeadline).toLocaleDateString() : 'No deadline'} />
+          {formData.requisitionId && (
+            <ReviewCard label="Linked Requisition" value={formData.requisitionId} />
+          )}
         </div>
 
         {flags.length > 0 && (

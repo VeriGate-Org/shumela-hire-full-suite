@@ -8,6 +8,7 @@ import JobPostingForm from '@/components/JobPostingForm';
 import { apiFetch } from '@/lib/api-fetch';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { jobPostingFieldsFromRequisition } from './fromRequisition';
 
 /**
  * Creating, editing or cloning a vacancy — as a page.
@@ -31,10 +32,36 @@ function NewJobPostingPage() {
 
   const editId = params.get('edit') ?? undefined;
   const cloneFrom = params.get('cloneFrom') ?? undefined;
+  const requisitionId = params.get('requisitionId') ?? undefined;
 
   const [cloneData, setCloneData] = useState<Record<string, unknown> | undefined>();
   // Only meaningful while a clone is being fetched. A blank create must not wait on anything.
   const [loadingClone, setLoadingClone] = useState(Boolean(cloneFrom));
+
+  const [reqData, setReqData] = useState<Record<string, unknown> | undefined>();
+  const [loadingReq, setLoadingReq] = useState(Boolean(requisitionId));
+
+  const loadFromRequisition = useCallback(async () => {
+    // cloneFrom wins if both are somehow present — it's the richer prefill.
+    if (!requisitionId || cloneFrom) return;
+    try {
+      const response = await apiFetch(`/api/requisitions/${requisitionId}`);
+      if (!response.ok) {
+        toast('Could not load that requisition', 'error');
+        return;
+      }
+      const data = await response.json();
+      setReqData(jobPostingFieldsFromRequisition(data));
+    } catch {
+      toast('Could not load that requisition', 'error');
+    } finally {
+      setLoadingReq(false);
+    }
+  }, [requisitionId, cloneFrom, toast]);
+
+  useEffect(() => {
+    loadFromRequisition();
+  }, [loadFromRequisition]);
 
   const loadClone = useCallback(async () => {
     if (!cloneFrom) return;
@@ -70,14 +97,22 @@ function NewJobPostingPage() {
     loadClone();
   }, [loadClone]);
 
-  const title = editId ? 'Edit vacancy' : cloneFrom ? 'Copy vacancy' : 'New vacancy';
+  const title = editId
+    ? 'Edit vacancy'
+    : cloneFrom
+      ? 'Copy vacancy'
+      : requisitionId
+        ? 'New vacancy from requisition'
+        : 'New vacancy';
   const subtitle = editId
     ? 'Changes take effect once saved.'
     : cloneFrom
       ? 'Starts from an existing vacancy. Nothing is copied that the server owns — approvals, publication and applications all begin again.'
-      : 'Describe the role, then choose who may see it.';
+      : requisitionId
+        ? 'Starts from an approved requisition. The requisition stays linked once this posting is created.'
+        : 'Describe the role, then choose who may see it.';
 
-  if (loadingClone) {
+  if (loadingClone || loadingReq) {
     return (
       <PageWrapper>
         <IdentityBand
@@ -101,7 +136,7 @@ function NewJobPostingPage() {
       />
       <JobPostingForm
         jobPostingId={editId}
-        initialData={cloneData}
+        initialData={cloneData ?? reqData}
         currentUserId={user?.id}
         onSuccess={() => router.push('/job-postings')}
         onCancel={() => router.push('/job-postings')}

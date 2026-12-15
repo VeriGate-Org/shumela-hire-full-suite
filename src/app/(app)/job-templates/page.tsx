@@ -204,7 +204,7 @@ const JobTemplatesPage: React.FC = () => {
         title="Job Templates"
         subtitle={
           counts
-            ? `${counts.total} ${counts.total === 1 ? 'template' : 'templates'} · source copy for every advert`
+            ? `${counts.total} ${counts.total === 1 ? 'template' : 'templates'} · source copy for every advert — distinct from Job Profiles, which define a role's internal content`
             : 'Library unavailable'
         }
         figures={

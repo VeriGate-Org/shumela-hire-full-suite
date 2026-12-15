@@ -196,3 +196,22 @@ export function decisionFor(
     }
   }
 }
+
+/**
+ * Must match JobPostingController.createJobPosting's @PreAuthorize exactly — not the page's own
+ * view role set (ADMIN/HR_MANAGER/HIRING_MANAGER/EXECUTIVE), which includes EXECUTIVE and excludes
+ * RECRUITER. Pinned here, pure, so this can't silently drift from the backend list it mirrors.
+ */
+const CAN_CREATE_JOB_POSTING_ROLES = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER'];
+
+export function canCreateJobPostingFromRequisition(
+  status: RequisitionStatus,
+  role: string | undefined
+): boolean {
+  return status === RequisitionStatus.APPROVED && !!role && CAN_CREATE_JOB_POSTING_ROLES.includes(role);
+}
+
+/** Only a DRAFT requisition can be re-opened for editing — mirrors RequisitionService.update()'s own guard. */
+export function canEditRequisition(status: RequisitionStatus): boolean {
+  return status === RequisitionStatus.DRAFT;
+}

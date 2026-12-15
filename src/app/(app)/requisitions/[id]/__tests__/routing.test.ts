@@ -1,4 +1,13 @@
-import { buildStages, daysBetween, decisionFor, isRouting, stageLabel, RequisitionRouting } from '../routing';
+import {
+  buildStages,
+  canCreateJobPostingFromRequisition,
+  canEditRequisition,
+  daysBetween,
+  decisionFor,
+  isRouting,
+  stageLabel,
+  RequisitionRouting,
+} from '../routing';
 import { RequisitionData, RequisitionStatus } from '@/types/workflow';
 import { ApprovalStep } from '@/components/ApprovalTimeline';
 
@@ -267,5 +276,39 @@ describe('isRouting', () => {
     expect(isRouting(null)).toBe(false);
     expect(isRouting(undefined)).toBe(false);
     expect(isRouting('routing')).toBe(false);
+  });
+});
+
+describe('canCreateJobPostingFromRequisition', () => {
+  // Mirrors JobPostingController.createJobPosting's @PreAuthorize exactly.
+  const ALLOWED_ROLES = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER'];
+
+  it.each(ALLOWED_ROLES)('allows %s once the requisition is APPROVED', (role) => {
+    expect(canCreateJobPostingFromRequisition(RequisitionStatus.APPROVED, role)).toBe(true);
+  });
+
+  it('refuses EXECUTIVE even though they can view the requisition', () => {
+    expect(canCreateJobPostingFromRequisition(RequisitionStatus.APPROVED, 'EXECUTIVE')).toBe(false);
+  });
+
+  it('refuses every role before the requisition is approved', () => {
+    expect(canCreateJobPostingFromRequisition(RequisitionStatus.DRAFT, 'ADMIN')).toBe(false);
+    expect(canCreateJobPostingFromRequisition(RequisitionStatus.PENDING_HR_APPROVAL, 'ADMIN')).toBe(false);
+  });
+
+  it('refuses when there is no signed-in role at all', () => {
+    expect(canCreateJobPostingFromRequisition(RequisitionStatus.APPROVED, undefined)).toBe(false);
+  });
+});
+
+describe('canEditRequisition', () => {
+  it('allows editing only while DRAFT', () => {
+    expect(canEditRequisition(RequisitionStatus.DRAFT)).toBe(true);
+  });
+
+  it('refuses editing once submitted or decided', () => {
+    expect(canEditRequisition(RequisitionStatus.PENDING_HR_APPROVAL)).toBe(false);
+    expect(canEditRequisition(RequisitionStatus.APPROVED)).toBe(false);
+    expect(canEditRequisition(RequisitionStatus.REJECTED)).toBe(false);
   });
 });

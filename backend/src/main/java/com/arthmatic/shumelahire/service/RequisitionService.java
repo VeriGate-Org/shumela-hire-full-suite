@@ -115,6 +115,11 @@ public class RequisitionService {
         Requisition existing = requisitionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Requisition not found: " + id));
 
+        if (existing.getStatus() != RequisitionStatus.DRAFT) {
+            throw new IllegalStateException(
+                    "Requisition can only be edited while in DRAFT status (current: " + existing.getStatus() + ")");
+        }
+
         String sanitizedDescription = htmlSanitizerService.sanitize(updated.getDescription());
         String sanitizedJustification = htmlSanitizerService.sanitize(updated.getJustification());
 

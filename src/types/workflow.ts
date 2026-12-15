@@ -43,6 +43,8 @@ export interface RequisitionData {
   updatedAt: Date;
   currentApprovalStep?: ApprovalRole;
   approvalHistory: ApprovalHistoryEntry[];
+  hiringManagerId?: string;
+  justification?: string;
   jobProfileId?: string;
   jobProfileVersionNumber?: number;
 }
