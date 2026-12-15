@@ -27,10 +27,13 @@ public class JobAdSyncService {
 
     private final JobAdDataRepository jobAdRepository;
     private final SlugGeneratorService slugGeneratorService;
+    private final HtmlSanitizerService htmlSanitizerService;
 
-    public JobAdSyncService(JobAdDataRepository jobAdRepository, SlugGeneratorService slugGeneratorService) {
+    public JobAdSyncService(JobAdDataRepository jobAdRepository, SlugGeneratorService slugGeneratorService,
+            HtmlSanitizerService htmlSanitizerService) {
         this.jobAdRepository = jobAdRepository;
         this.slugGeneratorService = slugGeneratorService;
+        this.htmlSanitizerService = htmlSanitizerService;
     }
 
     /**
@@ -172,11 +175,36 @@ public class JobAdSyncService {
         return html.toString();
     }
 
+    /**
+     * JobPosting fields are themselves sanitized HTML at this point (see JobPostingService), but this
+     * re-sanitizes before embedding into the ad body as cheap defense-in-depth, and converts any
+     * pre-existing bare plain-text content (no markup at all) into the equivalent HTML paragraphs —
+     * the previous implementation blindly wrapped raw, unescaped field content in <p> tags, which is
+     * how a <script>/onerror= payload typed into the plain description textarea reached the public
+     * job ad unsanitized.
+     */
     private void appendSection(StringBuilder html, String heading, String content) {
         if (content == null || content.isBlank()) return;
+        String safeContent = htmlSanitizerService.sanitize(wrapLegacyPlainText(content));
         if (heading != null) {
             html.append("<h3>").append(heading).append("</h3>\n");
         }
-        html.append("<p>").append(content.replace("\n", "<br/>")).append("</p>\n");
+        html.append(safeContent).append("\n");
+    }
+
+    /**
+     * Pre-existing JobPosting content predates rich text and is bare plain text (newline-separated,
+     * no markup). Converts it to the equivalent HTML so it keeps displaying with the same line/paragraph
+     * breaks it always had. No-op on content that already contains a block-level tag.
+     */
+    private String wrapLegacyPlainText(String content) {
+        if (content.matches("(?is).*<(p|br|ul|ol|li|h3|h4)\\b.*")) {
+            return content;
+        }
+        StringBuilder result = new StringBuilder();
+        for (String paragraph : content.split("\n{2,}")) {
+            result.append("<p>").append(paragraph.replace("\n", "<br/>")).append("</p>\n");
+        }
+        return result.toString();
     }
 }

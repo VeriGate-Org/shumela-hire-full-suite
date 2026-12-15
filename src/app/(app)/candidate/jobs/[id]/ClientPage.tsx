@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/api-fetch';
+import { sanitizeHtmlForRender, wrapLegacyPlainText } from '@/lib/richText';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import EmptyState from '@/components/EmptyState';
@@ -338,7 +339,7 @@ export default function CandidateJobDetailPage() {
         {/* Job Description */}
         <div className="bg-white rounded-control shadow border border-gray-200 p-6">
           <h3 className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-4">Job Description</h3>
-          <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: job.htmlBody }} />
+          <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(job.htmlBody)) }} />
         </div>
 
         {/* Job Stats */}

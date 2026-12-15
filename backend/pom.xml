@@ -113,6 +113,13 @@
             <artifactId>jackson-databind</artifactId>
         </dependency>
 
+        <!-- HTML sanitization for stored rich-text fields (job postings, requisitions, job profiles, ad templates) -->
+        <dependency>
+            <groupId>com.googlecode.owasp-java-html-sanitizer</groupId>
+            <artifactId>owasp-java-html-sanitizer</artifactId>
+            <version>20240325.1</version>
+        </dependency>
+
         <!-- Development Tools -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

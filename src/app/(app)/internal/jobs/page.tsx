@@ -25,6 +25,7 @@ import {
   UserGroupIcon
 } from '@heroicons/react/24/outline';
 import { formatSalaryRange } from '@/utils/currency';
+import { stripHtmlToPlainText as stripHtmlTags } from '@/lib/richText';
 
 // Types for internal job data (maps to JobAdResponse from backend)
 interface InternalJobAd {
@@ -78,12 +79,6 @@ const isJobClosingSoon = (closingDate?: string): boolean => {
   const daysLeft = getDaysUntilExpiry(closingDate);
   return daysLeft > 0 && daysLeft <= 7;
 };
-
-const stripHtmlTags = (html: string | null | undefined): string => {
-  if (!html) return '';
-  return html.replace(/<[^>]*>/g, '').trim();
-};
-
 
 export default function InternalJobsBoard() {
   const { user: _user, isAuthenticated, isLoading } = useAuth();

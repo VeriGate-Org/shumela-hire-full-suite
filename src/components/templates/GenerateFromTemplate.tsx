@@ -15,14 +15,7 @@ import {
 import { getEnumLabel } from '@/utils/enumLabels';
 import ErrorState from '@/components/ErrorState';
 import { CardSkeleton } from '@/components/LoadingComponents';
-
-/** Strip dangerous HTML: script tags, event handlers, and javascript: URLs */
-function sanitizeHtml(html: string): string {
-  return html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/\bon\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi, '')
-    .replace(/javascript\s*:/gi, '');
-}
+import { sanitizeHtmlForRender as sanitizeHtml } from '@/lib/richText';
 
 interface GenerateFromTemplateProps {
   template?: JobAdTemplate;
