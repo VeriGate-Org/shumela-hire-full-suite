@@ -42,7 +42,12 @@ public class JobProfileService {
     @Autowired
     private AuditLogService auditLogService;
 
+    @Autowired
+    private HtmlSanitizerService htmlSanitizerService;
+
     public JobProfile create(JobProfileVersion initialContent, String actorUserId, String actorName) {
+        sanitizeContent(initialContent);
+
         JobProfile profile = new JobProfile();
         profile.setTitle(initialContent.getTitle());
         profile.setDepartment(initialContent.getDepartment());
@@ -71,6 +76,8 @@ public class JobProfileService {
      */
     public JobProfile edit(String jobProfileId, JobProfileVersion newContent, String changeReason,
                             String actorUserId, String actorName) {
+        sanitizeContent(newContent);
+
         JobProfile profile = jobProfileRepository.findById(jobProfileId)
                 .orElseThrow(() -> new RuntimeException("Job profile not found: " + jobProfileId));
 
@@ -149,6 +156,17 @@ public class JobProfileService {
         JobProfile saved = jobProfileRepository.save(profile);
         audit(actorUserId, "JOB_PROFILE_REACTIVATED", jobProfileId, "Job profile reactivated: " + saved.getTitle());
         return saved;
+    }
+
+    /**
+     * Sanitized once, at creation of a version, never on read — a version is never mutated after
+     * it's saved (see the class javadoc), so there is no later point this needs to run again.
+     */
+    private void sanitizeContent(JobProfileVersion content) {
+        content.setDescription(htmlSanitizerService.sanitize(content.getDescription()));
+        content.setRequirements(htmlSanitizerService.sanitize(content.getRequirements()));
+        content.setResponsibilities(htmlSanitizerService.sanitize(content.getResponsibilities()));
+        content.setQualifications(htmlSanitizerService.sanitize(content.getQualifications()));
     }
 
     // -- Audit ----------------------------------------------------------------
