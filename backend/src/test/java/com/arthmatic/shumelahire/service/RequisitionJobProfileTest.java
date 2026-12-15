@@ -47,6 +47,7 @@ class RequisitionJobProfileTest {
         ReflectionTestUtils.setField(service, "requisitionRepository", requisitionRepository);
         ReflectionTestUtils.setField(service, "storageService", storageService);
         ReflectionTestUtils.setField(service, "auditLogService", auditLogService);
+        ReflectionTestUtils.setField(service, "htmlSanitizerService", new HtmlSanitizerService());
 
         when(requisitionRepository.save(any(Requisition.class))).thenAnswer(inv -> inv.getArgument(0));
     }
