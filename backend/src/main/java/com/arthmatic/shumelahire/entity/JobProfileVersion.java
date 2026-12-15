@@ -29,6 +29,28 @@ public class JobProfileVersion extends TenantAwareEntity {
 
     private String qualifications;
 
+    private String reportingTo;
+
+    private String division;
+
+    private Boolean managesOthers;
+
+    private String occupationalLevel;
+
+    private String jobFamily;
+
+    private String jobGrade;
+
+    private String levelOfWork;
+
+    private String criticalCoreScarceRole;
+
+    private String jobAnalyst;
+
+    private String subjectMatterExperts;
+
+    private String assessmentBatteryAndNorm;
+
     private String changedByUserId;
 
     private String changedByName;
@@ -63,6 +85,39 @@ public class JobProfileVersion extends TenantAwareEntity {
 
     public String getQualifications() { return qualifications; }
     public void setQualifications(String qualifications) { this.qualifications = qualifications; }
+
+    public String getReportingTo() { return reportingTo; }
+    public void setReportingTo(String reportingTo) { this.reportingTo = reportingTo; }
+
+    public String getDivision() { return division; }
+    public void setDivision(String division) { this.division = division; }
+
+    public Boolean getManagesOthers() { return managesOthers; }
+    public void setManagesOthers(Boolean managesOthers) { this.managesOthers = managesOthers; }
+
+    public String getOccupationalLevel() { return occupationalLevel; }
+    public void setOccupationalLevel(String occupationalLevel) { this.occupationalLevel = occupationalLevel; }
+
+    public String getJobFamily() { return jobFamily; }
+    public void setJobFamily(String jobFamily) { this.jobFamily = jobFamily; }
+
+    public String getJobGrade() { return jobGrade; }
+    public void setJobGrade(String jobGrade) { this.jobGrade = jobGrade; }
+
+    public String getLevelOfWork() { return levelOfWork; }
+    public void setLevelOfWork(String levelOfWork) { this.levelOfWork = levelOfWork; }
+
+    public String getCriticalCoreScarceRole() { return criticalCoreScarceRole; }
+    public void setCriticalCoreScarceRole(String criticalCoreScarceRole) { this.criticalCoreScarceRole = criticalCoreScarceRole; }
+
+    public String getJobAnalyst() { return jobAnalyst; }
+    public void setJobAnalyst(String jobAnalyst) { this.jobAnalyst = jobAnalyst; }
+
+    public String getSubjectMatterExperts() { return subjectMatterExperts; }
+    public void setSubjectMatterExperts(String subjectMatterExperts) { this.subjectMatterExperts = subjectMatterExperts; }
+
+    public String getAssessmentBatteryAndNorm() { return assessmentBatteryAndNorm; }
+    public void setAssessmentBatteryAndNorm(String assessmentBatteryAndNorm) { this.assessmentBatteryAndNorm = assessmentBatteryAndNorm; }
 
     public String getChangedByUserId() { return changedByUserId; }
     public void setChangedByUserId(String changedByUserId) { this.changedByUserId = changedByUserId; }

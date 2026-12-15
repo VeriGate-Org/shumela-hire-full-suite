@@ -4,6 +4,8 @@ export interface JobProfile {
   id: string;
   title: string;
   department: string;
+  /** Denormalized from the current version, same as title/department, for the library list's badge. */
+  jobGrade?: string;
   currentVersionNumber: number;
   status: JobProfileStatus;
   ownerUserId?: string;
@@ -22,6 +24,17 @@ export interface JobProfileVersion {
   requirements: string;
   responsibilities: string;
   qualifications: string;
+  reportingTo?: string;
+  division?: string;
+  managesOthers?: boolean;
+  occupationalLevel?: string;
+  jobFamily?: string;
+  jobGrade?: string;
+  levelOfWork?: string;
+  criticalCoreScarceRole?: string;
+  jobAnalyst?: string;
+  subjectMatterExperts?: string;
+  assessmentBatteryAndNorm?: string;
   changedByUserId?: string;
   changedByName?: string;
   changeReason?: string;
@@ -40,6 +53,17 @@ export interface JobProfileContent {
   requirements: string;
   responsibilities: string;
   qualifications: string;
+  reportingTo?: string;
+  division?: string;
+  managesOthers?: boolean;
+  occupationalLevel?: string;
+  jobFamily?: string;
+  jobGrade?: string;
+  levelOfWork?: string;
+  criticalCoreScarceRole?: string;
+  jobAnalyst?: string;
+  subjectMatterExperts?: string;
+  assessmentBatteryAndNorm?: string;
 }
 
 export interface JobProfileFilters {

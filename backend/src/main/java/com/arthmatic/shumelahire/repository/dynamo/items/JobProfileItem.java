@@ -31,6 +31,7 @@ public class JobProfileItem {
     private String tenantId;
     private String title;
     private String department;
+    private String jobGrade;
     private String currentVersionNumber;
     private String status;
     private String ownerUserId;
@@ -79,6 +80,9 @@ public class JobProfileItem {
 
     public String getDepartment() { return department; }
     public void setDepartment(String department) { this.department = department; }
+
+    public String getJobGrade() { return jobGrade; }
+    public void setJobGrade(String jobGrade) { this.jobGrade = jobGrade; }
 
     public String getCurrentVersionNumber() { return currentVersionNumber; }
     public void setCurrentVersionNumber(String currentVersionNumber) { this.currentVersionNumber = currentVersionNumber; }

@@ -22,11 +22,43 @@ const EMPTY_CONTENT: JobProfileContent = {
   requirements: '',
   responsibilities: '',
   qualifications: '',
+  reportingTo: '',
+  division: '',
+  managesOthers: false,
+  occupationalLevel: '',
+  jobFamily: '',
+  jobGrade: '',
+  levelOfWork: '',
+  criticalCoreScarceRole: '',
+  jobAnalyst: '',
+  subjectMatterExperts: '',
+  assessmentBatteryAndNorm: '',
 };
 
 const inputClasses =
   'w-full border border-border rounded-control px-3 py-2 bg-background text-foreground text-sm focus:ring-2 focus:ring-cta/40 focus:border-primary';
 const labelClasses = 'block text-xs font-medium text-muted-foreground uppercase tracking-[0.05em] mb-1.5';
+
+function ManagesOthersToggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label="Manages others"
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+        checked ? 'bg-accent-teal' : 'bg-border'
+      }`}
+    >
+      <span
+        className={`inline-block h-[18px] w-[18px] rounded-full bg-white shadow-sm transition-transform ${
+          checked ? 'translate-x-[22px]' : 'translate-x-[3px]'
+        }`}
+      />
+    </button>
+  );
+}
 
 const JobProfileEditor: React.FC<JobProfileEditorProps> = ({
   jobProfile,
@@ -61,6 +93,17 @@ const JobProfileEditor: React.FC<JobProfileEditorProps> = ({
           requirements: v.requirements,
           responsibilities: v.responsibilities,
           qualifications: v.qualifications,
+          reportingTo: v.reportingTo || '',
+          division: v.division || '',
+          managesOthers: v.managesOthers || false,
+          occupationalLevel: v.occupationalLevel || '',
+          jobFamily: v.jobFamily || '',
+          jobGrade: v.jobGrade || '',
+          levelOfWork: v.levelOfWork || '',
+          criticalCoreScarceRole: v.criticalCoreScarceRole || '',
+          jobAnalyst: v.jobAnalyst || '',
+          subjectMatterExperts: v.subjectMatterExperts || '',
+          assessmentBatteryAndNorm: v.assessmentBatteryAndNorm || '',
         });
       } else {
         setError('Failed to load this job profile');
@@ -98,8 +141,8 @@ const JobProfileEditor: React.FC<JobProfileEditorProps> = ({
     }
   };
 
-  const contentFields: Array<{ key: keyof JobProfileContent; label: string }> = [
-    { key: 'description', label: 'Description' },
+  const contentFields: Array<{ key: 'description' | 'requirements' | 'responsibilities' | 'qualifications'; label: string }> = [
+    { key: 'description', label: 'Job Purpose' },
     { key: 'requirements', label: 'Requirements' },
     { key: 'responsibilities', label: 'Responsibilities' },
     { key: 'qualifications', label: 'Qualifications' },
@@ -174,6 +217,81 @@ const JobProfileEditor: React.FC<JobProfileEditorProps> = ({
                   placeholder="e.g., Corporate Finance"
                 />
               </div>
+              <div>
+                <label className={labelClasses}>Reporting Into</label>
+                <input
+                  type="text"
+                  value={content.reportingTo || ''}
+                  onChange={(e) => handleChange('reportingTo', e.target.value)}
+                  className={inputClasses}
+                  placeholder="e.g., Senior Human Capital Business Partner"
+                />
+              </div>
+              <div>
+                <label className={labelClasses}>Division</label>
+                <input
+                  type="text"
+                  value={content.division || ''}
+                  onChange={(e) => handleChange('division', e.target.value)}
+                  className={inputClasses}
+                  placeholder="e.g., Human Capital (HC)"
+                />
+              </div>
+              <div>
+                <label className={labelClasses}>Occupational Level (EEA)</label>
+                <input
+                  type="text"
+                  value={content.occupationalLevel || ''}
+                  onChange={(e) => handleChange('occupationalLevel', e.target.value)}
+                  className={inputClasses}
+                  placeholder="e.g., Skilled Technical"
+                />
+              </div>
+              <div>
+                <label className={labelClasses}>Job Family</label>
+                <input
+                  type="text"
+                  value={content.jobFamily || ''}
+                  onChange={(e) => handleChange('jobFamily', e.target.value)}
+                  className={inputClasses}
+                  placeholder="e.g., Human Capital"
+                />
+              </div>
+              <div>
+                <label className={labelClasses}>Job Grade</label>
+                <input
+                  type="text"
+                  value={content.jobGrade || ''}
+                  onChange={(e) => handleChange('jobGrade', e.target.value)}
+                  className={inputClasses}
+                  placeholder="e.g., P Band"
+                />
+              </div>
+              <div>
+                <label className={labelClasses}>Level of Work</label>
+                <input
+                  type="text"
+                  value={content.levelOfWork || ''}
+                  onChange={(e) => handleChange('levelOfWork', e.target.value)}
+                  className={inputClasses}
+                />
+              </div>
+              <div>
+                <label className={labelClasses}>Critical/Core/Scarce Role</label>
+                <input
+                  type="text"
+                  value={content.criticalCoreScarceRole || ''}
+                  onChange={(e) => handleChange('criticalCoreScarceRole', e.target.value)}
+                  className={inputClasses}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <label className={`${labelClasses} mb-0`}>Manages Others</label>
+                <ManagesOthersToggle
+                  checked={!!content.managesOthers}
+                  onChange={(v) => setContent((prev) => ({ ...prev, managesOthers: v }))}
+                />
+              </div>
             </div>
 
             <div className="space-y-4 mt-4">
@@ -194,6 +312,39 @@ const JobProfileEditor: React.FC<JobProfileEditorProps> = ({
                   />
                 </div>
               ))}
+            </div>
+
+            <div className="space-y-4 mt-8 pt-6 border-t border-border">
+              <h3 className="text-xs font-bold text-foreground uppercase tracking-[0.08em]">Role Profile Detail</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className={labelClasses}>Job Analyst</label>
+                  <input
+                    type="text"
+                    value={content.jobAnalyst || ''}
+                    onChange={(e) => handleChange('jobAnalyst', e.target.value)}
+                    className={inputClasses}
+                  />
+                </div>
+                <div>
+                  <label className={labelClasses}>Subject Matter Experts Involved</label>
+                  <input
+                    type="text"
+                    value={content.subjectMatterExperts || ''}
+                    onChange={(e) => handleChange('subjectMatterExperts', e.target.value)}
+                    className={inputClasses}
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className={labelClasses}>Assessment Battery & Norm</label>
+                  <input
+                    type="text"
+                    value={content.assessmentBatteryAndNorm || ''}
+                    onChange={(e) => handleChange('assessmentBatteryAndNorm', e.target.value)}
+                    className={inputClasses}
+                  />
+                </div>
+              </div>
             </div>
 
             {jobProfile && (
