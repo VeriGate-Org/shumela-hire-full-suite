@@ -1,6 +1,8 @@
 package com.arthmatic.shumelahire.repository.dynamo;
 
+import com.arthmatic.shumelahire.entity.JobProfileCompetencyRating;
 import com.arthmatic.shumelahire.entity.JobProfileKpaEntry;
+import com.arthmatic.shumelahire.entity.JobProfileRequirementRow;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -49,5 +51,40 @@ class DynamoJobProfileVersionRepositoryTest {
         assertEquals("LEARNING AND GROWTH", roundTripped.get(1).getCategory());
         assertNull(roundTripped.get(1).getSubheading());
         assertEquals(1, roundTripped.get(1).getObjectives().size());
+    }
+
+    @Test
+    void requirementRowsRoundTripThroughJson() throws Exception {
+        JobProfileRequirementRow row = new JobProfileRequirementRow();
+        row.setCategory(JobProfileRequirementRow.RequirementCategory.FORMAL_QUALIFICATION);
+        row.setText("Relevant degree in Human Resources or related");
+        row.setRating(JobProfileRequirementRow.Rating.ESSENTIAL);
+        row.setSortOrder(0);
+
+        List<JobProfileRequirementRow> original = List.of(row);
+        String json = mapper.writeValueAsString(original);
+        List<JobProfileRequirementRow> roundTripped =
+                mapper.readValue(json, new TypeReference<List<JobProfileRequirementRow>>() {});
+
+        assertEquals(1, roundTripped.size());
+        assertEquals(JobProfileRequirementRow.RequirementCategory.FORMAL_QUALIFICATION, roundTripped.get(0).getCategory());
+        assertEquals("Relevant degree in Human Resources or related", roundTripped.get(0).getText());
+        assertEquals(JobProfileRequirementRow.Rating.ESSENTIAL, roundTripped.get(0).getRating());
+    }
+
+    @Test
+    void competencyRatingsRoundTripThroughJson() throws Exception {
+        JobProfileCompetencyRating rating = new JobProfileCompetencyRating();
+        rating.setCompetencyName("Deciding and Initiating Action");
+        rating.setRating(JobProfileCompetencyRating.Rating.ESSENTIAL);
+
+        List<JobProfileCompetencyRating> original = List.of(rating);
+        String json = mapper.writeValueAsString(original);
+        List<JobProfileCompetencyRating> roundTripped =
+                mapper.readValue(json, new TypeReference<List<JobProfileCompetencyRating>>() {});
+
+        assertEquals(1, roundTripped.size());
+        assertEquals("Deciding and Initiating Action", roundTripped.get(0).getCompetencyName());
+        assertEquals(JobProfileCompetencyRating.Rating.ESSENTIAL, roundTripped.get(0).getRating());
     }
 }

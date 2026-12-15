@@ -54,6 +54,10 @@ public class JobProfileVersion extends TenantAwareEntity {
 
     private List<JobProfileKpaEntry> keyPerformanceAreas;
 
+    private List<JobProfileRequirementRow> basicRequirements;
+
+    private List<JobProfileCompetencyRating> ucfCompetencyProfile;
+
     private String changedByUserId;
 
     private String changedByName;
@@ -124,6 +128,12 @@ public class JobProfileVersion extends TenantAwareEntity {
 
     public List<JobProfileKpaEntry> getKeyPerformanceAreas() { return keyPerformanceAreas; }
     public void setKeyPerformanceAreas(List<JobProfileKpaEntry> keyPerformanceAreas) { this.keyPerformanceAreas = keyPerformanceAreas; }
+
+    public List<JobProfileRequirementRow> getBasicRequirements() { return basicRequirements; }
+    public void setBasicRequirements(List<JobProfileRequirementRow> basicRequirements) { this.basicRequirements = basicRequirements; }
+
+    public List<JobProfileCompetencyRating> getUcfCompetencyProfile() { return ucfCompetencyProfile; }
+    public void setUcfCompetencyProfile(List<JobProfileCompetencyRating> ucfCompetencyProfile) { this.ucfCompetencyProfile = ucfCompetencyProfile; }
 
     public String getChangedByUserId() { return changedByUserId; }
     public void setChangedByUserId(String changedByUserId) { this.changedByUserId = changedByUserId; }

@@ -44,6 +44,8 @@ public class JobProfileVersionItem {
     private String subjectMatterExperts;
     private String assessmentBatteryAndNorm;
     private String keyPerformanceAreasJson;
+    private String basicRequirementsJson;
+    private String ucfCompetencyProfileJson;
     private String changedByUserId;
     private String changedByName;
     private String changeReason;
@@ -134,6 +136,12 @@ public class JobProfileVersionItem {
 
     public String getKeyPerformanceAreasJson() { return keyPerformanceAreasJson; }
     public void setKeyPerformanceAreasJson(String keyPerformanceAreasJson) { this.keyPerformanceAreasJson = keyPerformanceAreasJson; }
+
+    public String getBasicRequirementsJson() { return basicRequirementsJson; }
+    public void setBasicRequirementsJson(String basicRequirementsJson) { this.basicRequirementsJson = basicRequirementsJson; }
+
+    public String getUcfCompetencyProfileJson() { return ucfCompetencyProfileJson; }
+    public void setUcfCompetencyProfileJson(String ucfCompetencyProfileJson) { this.ucfCompetencyProfileJson = ucfCompetencyProfileJson; }
 
     public String getChangedByUserId() { return changedByUserId; }
     public void setChangedByUserId(String changedByUserId) { this.changedByUserId = changedByUserId; }
