@@ -10,6 +10,7 @@ import { useHiringManagers } from '@/hooks/useHiringManagers';
 import { requisitionService } from '@/services/requisitionService';
 import { jobProfileService } from '@/services/jobProfileService';
 import { JobProfile } from '@/types/jobProfile';
+import { flattenJobProfileToHtml } from './flattenJobProfile';
 import { CardSkeleton } from '@/components/LoadingComponents';
 import ErrorState from '@/components/ErrorState';
 import {
@@ -20,6 +21,8 @@ import {
   ChevronDownIcon,
 } from '@heroicons/react/24/outline';
 import WizardShell, { WizardStep } from '@/components/WizardShell';
+import RichTextEditor from '@/components/richtext/RichTextEditor';
+import { sanitizeHtmlForRender, stripHtmlToPlainText, wrapLegacyPlainText } from '@/lib/richText';
 
 interface RequisitionFormData {
   jobTitle: string;
@@ -197,18 +200,12 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     const detail = await jobProfileService.getProfile(profile.id);
     if (!detail) return;
     const { currentVersion: v } = detail;
-    const sections = [
-      v.description && `Description:\n${v.description}`,
-      v.requirements && `Requirements:\n${v.requirements}`,
-      v.responsibilities && `Responsibilities:\n${v.responsibilities}`,
-      v.qualifications && `Qualifications:\n${v.qualifications}`,
-    ].filter(Boolean);
     setSelectedProfileId(profile.id);
     setFormData(prev => ({
       ...prev,
       jobTitle: profile.title,
       department: profile.department,
-      description: sections.join('\n\n'),
+      description: flattenJobProfileToHtml(v),
       jobProfileId: profile.id,
       jobProfileVersionNumber: profile.currentVersionNumber,
     }));
@@ -334,7 +331,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
   const handleSubmitForApproval = async () => {
     setIsSubmitting(true);
 
-    if (!formData.description.trim()) {
+    if (!stripHtmlToPlainText(formData.description).trim()) {
       setErrors({ description: 'Description is required for submission' });
       toast('Description is required for submission', 'info');
       setCurrentStep(2);
@@ -631,14 +628,15 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
 
       <div>
         <label htmlFor="description" className={labelClass}>Job Description</label>
-        <textarea
+        <RichTextEditor
           id="description"
-          name="description"
-          rows={10}
           value={formData.description}
-          onChange={handleInputChange}
+          onChange={(html) => {
+            setFormData(prev => ({ ...prev, description: html }));
+            if (errors.description) setErrors(prev => ({ ...prev, description: undefined }));
+          }}
           aria-invalid={!!errors.description}
-          className={errors.description ? errorInputClass : inputClass}
+          hasError={!!errors.description}
           placeholder="Describe the role, responsibilities, requirements, and qualifications..."
         />
         {errors.description && (
@@ -651,7 +649,11 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     </div>
   );
 
-  const renderReviewStep = () => (
+  const renderReviewStep = () => {
+    const descriptionPlainText = stripHtmlToPlainText(formData.description).trim();
+    const hasDescription = !!descriptionPlainText;
+
+    return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         <ReviewCard label="Job Title" value={formData.jobTitle} />
@@ -668,7 +670,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
         />
         <ReviewCard
           label="Description"
-          value={formData.description ? `${formData.description.length} characters` : 'Not provided'}
+          value={hasDescription ? `${descriptionPlainText.length} characters` : 'Not provided'}
         />
         <ReviewCard
           label="Hiring Manager"
@@ -683,18 +685,19 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
         />
       </div>
 
-      {formData.description && (
+      {hasDescription && (
         <div className="bg-muted dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 rounded-[2px] p-4">
           <div className="text-[10px] font-medium text-gray-400 uppercase tracking-[0.05em] mb-2">
             Description Preview
           </div>
-          <div className="text-sm text-gray-700 whitespace-pre-wrap line-clamp-6">
-            {formData.description}
-          </div>
+          <div
+            className="text-sm text-gray-700 prose prose-sm max-w-none line-clamp-6"
+            dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(formData.description)) }}
+          />
         </div>
       )}
 
-      {!formData.description && (
+      {!hasDescription && (
         <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-[2px] p-3">
           <p className="text-xs text-amber-700 dark:text-amber-400">
             No description provided. You can save as draft, but a description is required to submit for approval.
@@ -702,7 +705,8 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
         </div>
       )}
     </div>
-  );
+    );
+  };
 
   const renderStepContent = () => {
     switch (currentStep) {

@@ -18,6 +18,7 @@ import { useToast } from '@/components/Toast';
 import { approvalTimelineService } from '@/services/approvalTimelineService';
 import { ApprovalStep } from '@/components/ApprovalTimeline';
 import { formatSalaryRange } from '@/utils/currency';
+import { sanitizeHtmlForRender, wrapLegacyPlainText } from '@/lib/richText';
 import { getEnumLabel } from '@/utils/enumLabels';
 import { displayActor, shortRef } from '@/utils/identity';
 import { RequisitionData, ApprovalRole, WorkflowAction, RequisitionStatus } from '@/types/workflow';
@@ -343,9 +344,10 @@ export default function RequisitionDetailPage() {
             </div>
             <div className="px-5 py-4">
               {requisition.description ? (
-                <p className="whitespace-pre-wrap text-[0.9375rem] leading-relaxed text-foreground">
-                  {requisition.description}
-                </p>
+                <div
+                  className="prose prose-sm max-w-none text-[0.9375rem] leading-relaxed text-foreground"
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(requisition.description)) }}
+                />
               ) : (
                 <p className="text-sm italic text-muted-foreground">
                   No motivation was recorded when this requisition was raised.

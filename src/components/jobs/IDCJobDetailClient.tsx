@@ -16,6 +16,7 @@ import JobDetailClient from '@/components/JobDetailClient';
 import { formatSalaryRange } from '@/utils/currency';
 import { apiFetch } from '@/lib/api-fetch';
 import { getEmploymentTypeLabel } from '@/utils/enumLabels';
+import { sanitizeHtmlForRender, wrapLegacyPlainText } from '@/lib/richText';
 import type { BackendJobAd, BackendApiResponse } from './types';
 
 const isJobExpired = (status: string, closingDate?: string): boolean => {
@@ -320,7 +321,7 @@ export default function IDCJobDetailClient() {
 
             {/* Job Description */}
             <div className="mt-8 prose prose-lg max-w-none">
-              <div dangerouslySetInnerHTML={{ __html: job.htmlBody }} />
+              <div dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(job.htmlBody)) }} />
             </div>
           </div>
         </div>

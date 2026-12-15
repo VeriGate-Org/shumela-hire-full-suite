@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { JobProfile, JobProfileContent } from '@/types/jobProfile';
 import { jobProfileService } from '@/services/jobProfileService';
 import JobProfileVersionHistory from './JobProfileVersionHistory';
+import RichTextEditor from '@/components/richtext/RichTextEditor';
+import { stripHtmlToPlainText } from '@/lib/richText';
 import { ClockIcon, DocumentCheckIcon } from '@heroicons/react/24/outline';
 
 interface JobProfileEditorProps {
@@ -72,7 +74,7 @@ const JobProfileEditor: React.FC<JobProfileEditorProps> = ({
     setContent((prev) => ({ ...prev, [field]: value }));
   };
 
-  const canSave = content.title.trim() && content.department.trim() && content.description.trim();
+  const canSave = content.title.trim() && content.department.trim() && stripHtmlToPlainText(content.description).trim();
 
   const handleSave = async () => {
     if (!canSave) {
@@ -186,11 +188,9 @@ const JobProfileEditor: React.FC<JobProfileEditorProps> = ({
                       </>
                     )}
                   </label>
-                  <textarea
+                  <RichTextEditor
                     value={content[key]}
-                    onChange={(e) => handleChange(key, e.target.value)}
-                    rows={5}
-                    className={inputClasses}
+                    onChange={(html) => handleChange(key, html)}
                   />
                 </div>
               ))}

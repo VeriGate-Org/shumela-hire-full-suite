@@ -21,6 +21,7 @@ import {
   SparklesIcon,
 } from '@heroicons/react/24/outline';
 import { formatSalaryRange } from '@/utils/currency';
+import { stripHtmlToPlainText as stripHtmlTags } from '@/lib/richText';
 
 // Mirrors the Internal Job Board (src/app/(app)/internal/jobs/page.tsx) layout
 // so Applicants and Employees see a consistent job-browsing experience.
@@ -76,11 +77,6 @@ const isJobClosingSoon = (closingDate?: string): boolean => {
   if (!closingDate) return false;
   const daysLeft = getDaysUntilExpiry(closingDate);
   return daysLeft > 0 && daysLeft <= 7;
-};
-
-const stripHtmlTags = (html: string | null | undefined): string => {
-  if (!html) return '';
-  return html.replace(/<[^>]*>/g, '').trim();
 };
 
 const PAGE_SIZE = 20;

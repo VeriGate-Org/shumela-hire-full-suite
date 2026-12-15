@@ -56,6 +56,8 @@ class JobPostingVerificationRequirementsTest {
     @Mock private ObjectProvider<BackgroundCheckService> backgroundCheckProvider;
     @Mock private BackgroundCheckService backgroundCheckService;
 
+    private final HtmlSanitizerService htmlSanitizerService = new HtmlSanitizerService();
+
     private JobPostingService service;
     private JobPosting published;
 
@@ -66,7 +68,7 @@ class JobPostingVerificationRequirementsTest {
     @BeforeEach
     void setUp() {
         service = new JobPostingService(jobPostingRepository, auditLogService, jobViewLedger, jobAdSyncService,
-                notificationService, requisitionRepository, userRepository, backgroundCheckProvider);
+                notificationService, requisitionRepository, userRepository, backgroundCheckProvider, htmlSanitizerService);
 
         published = new JobPosting();
         published.setId("posting-1");

@@ -13,6 +13,8 @@ import { useToast } from '@/components/Toast';
 import { useWizardDraft } from '@/hooks/useWizardDraft';
 import WizardShell, { WizardStep } from '@/components/WizardShell';
 import { useCheckTypeCatalogue } from '@/components/VerificationRequirementsPanel';
+import RichTextEditor from '@/components/richtext/RichTextEditor';
+import { stripHtmlToPlainText, sanitizeHtmlForRender, wrapLegacyPlainText } from '@/lib/richText';
 
 interface JobPostingFormProps {
   jobPostingId?: string | number;
@@ -102,6 +104,14 @@ const DEFAULT_JOB_POSTING_DATA: JobPostingData = {
   requiredCheckTypes: '[]',
   enforceCheckCompletion: false,
 };
+
+const escapeHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** The AI writer returns plain string arrays; these fields render as rich-text HTML now, so build
+ * a real <ul><li> list instead of a bare '\n'-join that would collapse to one run-on line. */
+const toBulletList = (items: string[]) =>
+  items.length ? `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>` : '';
 
 export default function JobPostingForm({ jobPostingId, initialData, currentUserId, onSuccess, onCancel, variant = 'page' }: JobPostingFormProps) {
   const { user } = useAuth();
@@ -247,10 +257,10 @@ export default function JobPostingForm({ jobPostingId, initialData, currentUserI
   const handleAiDescriptionApply = useCallback((result: JobDescriptionResult) => {
     setFormData(prev => ({
       ...prev,
-      description: result.intro,
-      responsibilities: result.responsibilities.join('\n'),
-      requirements: result.requirements.join('\n'),
-      benefits: result.benefits.join('\n'),
+      description: wrapLegacyPlainText(result.intro),
+      responsibilities: toBulletList(result.responsibilities),
+      requirements: toBulletList(result.requirements),
+      benefits: toBulletList(result.benefits),
     }));
     setErrors(prev => {
       const next = { ...prev };
@@ -264,7 +274,7 @@ export default function JobPostingForm({ jobPostingId, initialData, currentUserI
       case 0: // Basic
         return !!(formData.title.trim() && formData.department.trim());
       case 1: // Details
-        return !!(formData.description.trim() && formData.description.length >= 100);
+        return !!(formData.description.trim() && stripHtmlToPlainText(formData.description).length >= 100);
       case 2: // Compensation
         return !(formData.salaryMin && formData.salaryMax && formData.salaryMin > formData.salaryMax);
       case 3: // SEO
@@ -535,64 +545,55 @@ export default function JobPostingForm({ jobPostingId, initialData, currentUserI
 
       <div>
         <label htmlFor="job-description" className={labelClass}>Job Description *</label>
-        <textarea
+        <RichTextEditor
           id="job-description"
           value={formData.description}
-          onChange={(e) => handleInputChange('description', e.target.value)}
-          rows={6}
-          aria-required="true"
+          onChange={(html) => handleInputChange('description', html)}
+          aria-required
           aria-invalid={!!errors.description}
-          className={errors.description ? errorInputClass : inputClass}
+          hasError={!!errors.description}
           placeholder="Provide a detailed description of the role..."
         />
         <div className="flex justify-between mt-1">
           {errors.description && <p role="alert" className="text-xs text-red-600">{errors.description}</p>}
           <p className="text-[10px] text-gray-400 ml-auto uppercase tracking-[0.05em]">
-            {formData.description.length} characters (minimum 100)
+            {stripHtmlToPlainText(formData.description).length} characters (minimum 100)
           </p>
         </div>
       </div>
 
       <div>
         <label className={labelClass}>Key Responsibilities</label>
-        <textarea
+        <RichTextEditor
           value={formData.responsibilities}
-          onChange={(e) => handleInputChange('responsibilities', e.target.value)}
-          rows={4}
-          className={inputClass}
+          onChange={(html) => handleInputChange('responsibilities', html)}
           placeholder="List the main responsibilities and duties..."
         />
       </div>
 
       <div>
         <label className={labelClass}>Requirements</label>
-        <textarea
+        <RichTextEditor
           value={formData.requirements}
-          onChange={(e) => handleInputChange('requirements', e.target.value)}
-          rows={4}
-          className={inputClass}
+          onChange={(html) => handleInputChange('requirements', html)}
           placeholder="List the essential requirements, skills, and experience..."
         />
       </div>
 
       <div>
         <label className={labelClass}>Qualifications</label>
-        <textarea
+        <RichTextEditor
           value={formData.qualifications}
-          onChange={(e) => handleInputChange('qualifications', e.target.value)}
-          rows={3}
-          className={inputClass}
+          onChange={(html) => handleInputChange('qualifications', html)}
           placeholder="Educational qualifications, certifications..."
         />
       </div>
 
       <div>
         <label className={labelClass}>Benefits & Perks</label>
-        <textarea
+        <RichTextEditor
           value={formData.benefits}
-          onChange={(e) => handleInputChange('benefits', e.target.value)}
-          rows={3}
-          className={inputClass}
+          onChange={(html) => handleInputChange('benefits', html)}
           placeholder="List the benefits, perks, and what makes this opportunity attractive..."
         />
       </div>
@@ -852,9 +853,10 @@ export default function JobPostingForm({ jobPostingId, initialData, currentUserI
             <div className="text-[10px] font-medium text-gray-400 uppercase tracking-[0.05em] mb-2">
               Description Preview
             </div>
-            <div className="text-sm text-foreground whitespace-pre-wrap line-clamp-6">
-              {formData.description}
-            </div>
+            <div
+              className="text-sm text-foreground prose prose-sm max-w-none line-clamp-6"
+              dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(formData.description) }}
+            />
           </div>
         )}
       </div>

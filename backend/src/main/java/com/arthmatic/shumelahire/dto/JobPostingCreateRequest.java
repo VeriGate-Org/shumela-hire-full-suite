@@ -6,35 +6,35 @@ import java.util.List;
 
 import com.arthmatic.shumelahire.entity.EmploymentType;
 import com.arthmatic.shumelahire.entity.ExperienceLevel;
+import com.arthmatic.shumelahire.validation.MinPlainTextLength;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public class JobPostingCreateRequest {
-    
+
     /** Optional — a job posting can exist standalone, with no originating requisition. */
     private String requisitionId;
 
     @NotBlank(message = "Job title is required")
     private String title;
-    
+
     @NotBlank(message = "Department is required")
     private String department;
-    
+
     private String location;
-    
+
     @NotNull(message = "Employment type is required")
     private EmploymentType employmentType;
-    
+
     @NotNull(message = "Experience level is required")
     private ExperienceLevel experienceLevel;
-    
+
     @NotBlank(message = "Job description is required")
-    @Size(min = 100, message = "Job description must be at least 100 characters")
+    @MinPlainTextLength(min = 100, message = "Job description must be at least 100 characters")
     private String description;
     
     private String requirements;

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/api-fetch';
+import { sanitizeHtmlForRender, wrapLegacyPlainText } from '@/lib/richText';
 import { includesInflatedViews } from '@/components/job-postings/views';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
@@ -391,7 +392,7 @@ export default function InternalJobDetailPage() {
         {/* Job Description */}
         <div className="bg-card rounded-control shadow border border-border p-6">
           <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-4">Job Description</h3>
-          <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: job.htmlBody }} />
+          <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(job.htmlBody)) }} />
         </div>
 
         {/* Internal Application Benefits */}
