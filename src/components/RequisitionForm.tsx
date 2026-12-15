@@ -734,7 +734,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
       </button>
       <div className="flex items-center gap-2">
         <button
-          onClick={() => { isEditMode ? void handleSaveChanges() : void draft.saveDraftToBackend(); }}
+          onClick={() => { if (isEditMode) { void handleSaveChanges(); } else { void draft.saveDraftToBackend(); } }}
           disabled={isSubmitting || draft.isSavingToBackend}
           className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-gray-600 border border-gray-200 dark:border-gray-700 rounded-full hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
