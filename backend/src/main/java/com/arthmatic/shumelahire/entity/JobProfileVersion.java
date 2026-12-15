@@ -1,6 +1,7 @@
 package com.arthmatic.shumelahire.entity;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * One immutable content snapshot of a {@link JobProfile}. Every edit creates a new row at
@@ -50,6 +51,8 @@ public class JobProfileVersion extends TenantAwareEntity {
     private String subjectMatterExperts;
 
     private String assessmentBatteryAndNorm;
+
+    private List<JobProfileKpaEntry> keyPerformanceAreas;
 
     private String changedByUserId;
 
@@ -118,6 +121,9 @@ public class JobProfileVersion extends TenantAwareEntity {
 
     public String getAssessmentBatteryAndNorm() { return assessmentBatteryAndNorm; }
     public void setAssessmentBatteryAndNorm(String assessmentBatteryAndNorm) { this.assessmentBatteryAndNorm = assessmentBatteryAndNorm; }
+
+    public List<JobProfileKpaEntry> getKeyPerformanceAreas() { return keyPerformanceAreas; }
+    public void setKeyPerformanceAreas(List<JobProfileKpaEntry> keyPerformanceAreas) { this.keyPerformanceAreas = keyPerformanceAreas; }
 
     public String getChangedByUserId() { return changedByUserId; }
     public void setChangedByUserId(String changedByUserId) { this.changedByUserId = changedByUserId; }
