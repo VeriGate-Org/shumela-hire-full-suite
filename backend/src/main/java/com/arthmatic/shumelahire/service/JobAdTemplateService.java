@@ -23,6 +23,9 @@ public class JobAdTemplateService {
     @Autowired
     private JobAdTemplateDataRepository templateRepository;
 
+    @Autowired
+    private HtmlSanitizerService htmlSanitizerService;
+
     /**
      * Create a new job ad template.
      */
@@ -33,10 +36,10 @@ public class JobAdTemplateService {
         template.setName(request.getName());
         template.setDescription(request.getDescription());
         template.setTitle(request.getTitle());
-        template.setIntro(request.getIntro());
-        template.setResponsibilities(request.getResponsibilities());
-        template.setRequirements(request.getRequirements());
-        template.setBenefits(request.getBenefits());
+        template.setIntro(htmlSanitizerService.sanitize(request.getIntro()));
+        template.setResponsibilities(htmlSanitizerService.sanitize(request.getResponsibilities()));
+        template.setRequirements(htmlSanitizerService.sanitize(request.getRequirements()));
+        template.setBenefits(htmlSanitizerService.sanitize(request.getBenefits()));
         template.setLocation(request.getLocation());
         template.setEmploymentType(request.getEmploymentType());
         template.setSalaryRangeMin(request.getSalaryRangeMin());
@@ -88,10 +91,10 @@ public class JobAdTemplateService {
         if (request.getName() != null) template.setName(request.getName());
         if (request.getDescription() != null) template.setDescription(request.getDescription());
         if (request.getTitle() != null) template.setTitle(request.getTitle());
-        if (request.getIntro() != null) template.setIntro(request.getIntro());
-        if (request.getResponsibilities() != null) template.setResponsibilities(request.getResponsibilities());
-        if (request.getRequirements() != null) template.setRequirements(request.getRequirements());
-        if (request.getBenefits() != null) template.setBenefits(request.getBenefits());
+        if (request.getIntro() != null) template.setIntro(htmlSanitizerService.sanitize(request.getIntro()));
+        if (request.getResponsibilities() != null) template.setResponsibilities(htmlSanitizerService.sanitize(request.getResponsibilities()));
+        if (request.getRequirements() != null) template.setRequirements(htmlSanitizerService.sanitize(request.getRequirements()));
+        if (request.getBenefits() != null) template.setBenefits(htmlSanitizerService.sanitize(request.getBenefits()));
         if (request.getLocation() != null) template.setLocation(request.getLocation());
         if (request.getEmploymentType() != null) template.setEmploymentType(request.getEmploymentType());
         if (request.getSalaryRangeMin() != null) template.setSalaryRangeMin(request.getSalaryRangeMin());

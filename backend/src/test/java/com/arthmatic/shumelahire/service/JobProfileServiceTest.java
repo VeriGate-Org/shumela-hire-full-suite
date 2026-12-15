@@ -48,6 +48,7 @@ class JobProfileServiceTest {
         ReflectionTestUtils.setField(service, "jobProfileRepository", jobProfileRepository);
         ReflectionTestUtils.setField(service, "jobProfileVersionRepository", jobProfileVersionRepository);
         ReflectionTestUtils.setField(service, "auditLogService", auditLogService);
+        ReflectionTestUtils.setField(service, "htmlSanitizerService", new HtmlSanitizerService());
 
         when(jobProfileRepository.save(any(JobProfile.class))).thenAnswer(inv -> {
             JobProfile p = inv.getArgument(0);
@@ -82,6 +83,19 @@ class JobProfileServiceTest {
     }
 
     @Test
+    @DisplayName("create sanitizes script tags out of every content field before saving")
+    void createSanitizesContent() {
+        JobProfileVersion content = content("Dealmaker", "Corporate Finance");
+        content.setDescription("<p>Role</p><script>alert(1)</script>");
+        content.setRequirements("<ul><li>Req</li></ul><script>alert(2)</script>");
+
+        service.create(content, "user-1", "Thandi");
+
+        verify(jobProfileVersionRepository).save(argThat(v ->
+                "<p>Role</p>".equals(v.getDescription()) && "<ul><li>Req</li></ul>".equals(v.getRequirements())));
+    }
+
+    @Test
     @DisplayName("edit on a v2 profile appends v3 without mutating v2 — append-only")
     void editAppendsRatherThanOverwrites() {
         JobProfile profile = new JobProfile();
@@ -103,6 +117,23 @@ class JobProfileServiceTest {
         verify(jobProfileVersionRepository).save(argThat(v ->
                 v.getVersionNumber() == 3 && "Promoted the role".equals(v.getChangeReason())));
         verify(auditLogService).saveLog(eq("user-2"), eq("JOB_PROFILE_VERSION_CREATED"), anyString(), eq("profile-1"), anyString());
+    }
+
+    @Test
+    @DisplayName("edit sanitizes script tags out of every content field before saving")
+    void editSanitizesContent() {
+        JobProfile profile = new JobProfile();
+        profile.setId("profile-1");
+        profile.setCurrentVersionNumber(1);
+        when(jobProfileRepository.findById("profile-1")).thenReturn(Optional.of(profile));
+        when(jobProfileVersionRepository.findVersionHistory("profile-1")).thenReturn(List.of());
+
+        JobProfileVersion newContent = content("Dealmaker", "Corporate Finance");
+        newContent.setDescription("<p>Role</p><script>alert(1)</script>");
+
+        service.edit("profile-1", newContent, null, "user-1", "Thandi");
+
+        verify(jobProfileVersionRepository).save(argThat(v -> "<p>Role</p>".equals(v.getDescription())));
     }
 
     @Test

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { JobAdTemplate, TEMPLATE_PLACEHOLDERS, DEFAULT_TEMPLATE_CONTENT } from '../../types/jobTemplate';
 import { jobTemplateService } from '../../services/jobTemplateService';
 import { sanitizeHtmlForRender as sanitizeHtml } from '@/lib/richText';
+import RichTextEditor from '@/components/richtext/RichTextEditor';
 import {
   EyeIcon,
   CodeBracketIcon,
@@ -312,15 +313,13 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
                   <label className="block text-xs font-medium text-muted-foreground uppercase tracking-[0.05em] mb-1.5">
                     {label}
                   </label>
-                  <textarea
+                  <RichTextEditor
                     value={(formData[key as keyof JobAdTemplate] as string) || ''}
-                    onChange={(e) => handleInputChange(key as keyof JobAdTemplate, e.target.value)}
-                    rows={5}
-                    className={`${inputClasses} font-mono text-xs leading-relaxed`}
+                    onChange={(html) => handleInputChange(key as keyof JobAdTemplate, html)}
                     placeholder={placeholder}
                   />
                   <p className="text-[10px] text-muted-foreground/70 mt-1">
-                    HTML and placeholders supported — e.g. {`{{jobTitle}}`}, {`{{department}}`}
+                    Placeholders supported — e.g. {`{{jobTitle}}`}, {`{{department}}`}
                   </p>
                 </div>
               ))}
