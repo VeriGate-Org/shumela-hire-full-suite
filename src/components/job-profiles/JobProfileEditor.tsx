@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { JobProfile, JobProfileContent } from '@/types/jobProfile';
+import { JobProfile, JobProfileContent, KpaSection } from '@/types/jobProfile';
 import { jobProfileService } from '@/services/jobProfileService';
 import JobProfileVersionHistory from './JobProfileVersionHistory';
 import RichTextEditor from '@/components/richtext/RichTextEditor';
 import { stripHtmlToPlainText } from '@/lib/richText';
-import { ClockIcon, DocumentCheckIcon } from '@heroicons/react/24/outline';
+import { ClockIcon, DocumentCheckIcon, ChevronDownIcon, XMarkIcon } from '@heroicons/react/24/outline';
 
 interface JobProfileEditorProps {
   jobProfile?: JobProfile;
@@ -33,6 +33,7 @@ const EMPTY_CONTENT: JobProfileContent = {
   jobAnalyst: '',
   subjectMatterExperts: '',
   assessmentBatteryAndNorm: '',
+  keyPerformanceAreas: [],
 };
 
 const inputClasses =
@@ -57,6 +58,122 @@ function ManagesOthersToggle({ checked, onChange }: { checked: boolean; onChange
         }`}
       />
     </button>
+  );
+}
+
+/**
+ * Flat, repeatable list of KPA rows (category + optional subheading + bullet objectives) rather
+ * than true nesting — matches how the source document itself mixes one category with several
+ * named sub-headings against two others with none. Add/remove resend the whole array; there is no
+ * per-item PATCH endpoint anywhere in this codebase (same convention as onboarding templates).
+ */
+function KeyPerformanceAreasSection({
+  sections,
+  onChange,
+}: {
+  sections: KpaSection[];
+  onChange: (sections: KpaSection[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState('');
+  const [subheading, setSubheading] = useState('');
+  const [objectivesText, setObjectivesText] = useState('');
+
+  const addSection = () => {
+    if (!category.trim() || !objectivesText.trim()) return;
+    const objectives = objectivesText.split('\n').map((line) => line.trim()).filter(Boolean);
+    const next: KpaSection = {
+      category: category.trim(),
+      subheading: subheading.trim() || null,
+      objectives,
+      sortOrder: sections.length,
+    };
+    onChange([...sections, next]);
+    setCategory('');
+    setSubheading('');
+    setObjectivesText('');
+  };
+
+  const removeSection = (index: number) => {
+    onChange(sections.filter((_, i) => i !== index));
+  };
+
+  return (
+    <div className="border border-border rounded-card mt-8">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-foreground"
+      >
+        <span>Key Performance Areas {sections.length > 0 && `(${sections.length})`}</span>
+        <ChevronDownIcon className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="px-4 pb-4 space-y-3">
+          {sections.map((section, index) => (
+            <div key={index} className="border border-border rounded-control p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="inline-block px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.05em] bg-cta/10 text-cta rounded-[2px]">
+                    {section.category}
+                  </span>
+                  {section.subheading && (
+                    <p className="text-xs font-semibold text-foreground mt-1.5">{section.subheading}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removeSection(index)}
+                  aria-label={`Remove ${section.category}${section.subheading ? ` — ${section.subheading}` : ''}`}
+                  className="text-muted-foreground hover:text-destructive transition-colors shrink-0"
+                >
+                  <XMarkIcon className="w-4 h-4" />
+                </button>
+              </div>
+              <ul className="list-disc list-inside text-xs text-muted-foreground mt-2 space-y-0.5">
+                {section.objectives.map((objective, i) => (
+                  <li key={i}>{objective}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+
+          <div className="border border-dashed border-border rounded-control p-3 space-y-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className={inputClasses}
+                placeholder="Category, e.g. FUNCTIONAL OPERATIONS MANAGEMENT"
+              />
+              <input
+                type="text"
+                value={subheading}
+                onChange={(e) => setSubheading(e.target.value)}
+                className={inputClasses}
+                placeholder="Sub-heading (optional), e.g. HC Execution"
+              />
+            </div>
+            <textarea
+              value={objectivesText}
+              onChange={(e) => setObjectivesText(e.target.value)}
+              rows={3}
+              className={inputClasses}
+              placeholder="Objectives, one per line"
+            />
+            <button
+              type="button"
+              onClick={addSection}
+              disabled={!category.trim() || !objectivesText.trim()}
+              className="px-3 py-1.5 text-xs font-medium border border-border rounded-full text-foreground hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              Add section
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -104,6 +221,7 @@ const JobProfileEditor: React.FC<JobProfileEditorProps> = ({
           jobAnalyst: v.jobAnalyst || '',
           subjectMatterExperts: v.subjectMatterExperts || '',
           assessmentBatteryAndNorm: v.assessmentBatteryAndNorm || '',
+          keyPerformanceAreas: v.keyPerformanceAreas || [],
         });
       } else {
         setError('Failed to load this job profile');
@@ -313,6 +431,11 @@ const JobProfileEditor: React.FC<JobProfileEditorProps> = ({
                 </div>
               ))}
             </div>
+
+            <KeyPerformanceAreasSection
+              sections={content.keyPerformanceAreas || []}
+              onChange={(sections) => setContent((prev) => ({ ...prev, keyPerformanceAreas: sections }))}
+            />
 
             <div className="space-y-4 mt-8 pt-6 border-t border-border">
               <h3 className="text-xs font-bold text-foreground uppercase tracking-[0.08em]">Role Profile Detail</h3>

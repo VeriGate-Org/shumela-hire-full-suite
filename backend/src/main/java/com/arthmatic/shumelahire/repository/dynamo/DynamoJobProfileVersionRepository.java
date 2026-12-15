@@ -1,8 +1,13 @@
 package com.arthmatic.shumelahire.repository.dynamo;
 
+import com.arthmatic.shumelahire.entity.JobProfileKpaEntry;
 import com.arthmatic.shumelahire.entity.JobProfileVersion;
 import com.arthmatic.shumelahire.repository.JobProfileVersionDataRepository;
 import com.arthmatic.shumelahire.repository.dynamo.items.JobProfileVersionItem;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import org.springframework.stereotype.Repository;
 
@@ -10,6 +15,7 @@ import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 
 import java.time.format.DateTimeFormatter;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -36,6 +42,7 @@ public class DynamoJobProfileVersionRepository extends DynamoRepository<JobProfi
         implements JobProfileVersionDataRepository {
 
     private static final DateTimeFormatter ISO_FMT = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+    private static final ObjectMapper MAPPER = new ObjectMapper().registerModule(new JavaTimeModule());
 
     public DynamoJobProfileVersionRepository(DynamoDbClient dynamoDbClient,
                                               DynamoDbEnhancedClient enhancedClient,
@@ -115,6 +122,14 @@ public class DynamoJobProfileVersionRepository extends DynamoRepository<JobProfi
         entity.setJobAnalyst(item.getJobAnalyst());
         entity.setSubjectMatterExperts(item.getSubjectMatterExperts());
         entity.setAssessmentBatteryAndNorm(item.getAssessmentBatteryAndNorm());
+        if (item.getKeyPerformanceAreasJson() != null) {
+            try {
+                entity.setKeyPerformanceAreas(MAPPER.readValue(
+                        item.getKeyPerformanceAreasJson(), new TypeReference<List<JobProfileKpaEntry>>() {}));
+            } catch (JsonProcessingException e) {
+                entity.setKeyPerformanceAreas(Collections.emptyList());
+            }
+        }
         entity.setChangedByUserId(item.getChangedByUserId());
         entity.setChangedByName(item.getChangedByName());
         entity.setChangeReason(item.getChangeReason());
@@ -160,6 +175,13 @@ public class DynamoJobProfileVersionRepository extends DynamoRepository<JobProfi
         item.setJobAnalyst(entity.getJobAnalyst());
         item.setSubjectMatterExperts(entity.getSubjectMatterExperts());
         item.setAssessmentBatteryAndNorm(entity.getAssessmentBatteryAndNorm());
+        if (entity.getKeyPerformanceAreas() != null) {
+            try {
+                item.setKeyPerformanceAreasJson(MAPPER.writeValueAsString(entity.getKeyPerformanceAreas()));
+            } catch (JsonProcessingException e) {
+                item.setKeyPerformanceAreasJson(null);
+            }
+        }
         item.setChangedByUserId(entity.getChangedByUserId());
         item.setChangedByName(entity.getChangedByName());
         item.setChangeReason(entity.getChangeReason());

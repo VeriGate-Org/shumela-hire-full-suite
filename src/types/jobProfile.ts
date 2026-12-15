@@ -1,5 +1,12 @@
 export type JobProfileStatus = 'ACTIVE' | 'ARCHIVED';
 
+export interface KpaSection {
+  category: string;
+  subheading: string | null;
+  objectives: string[];
+  sortOrder?: number;
+}
+
 export interface JobProfile {
   id: string;
   title: string;
@@ -35,6 +42,7 @@ export interface JobProfileVersion {
   jobAnalyst?: string;
   subjectMatterExperts?: string;
   assessmentBatteryAndNorm?: string;
+  keyPerformanceAreas?: KpaSection[];
   changedByUserId?: string;
   changedByName?: string;
   changeReason?: string;
@@ -64,6 +72,7 @@ export interface JobProfileContent {
   jobAnalyst?: string;
   subjectMatterExperts?: string;
   assessmentBatteryAndNorm?: string;
+  keyPerformanceAreas?: KpaSection[];
 }
 
 export interface JobProfileFilters {

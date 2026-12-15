@@ -43,6 +43,7 @@ public class JobProfileVersionItem {
     private String jobAnalyst;
     private String subjectMatterExperts;
     private String assessmentBatteryAndNorm;
+    private String keyPerformanceAreasJson;
     private String changedByUserId;
     private String changedByName;
     private String changeReason;
@@ -130,6 +131,9 @@ public class JobProfileVersionItem {
 
     public String getAssessmentBatteryAndNorm() { return assessmentBatteryAndNorm; }
     public void setAssessmentBatteryAndNorm(String assessmentBatteryAndNorm) { this.assessmentBatteryAndNorm = assessmentBatteryAndNorm; }
+
+    public String getKeyPerformanceAreasJson() { return keyPerformanceAreasJson; }
+    public void setKeyPerformanceAreasJson(String keyPerformanceAreasJson) { this.keyPerformanceAreasJson = keyPerformanceAreasJson; }
 
     public String getChangedByUserId() { return changedByUserId; }
     public void setChangedByUserId(String changedByUserId) { this.changedByUserId = changedByUserId; }
