@@ -51,6 +51,7 @@ public class JobProfileService {
         JobProfile profile = new JobProfile();
         profile.setTitle(initialContent.getTitle());
         profile.setDepartment(initialContent.getDepartment());
+        profile.setJobGrade(initialContent.getJobGrade());
         profile.setCurrentVersionNumber(1);
         profile.setStatus(JobProfileStatus.ACTIVE);
         profile.setOwnerUserId(actorUserId);
@@ -93,6 +94,7 @@ public class JobProfileService {
 
         profile.setTitle(newContent.getTitle());
         profile.setDepartment(newContent.getDepartment());
+        profile.setJobGrade(newContent.getJobGrade());
         profile.setCurrentVersionNumber(nextVersion);
         profile.setUpdatedAt(java.time.LocalDateTime.now());
         JobProfile saved = jobProfileRepository.save(profile);

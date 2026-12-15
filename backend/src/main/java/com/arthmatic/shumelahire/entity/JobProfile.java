@@ -20,6 +20,9 @@ public class JobProfile extends TenantAwareEntity {
 
     private String department;
 
+    /** Denormalized from the current version, same as title/department, for the library list's badge. */
+    private String jobGrade;
+
     /** Pointer to the live {@link JobProfileVersion#getVersionNumber()}. */
     private Integer currentVersionNumber;
 
@@ -42,6 +45,9 @@ public class JobProfile extends TenantAwareEntity {
 
     public String getDepartment() { return department; }
     public void setDepartment(String department) { this.department = department; }
+
+    public String getJobGrade() { return jobGrade; }
+    public void setJobGrade(String jobGrade) { this.jobGrade = jobGrade; }
 
     public Integer getCurrentVersionNumber() { return currentVersionNumber; }
     public void setCurrentVersionNumber(Integer currentVersionNumber) { this.currentVersionNumber = currentVersionNumber; }

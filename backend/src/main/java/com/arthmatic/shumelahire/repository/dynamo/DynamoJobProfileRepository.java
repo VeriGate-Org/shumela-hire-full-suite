@@ -88,6 +88,7 @@ public class DynamoJobProfileRepository extends DynamoRepository<JobProfileItem,
         entity.setTenantId(item.getTenantId());
         entity.setTitle(item.getTitle());
         entity.setDepartment(item.getDepartment());
+        entity.setJobGrade(item.getJobGrade());
         if (item.getCurrentVersionNumber() != null) {
             entity.setCurrentVersionNumber(Integer.valueOf(item.getCurrentVersionNumber()));
         }
@@ -127,6 +128,7 @@ public class DynamoJobProfileRepository extends DynamoRepository<JobProfileItem,
         item.setTenantId(tenantId);
         item.setTitle(entity.getTitle());
         item.setDepartment(entity.getDepartment());
+        item.setJobGrade(entity.getJobGrade());
         if (entity.getCurrentVersionNumber() != null) {
             item.setCurrentVersionNumber(entity.getCurrentVersionNumber().toString());
         }

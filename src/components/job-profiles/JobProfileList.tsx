@@ -148,7 +148,14 @@ const JobProfileList: React.FC<JobProfileListProps> = ({
                   </div>
                   <StatusPill value={profile.status} domain="jobProfileStatus" size="sm" />
                 </div>
-                <p className="text-xs text-muted-foreground mt-2.5">Version {profile.currentVersionNumber}</p>
+                <div className="flex items-center gap-2 mt-2.5">
+                  <p className="text-xs text-muted-foreground">Version {profile.currentVersionNumber}</p>
+                  {profile.jobGrade && (
+                    <span className="inline-block px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-[0.05em] bg-muted text-muted-foreground rounded-[2px]">
+                      {profile.jobGrade}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="px-4 py-3 border-t border-border flex items-center gap-1">

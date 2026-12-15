@@ -96,6 +96,33 @@ class JobProfileServiceTest {
     }
 
     @Test
+    @DisplayName("create does not sanitize the new scalar header fields — they're plain values, not rich-text HTML")
+    void createDoesNotSanitizeNewScalarFields() {
+        JobProfileVersion content = content("Dealmaker", "Corporate Finance");
+        content.setReportingTo("<script>alert(1)</script>Senior HCBP");
+        content.setDivision("Human Capital (HC)");
+        content.setJobGrade("P Band");
+
+        service.create(content, "user-1", "Thandi");
+
+        verify(jobProfileVersionRepository).save(argThat(v ->
+                "<script>alert(1)</script>Senior HCBP".equals(v.getReportingTo())
+                        && "Human Capital (HC)".equals(v.getDivision())
+                        && "P Band".equals(v.getJobGrade())));
+    }
+
+    @Test
+    @DisplayName("create denormalizes jobGrade onto the JobProfile pointer row, same as title/department")
+    void createDenormalizesJobGrade() {
+        JobProfileVersion content = content("Dealmaker", "Corporate Finance");
+        content.setJobGrade("P Band");
+
+        JobProfile saved = service.create(content, "user-1", "Thandi");
+
+        assertEquals("P Band", saved.getJobGrade());
+    }
+
+    @Test
     @DisplayName("edit on a v2 profile appends v3 without mutating v2 — append-only")
     void editAppendsRatherThanOverwrites() {
         JobProfile profile = new JobProfile();

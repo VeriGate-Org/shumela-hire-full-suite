@@ -102,6 +102,19 @@ public class DynamoJobProfileVersionRepository extends DynamoRepository<JobProfi
         entity.setRequirements(item.getRequirements());
         entity.setResponsibilities(item.getResponsibilities());
         entity.setQualifications(item.getQualifications());
+        entity.setReportingTo(item.getReportingTo());
+        entity.setDivision(item.getDivision());
+        if (item.getManagesOthers() != null) {
+            entity.setManagesOthers(Boolean.valueOf(item.getManagesOthers()));
+        }
+        entity.setOccupationalLevel(item.getOccupationalLevel());
+        entity.setJobFamily(item.getJobFamily());
+        entity.setJobGrade(item.getJobGrade());
+        entity.setLevelOfWork(item.getLevelOfWork());
+        entity.setCriticalCoreScarceRole(item.getCriticalCoreScarceRole());
+        entity.setJobAnalyst(item.getJobAnalyst());
+        entity.setSubjectMatterExperts(item.getSubjectMatterExperts());
+        entity.setAssessmentBatteryAndNorm(item.getAssessmentBatteryAndNorm());
         entity.setChangedByUserId(item.getChangedByUserId());
         entity.setChangedByName(item.getChangedByName());
         entity.setChangeReason(item.getChangeReason());
@@ -134,6 +147,19 @@ public class DynamoJobProfileVersionRepository extends DynamoRepository<JobProfi
         item.setRequirements(entity.getRequirements());
         item.setResponsibilities(entity.getResponsibilities());
         item.setQualifications(entity.getQualifications());
+        item.setReportingTo(entity.getReportingTo());
+        item.setDivision(entity.getDivision());
+        if (entity.getManagesOthers() != null) {
+            item.setManagesOthers(entity.getManagesOthers().toString());
+        }
+        item.setOccupationalLevel(entity.getOccupationalLevel());
+        item.setJobFamily(entity.getJobFamily());
+        item.setJobGrade(entity.getJobGrade());
+        item.setLevelOfWork(entity.getLevelOfWork());
+        item.setCriticalCoreScarceRole(entity.getCriticalCoreScarceRole());
+        item.setJobAnalyst(entity.getJobAnalyst());
+        item.setSubjectMatterExperts(entity.getSubjectMatterExperts());
+        item.setAssessmentBatteryAndNorm(entity.getAssessmentBatteryAndNorm());
         item.setChangedByUserId(entity.getChangedByUserId());
         item.setChangedByName(entity.getChangedByName());
         item.setChangeReason(entity.getChangeReason());
