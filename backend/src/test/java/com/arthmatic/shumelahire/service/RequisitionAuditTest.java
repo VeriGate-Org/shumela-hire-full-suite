@@ -61,6 +61,7 @@ class RequisitionAuditTest {
         service = new RequisitionService();
         ReflectionTestUtils.setField(service, "requisitionRepository", requisitionRepository);
         ReflectionTestUtils.setField(service, "auditLogService", auditLogService);
+        ReflectionTestUtils.setField(service, "htmlSanitizerService", new HtmlSanitizerService());
         // The real delegation matrix, not a mock: the routing rationale it produces is the
         // governance content of the submit entry, and a stub would assert nothing about it.
         ReflectionTestUtils.setField(service, "delegationMatrixService",

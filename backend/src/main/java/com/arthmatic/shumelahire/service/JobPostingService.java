@@ -41,6 +41,7 @@ public class JobPostingService {
     private final UserDataRepository userRepository;
     /** Optional: the verification provider is feature-flagged, so the bean may be absent. */
     private final ObjectProvider<BackgroundCheckService> backgroundCheckService;
+    private final HtmlSanitizerService htmlSanitizerService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -51,13 +52,15 @@ public class JobPostingService {
                              NotificationService notificationService,
                              RequisitionDataRepository requisitionRepository,
                              UserDataRepository userRepository,
-                             ObjectProvider<BackgroundCheckService> backgroundCheckService) {
+                             ObjectProvider<BackgroundCheckService> backgroundCheckService,
+                             HtmlSanitizerService htmlSanitizerService) {
         this.jobPostingRepository = jobPostingRepository;
         this.auditLogService = auditLogService;
         this.jobViewLedger = jobViewLedger;
         this.jobAdSyncService = jobAdSyncService;
         this.notificationService = notificationService;
         this.requisitionRepository = requisitionRepository;
+        this.htmlSanitizerService = htmlSanitizerService;
         this.userRepository = userRepository;
         this.backgroundCheckService = backgroundCheckService;
     }
@@ -670,14 +673,14 @@ public class JobPostingService {
         jobPosting.setLocation(request.getLocation());
         jobPosting.setEmploymentType(request.getEmploymentType());
         jobPosting.setExperienceLevel(request.getExperienceLevel());
-        jobPosting.setDescription(request.getDescription());
-        jobPosting.setRequirements(request.getRequirements());
-        jobPosting.setResponsibilities(request.getResponsibilities());
-        jobPosting.setQualifications(request.getQualifications());
+        jobPosting.setDescription(htmlSanitizerService.sanitize(request.getDescription()));
+        jobPosting.setRequirements(htmlSanitizerService.sanitize(request.getRequirements()));
+        jobPosting.setResponsibilities(htmlSanitizerService.sanitize(request.getResponsibilities()));
+        jobPosting.setQualifications(htmlSanitizerService.sanitize(request.getQualifications()));
         jobPosting.setRequiredSkills(request.getRequiredSkills());
         jobPosting.setPreferredSkills(request.getPreferredSkills());
         jobPosting.setMinEducationLevel(request.getMinEducationLevel());
-        jobPosting.setBenefits(request.getBenefits());
+        jobPosting.setBenefits(htmlSanitizerService.sanitize(request.getBenefits()));
         jobPosting.setSalaryMin(request.getSalaryMin());
         jobPosting.setSalaryMax(request.getSalaryMax());
         jobPosting.setSalaryCurrency(request.getSalaryCurrency());

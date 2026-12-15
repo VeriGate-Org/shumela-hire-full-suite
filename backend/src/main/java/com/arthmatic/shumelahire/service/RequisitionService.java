@@ -54,6 +54,9 @@ public class RequisitionService {
     @Autowired
     private AuditLogService auditLogService;
 
+    @Autowired
+    private HtmlSanitizerService htmlSanitizerService;
+
     public Page<Requisition> findAll(Pageable pageable) {
         return requisitionRepository.findAll(pageable);
     }
@@ -86,6 +89,8 @@ public class RequisitionService {
 
     public Requisition create(Requisition requisition) {
         requisition.setStatus(RequisitionStatus.DRAFT);
+        requisition.setDescription(htmlSanitizerService.sanitize(requisition.getDescription()));
+        requisition.setJustification(htmlSanitizerService.sanitize(requisition.getJustification()));
         Requisition saved = requisitionRepository.save(requisition);
 
         audit(saved.getCreatedBy(), "REQUISITION_CREATED", saved.getId(),
@@ -110,6 +115,9 @@ public class RequisitionService {
         Requisition existing = requisitionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Requisition not found: " + id));
 
+        String sanitizedDescription = htmlSanitizerService.sanitize(updated.getDescription());
+        String sanitizedJustification = htmlSanitizerService.sanitize(updated.getJustification());
+
         List<String> changes = new ArrayList<>();
         addChange(changes, "job title", existing.getJobTitle(), updated.getJobTitle());
         addChange(changes, "department", existing.getDepartment(), updated.getDepartment());
@@ -117,8 +125,8 @@ public class RequisitionService {
         addChange(changes, "employment type", existing.getEmploymentType(), updated.getEmploymentType());
         addAmountChange(changes, "salary floor", existing.getSalaryMin(), updated.getSalaryMin());
         addAmountChange(changes, "salary ceiling", existing.getSalaryMax(), updated.getSalaryMax());
-        addChange(changes, "description", existing.getDescription(), updated.getDescription());
-        addChange(changes, "justification", existing.getJustification(), updated.getJustification());
+        addChange(changes, "description", existing.getDescription(), sanitizedDescription);
+        addChange(changes, "justification", existing.getJustification(), sanitizedJustification);
         addChange(changes, "hiring manager", existing.getHiringManagerId(), updated.getHiringManagerId());
 
         existing.setJobTitle(updated.getJobTitle());
@@ -127,8 +135,8 @@ public class RequisitionService {
         existing.setEmploymentType(updated.getEmploymentType());
         existing.setSalaryMin(updated.getSalaryMin());
         existing.setSalaryMax(updated.getSalaryMax());
-        existing.setDescription(updated.getDescription());
-        existing.setJustification(updated.getJustification());
+        existing.setDescription(sanitizedDescription);
+        existing.setJustification(sanitizedJustification);
         existing.setHiringManagerId(updated.getHiringManagerId());
 
         Requisition saved = requisitionRepository.save(existing);
@@ -379,7 +387,9 @@ public class RequisitionService {
         if (value == null) {
             return "not stated";
         }
-        String text = value.toString();
+        // Descriptions and justifications are rich-text HTML now; strip markup before truncating
+        // so the cut lands on a visible character instead of slicing through a tag.
+        String text = value.toString().replaceAll("<[^>]*>", "");
         // Descriptions and justifications run to paragraphs; an audit line must stay readable.
         return text.length() > 80 ? text.substring(0, 77) + "..." : text;
     }
