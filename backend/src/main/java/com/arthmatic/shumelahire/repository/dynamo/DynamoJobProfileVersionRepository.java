@@ -1,6 +1,8 @@
 package com.arthmatic.shumelahire.repository.dynamo;
 
+import com.arthmatic.shumelahire.entity.JobProfileCompetencyRating;
 import com.arthmatic.shumelahire.entity.JobProfileKpaEntry;
+import com.arthmatic.shumelahire.entity.JobProfileRequirementRow;
 import com.arthmatic.shumelahire.entity.JobProfileVersion;
 import com.arthmatic.shumelahire.repository.JobProfileVersionDataRepository;
 import com.arthmatic.shumelahire.repository.dynamo.items.JobProfileVersionItem;
@@ -130,6 +132,22 @@ public class DynamoJobProfileVersionRepository extends DynamoRepository<JobProfi
                 entity.setKeyPerformanceAreas(Collections.emptyList());
             }
         }
+        if (item.getBasicRequirementsJson() != null) {
+            try {
+                entity.setBasicRequirements(MAPPER.readValue(
+                        item.getBasicRequirementsJson(), new TypeReference<List<JobProfileRequirementRow>>() {}));
+            } catch (JsonProcessingException e) {
+                entity.setBasicRequirements(Collections.emptyList());
+            }
+        }
+        if (item.getUcfCompetencyProfileJson() != null) {
+            try {
+                entity.setUcfCompetencyProfile(MAPPER.readValue(
+                        item.getUcfCompetencyProfileJson(), new TypeReference<List<JobProfileCompetencyRating>>() {}));
+            } catch (JsonProcessingException e) {
+                entity.setUcfCompetencyProfile(Collections.emptyList());
+            }
+        }
         entity.setChangedByUserId(item.getChangedByUserId());
         entity.setChangedByName(item.getChangedByName());
         entity.setChangeReason(item.getChangeReason());
@@ -180,6 +198,20 @@ public class DynamoJobProfileVersionRepository extends DynamoRepository<JobProfi
                 item.setKeyPerformanceAreasJson(MAPPER.writeValueAsString(entity.getKeyPerformanceAreas()));
             } catch (JsonProcessingException e) {
                 item.setKeyPerformanceAreasJson(null);
+            }
+        }
+        if (entity.getBasicRequirements() != null) {
+            try {
+                item.setBasicRequirementsJson(MAPPER.writeValueAsString(entity.getBasicRequirements()));
+            } catch (JsonProcessingException e) {
+                item.setBasicRequirementsJson(null);
+            }
+        }
+        if (entity.getUcfCompetencyProfile() != null) {
+            try {
+                item.setUcfCompetencyProfileJson(MAPPER.writeValueAsString(entity.getUcfCompetencyProfile()));
+            } catch (JsonProcessingException e) {
+                item.setUcfCompetencyProfileJson(null);
             }
         }
         item.setChangedByUserId(entity.getChangedByUserId());

@@ -1,10 +1,20 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { JobProfile, JobProfileContent, KpaSection } from '@/types/jobProfile';
+import {
+  JobProfile,
+  JobProfileContent,
+  KpaSection,
+  RequirementRow,
+  RequirementCategory,
+  CompetencyRating,
+  UCF_COMPETENCIES,
+  REQUIREMENT_CATEGORY_LABELS,
+} from '@/types/jobProfile';
 import { jobProfileService } from '@/services/jobProfileService';
 import JobProfileVersionHistory from './JobProfileVersionHistory';
 import RichTextEditor from '@/components/richtext/RichTextEditor';
+import RatingToggle from './RatingToggle';
 import { stripHtmlToPlainText } from '@/lib/richText';
 import { ClockIcon, DocumentCheckIcon, ChevronDownIcon, XMarkIcon } from '@heroicons/react/24/outline';
 
@@ -34,6 +44,8 @@ const EMPTY_CONTENT: JobProfileContent = {
   subjectMatterExperts: '',
   assessmentBatteryAndNorm: '',
   keyPerformanceAreas: [],
+  basicRequirements: [],
+  ucfCompetencyProfile: [],
 };
 
 const inputClasses =
@@ -177,6 +189,179 @@ function KeyPerformanceAreasSection({
   );
 }
 
+const REQUIREMENT_CATEGORIES = Object.keys(REQUIREMENT_CATEGORY_LABELS) as RequirementCategory[];
+
+/**
+ * One flat list tagged with `category`, rendered as 5 grouped visual sub-tables via a render-time
+ * filter — storage stays one array, matching JobProfileRequirementRow's shape on the backend.
+ */
+function BasicRequirementsSection({
+  rows,
+  onChange,
+}: {
+  rows: RequirementRow[];
+  onChange: (rows: RequirementRow[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState<RequirementCategory>('FORMAL_QUALIFICATION');
+  const [text, setText] = useState('');
+  const [rating, setRating] = useState<'ESSENTIAL' | 'DESIRABLE'>('ESSENTIAL');
+
+  const addRow = () => {
+    if (!text.trim()) return;
+    onChange([...rows, { category, text: text.trim(), rating, sortOrder: rows.length }]);
+    setText('');
+  };
+
+  const removeRow = (index: number) => {
+    onChange(rows.filter((_, i) => i !== index));
+  };
+
+  return (
+    <div className="border border-border rounded-card mt-4">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-foreground"
+      >
+        <span>Basic Requirements for the Role {rows.length > 0 && `(${rows.length})`}</span>
+        <ChevronDownIcon className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="px-4 pb-4 space-y-4">
+          {REQUIREMENT_CATEGORIES.map((cat) => {
+            const catRows = rows
+              .map((row, index) => ({ row, index }))
+              .filter(({ row }) => row.category === cat);
+            if (catRows.length === 0) return null;
+            return (
+              <div key={cat}>
+                <h4 className="text-xs font-semibold text-foreground mb-1.5">{REQUIREMENT_CATEGORY_LABELS[cat]}</h4>
+                <div className="space-y-1.5">
+                  {catRows.map(({ row, index }) => (
+                    <div key={index} className="flex items-center justify-between gap-2 border border-border rounded-control p-2">
+                      <p className="text-xs text-foreground min-w-0">{row.text}</p>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <RatingToggle
+                          value={row.rating}
+                          options={['ESSENTIAL', 'DESIRABLE']}
+                          labels={['Essential', 'Desirable']}
+                          ariaLabel={`Rating for ${row.text}`}
+                          onChange={(v) => onChange(rows.map((r, i) => (i === index ? { ...r, rating: v } : r)))}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeRow(index)}
+                          aria-label={`Remove ${row.text}`}
+                          className="text-muted-foreground hover:text-destructive transition-colors"
+                        >
+                          <XMarkIcon className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+
+          <div className="border border-dashed border-border rounded-control p-3 space-y-2">
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value as RequirementCategory)}
+              className={inputClasses}
+            >
+              {REQUIREMENT_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>{REQUIREMENT_CATEGORY_LABELS[cat]}</option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              className={inputClasses}
+              placeholder="e.g., Relevant degree in Human Resources or related"
+            />
+            <div className="flex items-center justify-between">
+              <RatingToggle
+                value={rating}
+                options={['ESSENTIAL', 'DESIRABLE']}
+                labels={['Essential', 'Desirable']}
+                ariaLabel="Rating for new requirement"
+                onChange={setRating}
+              />
+              <button
+                type="button"
+                onClick={addRow}
+                disabled={!text.trim()}
+                className="px-3 py-1.5 text-xs font-medium border border-border rounded-full text-foreground hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                Add requirement
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The UCF Competency Profile is a fixed 12-item standard behavioural framework, not user-authored
+ * — no add/remove UI, every competency always has a rating (defaulting to Essential if the saved
+ * list doesn't yet include it).
+ */
+function UcfCompetencyProfileSection({
+  ratings,
+  onChange,
+}: {
+  ratings: CompetencyRating[];
+  onChange: (ratings: CompetencyRating[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  const ratingFor = (name: string): 'ESSENTIAL' | 'IMPORTANT' =>
+    ratings.find((r) => r.competencyName === name)?.rating || 'ESSENTIAL';
+
+  const setRatingFor = (name: string, value: 'ESSENTIAL' | 'IMPORTANT') => {
+    const existing = ratings.some((r) => r.competencyName === name);
+    onChange(
+      existing
+        ? ratings.map((r) => (r.competencyName === name ? { ...r, rating: value } : r))
+        : [...ratings, { competencyName: name, rating: value }]
+    );
+  };
+
+  return (
+    <div className="border border-border rounded-card mt-4">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-foreground"
+      >
+        <span>UCF Competency Profile (Behavioural)</span>
+        <ChevronDownIcon className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="px-4 pb-4 space-y-1.5">
+          {UCF_COMPETENCIES.map((name) => (
+            <div key={name} className="flex items-center justify-between gap-2 border border-border rounded-control p-2">
+              <p className="text-xs text-foreground min-w-0">{name}</p>
+              <RatingToggle
+                value={ratingFor(name)}
+                options={['ESSENTIAL', 'IMPORTANT']}
+                labels={['Essential', 'Important']}
+                ariaLabel={`Rating for ${name}`}
+                onChange={(v) => setRatingFor(name, v)}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const JobProfileEditor: React.FC<JobProfileEditorProps> = ({
   jobProfile,
   onSave,
@@ -222,6 +407,8 @@ const JobProfileEditor: React.FC<JobProfileEditorProps> = ({
           subjectMatterExperts: v.subjectMatterExperts || '',
           assessmentBatteryAndNorm: v.assessmentBatteryAndNorm || '',
           keyPerformanceAreas: v.keyPerformanceAreas || [],
+          basicRequirements: v.basicRequirements || [],
+          ucfCompetencyProfile: v.ucfCompetencyProfile || [],
         });
       } else {
         setError('Failed to load this job profile');
@@ -435,6 +622,16 @@ const JobProfileEditor: React.FC<JobProfileEditorProps> = ({
             <KeyPerformanceAreasSection
               sections={content.keyPerformanceAreas || []}
               onChange={(sections) => setContent((prev) => ({ ...prev, keyPerformanceAreas: sections }))}
+            />
+
+            <BasicRequirementsSection
+              rows={content.basicRequirements || []}
+              onChange={(rows) => setContent((prev) => ({ ...prev, basicRequirements: rows }))}
+            />
+
+            <UcfCompetencyProfileSection
+              ratings={content.ucfCompetencyProfile || []}
+              onChange={(ratings) => setContent((prev) => ({ ...prev, ucfCompetencyProfile: ratings }))}
             />
 
             <div className="space-y-4 mt-8 pt-6 border-t border-border">

@@ -7,6 +7,51 @@ export interface KpaSection {
   sortOrder?: number;
 }
 
+export type EssentialOrDesirable = 'ESSENTIAL' | 'DESIRABLE';
+export type EssentialOrImportant = 'ESSENTIAL' | 'IMPORTANT';
+
+export type RequirementCategory =
+  | 'FORMAL_QUALIFICATION'
+  | 'PROFESSIONAL_BODY_REGISTRATION'
+  | 'WORK_EXPERIENCE'
+  | 'JOB_RELATED_KNOWLEDGE'
+  | 'JOB_RELATED_SKILLS';
+
+export interface RequirementRow {
+  category: RequirementCategory;
+  text: string;
+  rating: EssentialOrDesirable;
+  sortOrder?: number;
+}
+
+export interface CompetencyRating {
+  competencyName: string;
+  rating: EssentialOrImportant;
+}
+
+export const UCF_COMPETENCIES: string[] = [
+  'Deciding and Initiating Action',
+  'Leading & Supervising',
+  'Adhering to Principles & Values',
+  'Relating & Networking',
+  'Writing and Reporting',
+  'Analysing',
+  'Planning and Organising',
+  'Delivering Results and Meeting Customer Expectations',
+  'Presenting and Communicating Information',
+  'Learning and Researching',
+  'Following Instructions and Procedures',
+  'Achieving Goals and Objectives',
+];
+
+export const REQUIREMENT_CATEGORY_LABELS: Record<RequirementCategory, string> = {
+  FORMAL_QUALIFICATION: 'Formal Qualification/Degree',
+  PROFESSIONAL_BODY_REGISTRATION: 'Registration with a Professional Body',
+  WORK_EXPERIENCE: 'Work Experience',
+  JOB_RELATED_KNOWLEDGE: 'Job-Related Knowledge',
+  JOB_RELATED_SKILLS: 'Job-Related Skills',
+};
+
 export interface JobProfile {
   id: string;
   title: string;
@@ -43,6 +88,8 @@ export interface JobProfileVersion {
   subjectMatterExperts?: string;
   assessmentBatteryAndNorm?: string;
   keyPerformanceAreas?: KpaSection[];
+  basicRequirements?: RequirementRow[];
+  ucfCompetencyProfile?: CompetencyRating[];
   changedByUserId?: string;
   changedByName?: string;
   changeReason?: string;
@@ -73,6 +120,8 @@ export interface JobProfileContent {
   subjectMatterExperts?: string;
   assessmentBatteryAndNorm?: string;
   keyPerformanceAreas?: KpaSection[];
+  basicRequirements?: RequirementRow[];
+  ucfCompetencyProfile?: CompetencyRating[];
 }
 
 export interface JobProfileFilters {
