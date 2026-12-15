@@ -195,13 +195,4 @@ public class DataEncryptionService {
         }
         return "****";
     }
-
-    public String sanitizeData(String data) {
-        if (data == null) return null;
-        return data
-                .replaceAll("<script[^>]*>.*?</script>", "")
-                .replaceAll("<[^>]+>", "")
-                .replaceAll("[\\r\\n\\t]+", " ")
-                .trim();
-    }
 }

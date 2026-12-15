@@ -7,6 +7,7 @@ import IdentityBand from '@/components/record/IdentityBand';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/api-fetch';
 import { getApplicantId, getApplicant, getApplications as fetchApplications, getDocuments as fetchDocuments } from '@/services/candidateService';
+import { sanitizeHtmlForRender, stripHtmlToPlainText, wrapLegacyPlainText } from '@/lib/richText';
 import StatusPill from '@/components/StatusPill';
 import {
   BriefcaseIcon,
@@ -588,7 +589,7 @@ export default function CandidatePortalPage() {
                       </div>
                     </div>
                     <p className="text-sm text-muted-foreground line-clamp-2 flex-1">
-                      {job.description}
+                      {stripHtmlToPlainText(job.description)}
                     </p>
                     <div className="border-t border-border mt-3 pt-3 flex items-center justify-between">
                       <span className="text-xs text-muted-foreground font-medium">
@@ -864,9 +865,10 @@ export default function CandidatePortalPage() {
                 <h3 className="font-bold text-[0.9375rem] text-foreground mb-2">
                   Job Description
                 </h3>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  {selectedJob.description}
-                </p>
+                <div
+                  className="text-sm text-muted-foreground leading-relaxed prose prose-sm max-w-none"
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(selectedJob.description)) }}
+                />
               </div>
             </div>
 

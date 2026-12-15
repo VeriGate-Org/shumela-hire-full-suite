@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { JobAdTemplate, TEMPLATE_PLACEHOLDERS, DEFAULT_TEMPLATE_CONTENT } from '../../types/jobTemplate';
 import { jobTemplateService } from '../../services/jobTemplateService';
+import { sanitizeHtmlForRender as sanitizeHtml } from '@/lib/richText';
 import {
   EyeIcon,
   CodeBracketIcon,
@@ -10,14 +11,6 @@ import {
   XMarkIcon,
   DocumentCheckIcon
 } from '@heroicons/react/24/outline';
-
-/** Strip dangerous HTML: script tags, event handlers, and javascript: URLs */
-function sanitizeHtml(html: string): string {
-  return html
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/\bon\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi, '')
-    .replace(/javascript\s*:/gi, '');
-}
 
 interface TemplateEditorProps {
   template?: JobAdTemplate;
