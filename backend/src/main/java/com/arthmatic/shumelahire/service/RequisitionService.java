@@ -2,6 +2,7 @@ package com.arthmatic.shumelahire.service;
 
 import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.dto.RequisitionSummaryResponse;
+import com.arthmatic.shumelahire.dto.VerificationRequirementsRequest;
 import java.util.EnumMap;
 import java.util.Map;
 import java.time.LocalDateTime;
@@ -9,8 +10,11 @@ import com.arthmatic.shumelahire.entity.Requisition.RequisitionStatus;
 import com.arthmatic.shumelahire.entity.RequisitionApproval;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 import com.arthmatic.shumelahire.service.DelegationMatrixService.ApprovalStage;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,9 +26,12 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -56,6 +63,12 @@ public class RequisitionService {
 
     @Autowired
     private HtmlSanitizerService htmlSanitizerService;
+
+    /** Optional: the verification provider is feature-flagged, so the bean may be absent. */
+    @Autowired
+    private ObjectProvider<BackgroundCheckService> backgroundCheckService;
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public Page<Requisition> findAll(Pageable pageable) {
         return requisitionRepository.findAll(pageable);
@@ -191,6 +204,91 @@ public class RequisitionService {
         }
 
         return storageService.generateSignedUrl(requisition.getJobProfileDocumentKey(), Duration.ofMinutes(15));
+    }
+
+    /**
+     * Sets the verification a requisition demands before a candidate may progress past Background
+     * Check, for every Job Posting subsequently raised from it.
+     *
+     * <p>Separate from {@link #update(String, Requisition, String)} on purpose. That path refuses
+     * anything past DRAFT, which is correct for the fields that describe the advertised role — but
+     * the reason to add a verification requirement usually appears after the requisition has already
+     * moved into approval, and a requisition does not reopen to DRAFT to accommodate it. Left to the
+     * general edit path, there would be no way to require a criminal check once routing has started.</p>
+     *
+     * <p>Unknown check codes are refused rather than stored. A typo would otherwise be silently
+     * unsatisfiable — no check of that type can ever complete, so every candidate on every posting
+     * raised from this requisition would be blocked at Background Check for ever, with no clue why.</p>
+     */
+    public Requisition updateVerificationRequirements(String id, VerificationRequirementsRequest request,
+                                                       String updatedBy) {
+        Requisition requisition = requisitionRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Requisition not found: " + id));
+
+        List<String> requested = request.getRequiredCheckTypes() == null
+                ? List.of()
+                : new ArrayList<>(new LinkedHashSet<>(request.getRequiredCheckTypes()));
+
+        List<String> unknown = rejectUnknownCheckTypes(requested);
+        if (!unknown.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Unknown verification check type(s): " + String.join(", ", unknown));
+        }
+
+        boolean enforce = Boolean.TRUE.equals(request.getEnforceCheckCompletion());
+        if (enforce && requested.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Select at least one check to require before enforcing completion, "
+                    + "otherwise the rule would block nobody and imply a control that is not there.");
+        }
+
+        String previousTypes = requisition.getRequiredCheckTypes();
+        boolean previousEnforce = Boolean.TRUE.equals(requisition.getEnforceCheckCompletion());
+
+        try {
+            requisition.setRequiredCheckTypes(objectMapper.writeValueAsString(requested));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Could not store the verification requirements", e);
+        }
+        requisition.setEnforceCheckCompletion(enforce);
+        requisition.onUpdate();
+
+        Requisition saved = requisitionRepository.save(requisition);
+
+        // Who tightened or relaxed a hiring control, and when, is exactly the question an auditor
+        // asks. Record the before and after, not just that something changed.
+        audit(updatedBy, "REQUISITION_VERIFICATION_REQUIREMENTS_UPDATED", saved.getId(),
+                String.format("%s (ID: %s): enforcement %s -> %s, required checks %s -> %s",
+                        saved.getJobTitle(), saved.getId(),
+                        previousEnforce ? "on" : "off", enforce ? "on" : "off",
+                        previousTypes == null || previousTypes.isBlank() ? "[]" : previousTypes,
+                        requested));
+
+        logger.info("Verification requirements updated on requisition {} by {}: enforce={}, types={}",
+                id, updatedBy, enforce, requested);
+
+        return saved;
+    }
+
+    /**
+     * Returns the requested codes that the provider catalogue does not recognise.
+     *
+     * <p>When the verification provider is not wired in there is no catalogue to check against, so
+     * nothing is refused — an absent provider must not stop a requisition being configured for the
+     * day it is present.</p>
+     */
+    private List<String> rejectUnknownCheckTypes(List<String> requested) {
+        if (requested.isEmpty()) {
+            return List.of();
+        }
+        BackgroundCheckService provider = backgroundCheckService.getIfAvailable();
+        if (provider == null) {
+            return List.of();
+        }
+        Set<String> known = provider.getAvailableCheckTypes().stream()
+                .map(ct -> String.valueOf(((Map<?, ?>) ct).get("code")))
+                .collect(Collectors.toSet());
+        return requested.stream().filter(code -> !known.contains(code)).toList();
     }
 
     public void delete(String id) {

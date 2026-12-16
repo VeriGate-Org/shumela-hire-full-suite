@@ -23,6 +23,7 @@ import {
 import WizardShell, { WizardStep } from '@/components/WizardShell';
 import RichTextEditor from '@/components/richtext/RichTextEditor';
 import { sanitizeHtmlForRender, stripHtmlToPlainText, wrapLegacyPlainText } from '@/lib/richText';
+import { useCheckTypeCatalogue } from '@/components/requisitions/VerificationRequirementsPanel';
 
 interface RequisitionFormData {
   jobTitle: string;
@@ -36,6 +37,9 @@ interface RequisitionFormData {
   justification?: string;
   jobProfileId?: string;
   jobProfileVersionNumber?: number;
+  /** JSON array of check-type codes — the API stores it as a string. */
+  requiredCheckTypes: string;
+  enforceCheckCompletion: boolean;
 }
 
 interface FormErrors {
@@ -87,6 +91,8 @@ const DEFAULT_REQUISITION_DATA: RequisitionFormData = {
   justification: undefined,
   jobProfileId: undefined,
   jobProfileVersionNumber: undefined,
+  requiredCheckTypes: '[]',
+  enforceCheckCompletion: false,
 };
 
 const RequisitionForm: React.FC<RequisitionFormProps> = ({
@@ -113,6 +119,8 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     description: initialData.description || '',
     hiringManagerId: initialData.hiringManagerId || '',
     justification: initialData.justification || '',
+    requiredCheckTypes: initialData.requiredCheckTypes || '[]',
+    enforceCheckCompletion: initialData.enforceCheckCompletion || false,
   });
 
   const isEditMode = !!requisitionId;
@@ -611,6 +619,29 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     </div>
   );
 
+  const { catalogue: checkTypes, loading: catalogueLoading } = useCheckTypeCatalogue();
+
+  const selectedCheckTypes = React.useMemo<string[]>(() => {
+    try {
+      const parsed = JSON.parse(formData.requiredCheckTypes || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }, [formData.requiredCheckTypes]);
+
+  const toggleCheckType = (code: string) => {
+    const next = selectedCheckTypes.includes(code)
+      ? selectedCheckTypes.filter((c) => c !== code)
+      : [...selectedCheckTypes, code];
+    setFormData((prev) => ({
+      ...prev,
+      requiredCheckTypes: JSON.stringify(next),
+      // Enforcing an empty list would show a control that blocks nobody.
+      enforceCheckCompletion: next.length === 0 ? false : prev.enforceCheckCompletion,
+    }));
+  };
+
   const renderDescriptionStep = () => (
     <div className="space-y-4">
       <div>
@@ -645,6 +676,76 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
         <p className="mt-1.5 text-[10px] text-gray-400 uppercase tracking-[0.05em]">
           Required for submission. You can save as draft without a description.
         </p>
+      </div>
+
+      {/* Deciding what must be verified is a role decision, made here before a job posting even
+          exists. Any posting later raised from this requisition inherits a read-only copy. It stays
+          changeable afterwards on the requisition itself (see the requisition detail page) — the
+          need for a check is often discovered later, and by then the general edit path is closed. */}
+      <div className="border-t border-gray-200 dark:border-gray-700 pt-5">
+        <label className={labelClass}>Verification required before hire</label>
+        {catalogueLoading ? (
+          <p className="text-sm text-gray-500">Loading check types…</p>
+        ) : checkTypes.length === 0 ? (
+          <p className="text-sm text-gray-500">
+            No verification provider is configured. This can be set later on the requisition.
+          </p>
+        ) : (
+          <>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {checkTypes.map((ct) => {
+                const checked = selectedCheckTypes.includes(ct.code);
+                return (
+                  <label
+                    key={ct.code}
+                    className={`flex items-start gap-2.5 p-3 border rounded-[2px] cursor-pointer transition-colors ${
+                      checked
+                        ? 'border-primary/40 bg-primary/5'
+                        : 'border-gray-200 dark:border-gray-700'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={checked}
+                      onChange={() => toggleCheckType(ct.code)}
+                      aria-label={ct.name}
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-gray-900">{ct.name}</span>
+                      {ct.turnaround && (
+                        <span className="block text-xs text-gray-500 mt-0.5">{ct.turnaround}</span>
+                      )}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <label className="flex items-start gap-2.5 mt-4 cursor-pointer">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={formData.enforceCheckCompletion}
+                disabled={selectedCheckTypes.length === 0}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, enforceCheckCompletion: e.target.checked }))
+                }
+                aria-label="Block progression until every required check is clear"
+              />
+              <span>
+                <span className="block text-sm font-medium text-gray-900">
+                  Block progression until every required check is clear
+                </span>
+                <span className="block text-xs text-gray-500 mt-0.5">
+                  {selectedCheckTypes.length === 0
+                    ? 'Select at least one check to enable this.'
+                    : 'Candidates cannot pass Background Check until each selected check comes back clear.'}
+                </span>
+              </span>
+            </label>
+          </>
+        )}
       </div>
     </div>
   );

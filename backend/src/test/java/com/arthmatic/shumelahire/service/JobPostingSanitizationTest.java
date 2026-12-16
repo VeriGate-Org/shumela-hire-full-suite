@@ -15,7 +15,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.beans.factory.ObjectProvider;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,14 +35,13 @@ class JobPostingSanitizationTest {
     @Mock private NotificationService notificationService;
     @Mock private RequisitionDataRepository requisitionRepository;
     @Mock private UserDataRepository userRepository;
-    @Mock private ObjectProvider<BackgroundCheckService> backgroundCheckProvider;
 
     private JobPostingService service;
 
     @BeforeEach
     void setUp() {
         service = new JobPostingService(jobPostingRepository, auditLogService, jobViewLedger, jobAdSyncService,
-                notificationService, requisitionRepository, userRepository, backgroundCheckProvider,
+                notificationService, requisitionRepository, userRepository,
                 new HtmlSanitizerService());
 
         when(jobPostingRepository.save(any(JobPosting.class))).thenAnswer(inv -> inv.getArgument(0));

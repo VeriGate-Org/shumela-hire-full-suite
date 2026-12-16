@@ -2,6 +2,7 @@ package com.arthmatic.shumelahire.controller;
 
 import com.arthmatic.shumelahire.dto.RequisitionRoutingResponse;
 import com.arthmatic.shumelahire.dto.RequisitionSummaryResponse;
+import com.arthmatic.shumelahire.dto.VerificationRequirementsRequest;
 import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.entity.Requisition.RequisitionStatus;
 import com.arthmatic.shumelahire.entity.User;
@@ -110,6 +111,26 @@ public class RequisitionController {
                                               @RequestBody Requisition requisition) {
         return ResponseEntity.ok(requisitionService.update(
                 id, requisition, actorResolver.userId(authentication).orElse(null)));
+    }
+
+    /**
+     * Set the verification a requisition requires before a candidate may progress past Background
+     * Check, on any Job Posting subsequently raised from it.
+     * PUT /api/requisitions/{id}/verification-requirements
+     *
+     * <p>Separate from the general update because that one is closed once a requisition leaves
+     * DRAFT. Restricted to ADMIN and HR_MANAGER: this is the control itself, not the requisition — a
+     * recruiter who is blocked by it must not be able to switch it off.</p>
+     */
+    @PutMapping("/{id}/verification-requirements")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
+    public ResponseEntity<?> updateVerificationRequirements(@PathVariable String id,
+            @RequestBody VerificationRequirementsRequest request, @RequestParam String updatedBy) {
+        try {
+            return ResponseEntity.ok(requisitionService.updateVerificationRequirements(id, request, updatedBy));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
     /** Attach a job profile document to the requisition. One file per requisition. */

@@ -9,7 +9,6 @@ import JobBoardManager from '@/components/JobBoardManager';
 import MultiChannelPublishWizard from '@/components/MultiChannelPublishWizard';
 import VacancyReportActions from '@/components/VacancyReportActions';
 import ShortlistingPanel from '@/components/ShortlistingPanel';
-import VerificationRequirementsPanel from '@/components/VerificationRequirementsPanel';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -937,37 +936,6 @@ export default function JobPostingsPage() {
               jobPosting={selectedJobPosting}
               onStatusChange={handleStatusChange}
               currentUserId={currentUserId ?? undefined}
-              verificationSlot={
-                selectedJobPosting.status !== 'CANCELLED' && currentUserId ? (
-                  <section
-                    aria-label="Verification required before hire"
-                    className="rounded-card border border-border bg-card p-5 shadow-sm"
-                  >
-      {/* The verification a vacancy demands is a property of how it is RUN, not of the
-                  advert, so it stays available after approval — when the need for it usually
-                  surfaces. The general edit path is closed by then (canBeEdited allows DRAFT and
-                  REJECTED only), which is why this writes through its own endpoint. */}
-                  <VerificationRequirementsPanel
-                    jobPostingId={String(selectedJobPosting.id)}
-                    requiredCheckTypes={selectedJobPosting.requiredCheckTypes}
-                    enforceCheckCompletion={selectedJobPosting.enforceCheckCompletion}
-                    canEdit={user?.role === 'ADMIN' || user?.role === 'HR_MANAGER'}
-                    updatedBy={currentUserId}
-                    onSaved={(next) => {
-                      setSelectedJobPosting((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              enforceCheckCompletion: next.enforceCheckCompletion,
-                              requiredCheckTypes: JSON.stringify(next.requiredCheckTypes),
-                            }
-                          : prev
-                      );
-                    }}
-                  />
-                  </section>
-                ) : undefined
-              }
             />
 
             {selectedJobPosting.status === 'PUBLISHED' && (
