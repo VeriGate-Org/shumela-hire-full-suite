@@ -356,31 +356,9 @@ export default function RequisitionDetailPage() {
               )}
             </div>
           </section>
-
-          {user && (
-            <section className="overflow-hidden rounded-card border border-border bg-card shadow-[var(--shadow-sm)] p-5">
-              <VerificationRequirementsPanel
-                requisitionId={requisition.id}
-                requiredCheckTypes={requisition.requiredCheckTypes}
-                enforceCheckCompletion={requisition.enforceCheckCompletion}
-                canEdit={user.role === 'ADMIN' || user.role === 'HR_MANAGER'}
-                updatedBy={String(user.id)}
-                onSaved={(next) =>
-                  setRequisition((prev) =>
-                    prev
-                      ? {
-                          ...prev,
-                          enforceCheckCompletion: next.enforceCheckCompletion,
-                          requiredCheckTypes: JSON.stringify(next.requiredCheckTypes),
-                        }
-                      : prev
-                  )
-                }
-              />
-            </section>
-          )}
         </div>
 
+        <div className="flex flex-col gap-3.5">
         <section className="overflow-hidden rounded-card border border-border bg-card shadow-[var(--shadow-sm)]">
           <div className="flex items-baseline justify-between gap-3 border-b border-border px-5 py-3.5">
             <h2 className="text-[0.8125rem] font-extrabold tracking-[-0.01em] text-foreground">Approval trail</h2>
@@ -451,6 +429,30 @@ export default function RequisitionDetailPage() {
             </div>
           )}
         </section>
+
+        {user && (
+          <section className="overflow-hidden rounded-card border border-border bg-card shadow-[var(--shadow-sm)] p-5">
+            <VerificationRequirementsPanel
+              requisitionId={requisition.id}
+              requiredCheckTypes={requisition.requiredCheckTypes}
+              enforceCheckCompletion={requisition.enforceCheckCompletion}
+              canEdit={user.role === 'ADMIN' || user.role === 'HR_MANAGER'}
+              updatedBy={String(user.id)}
+              onSaved={(next) =>
+                setRequisition((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        enforceCheckCompletion: next.enforceCheckCompletion,
+                        requiredCheckTypes: JSON.stringify(next.requiredCheckTypes),
+                      }
+                    : prev
+                )
+              }
+            />
+          </section>
+        )}
+        </div>
       </div>
 
       <p className="mt-4 text-[0.6875rem] text-muted-foreground">
