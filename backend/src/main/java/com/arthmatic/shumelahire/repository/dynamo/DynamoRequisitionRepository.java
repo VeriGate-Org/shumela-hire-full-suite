@@ -220,6 +220,10 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         if (item.getJobProfileVersionNumber() != null) {
             entity.setJobProfileVersionNumber(Integer.valueOf(item.getJobProfileVersionNumber()));
         }
+        entity.setRequiredCheckTypes(item.getRequiredCheckTypes());
+        if (item.getEnforceCheckCompletion() != null) {
+            entity.setEnforceCheckCompletion(Boolean.valueOf(item.getEnforceCheckCompletion()));
+        }
         if (item.getCreatedAt() != null) {
             entity.setCreatedAt(TimestampUtils.parseTimestamp(item.getCreatedAt()));
         }
@@ -291,6 +295,8 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         if (entity.getJobProfileVersionNumber() != null) {
             item.setJobProfileVersionNumber(entity.getJobProfileVersionNumber().toString());
         }
+        item.setRequiredCheckTypes(entity.getRequiredCheckTypes());
+        item.setEnforceCheckCompletion(Boolean.toString(Boolean.TRUE.equals(entity.getEnforceCheckCompletion())));
         if (entity.getCreatedAt() != null) {
             item.setCreatedAt(entity.getCreatedAt().format(ISO_FMT));
         }

@@ -1,10 +1,8 @@
 /**
- * Covers configuring the pipeline's one real requirement gate.
- *
- * The rule shipped long before any way to switch it on: `enforceCheckCompletion` lives on the
- * requisition, was settable only through the create/update path, and that path refuses an approved
- * or published posting. It was false on all nineteen IDC postings — a control that existed, worked,
- * and applied to nothing.
+ * Covers configuring the pipeline's one real requirement gate, now at the requisition stage
+ * (register item #20, reopened). `enforceCheckCompletion` lives on the requisition and is settable
+ * only through the create/update path, which refuses anything past DRAFT — so a dedicated endpoint
+ * is what lets it be changed later, same reasoning that used to apply when this lived on the posting.
  *
  * The assertions that matter are the request payload, the role gate (a recruiter blocked by the
  * rule must not be able to switch it off), and the refusal that reaches the user.
@@ -12,7 +10,7 @@
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import VerificationRequirementsPanel from '@/components/VerificationRequirementsPanel';
+import VerificationRequirementsPanel from '@/components/requisitions/VerificationRequirementsPanel';
 
 const mockApiFetch = jest.fn();
 const mockToast = jest.fn();
@@ -48,7 +46,7 @@ beforeEach(() => {
 async function renderPanel(props: Partial<React.ComponentProps<typeof VerificationRequirementsPanel>> = {}) {
   render(
     <VerificationRequirementsPanel
-      jobPostingId="posting-1"
+      requisitionId="req-1"
       canEdit
       updatedBy="hr-1"
       {...props}
@@ -68,7 +66,7 @@ it('sends the selected checks and the enforcement flag', async () => {
   await waitFor(() => {
     const call = mockApiFetch.mock.calls.find(([path]) => String(path).includes('verification-requirements'));
     expect(call).toBeDefined();
-    expect(String(call![0])).toContain('/api/job-postings/posting-1/verification-requirements?updatedBy=hr-1');
+    expect(String(call![0])).toContain('/api/requisitions/req-1/verification-requirements?updatedBy=hr-1');
     expect(call![1].method).toBe('PUT');
     expect(JSON.parse(call![1].body)).toEqual({
       enforceCheckCompletion: true,
@@ -138,7 +136,7 @@ it('still renders the rule when the provider catalogue is unavailable', async ()
 
   render(
     <VerificationRequirementsPanel
-      jobPostingId="posting-1"
+      requisitionId="req-1"
       canEdit
       updatedBy="hr-1"
       requiredCheckTypes='["CREDIT_CHECK"]'

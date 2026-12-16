@@ -50,6 +50,15 @@ public class Requisition extends TenantAwareEntity {
 
     private Integer jobProfileVersionNumber;
 
+    /**
+     * What must be verified before a candidate may progress past Background Check, for any Job
+     * Posting raised from this requisition. JSON array of check type codes, same convention as the
+     * (read-only, inherited) copy a Job Posting carries.
+     */
+    private String requiredCheckTypes;
+
+    private Boolean enforceCheckCompletion = false;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     private LocalDateTime updatedAt = LocalDateTime.now();
@@ -121,6 +130,12 @@ public class Requisition extends TenantAwareEntity {
 
     public Integer getJobProfileVersionNumber() { return jobProfileVersionNumber; }
     public void setJobProfileVersionNumber(Integer jobProfileVersionNumber) { this.jobProfileVersionNumber = jobProfileVersionNumber; }
+
+    public String getRequiredCheckTypes() { return requiredCheckTypes; }
+    public void setRequiredCheckTypes(String requiredCheckTypes) { this.requiredCheckTypes = requiredCheckTypes; }
+
+    public Boolean getEnforceCheckCompletion() { return enforceCheckCompletion; }
+    public void setEnforceCheckCompletion(Boolean enforceCheckCompletion) { this.enforceCheckCompletion = enforceCheckCompletion; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

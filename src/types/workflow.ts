@@ -47,6 +47,9 @@ export interface RequisitionData {
   justification?: string;
   jobProfileId?: string;
   jobProfileVersionNumber?: number;
+  /** JSON array of check-type codes — the API stores it as a string. */
+  requiredCheckTypes?: string;
+  enforceCheckCompletion?: boolean;
 }
 
 export interface ApprovalHistoryEntry {

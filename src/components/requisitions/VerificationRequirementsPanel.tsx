@@ -47,8 +47,8 @@ export function useCheckTypeCatalogue() {
 }
 
 interface VerificationRequirementsPanelProps {
-  jobPostingId: string;
-  /** Raw value off the posting — the API stores this as a JSON array in a string column. */
+  requisitionId: string;
+  /** Raw value off the requisition — the API stores this as a JSON array in a string column. */
   requiredCheckTypes?: string | string[] | null;
   enforceCheckCompletion?: boolean | null;
   /** Only ADMIN and HR_MANAGER may change this; everyone else sees what the rule is. */
@@ -69,15 +69,17 @@ function parseRequired(value: string | string[] | null | undefined): string[] {
 }
 
 /**
- * Sets what must be verified before a candidate may progress past Background Check.
+ * Sets what must be verified before a candidate may progress past Background Check, for any Job
+ * Posting subsequently raised from this requisition.
  *
  * <p>This is the configuration side of the only requirement the pipeline actually enforces. It
  * lives on the requisition rather than in global settings because the answer differs per role —
- * a driver needs a licence check, a financial manager needs a credit check — and it belongs
- * alongside the vacancy it governs.</p>
+ * a driver needs a licence check, a financial manager needs a credit check — and deciding what must
+ * be verified is a role decision, made before a job posting even exists. A posting only ever
+ * inherits a read-only copy, taken at the moment it is created.</p>
  */
 export default function VerificationRequirementsPanel({
-  jobPostingId,
+  requisitionId,
   requiredCheckTypes,
   enforceCheckCompletion,
   canEdit,
@@ -117,7 +119,7 @@ export default function VerificationRequirementsPanel({
     setSaving(true);
     try {
       const response = await apiFetch(
-        `/api/job-postings/${jobPostingId}/verification-requirements?updatedBy=${encodeURIComponent(updatedBy)}`,
+        `/api/requisitions/${requisitionId}/verification-requirements?updatedBy=${encodeURIComponent(updatedBy)}`,
         {
           method: 'PUT',
           body: JSON.stringify({ enforceCheckCompletion: enforce, requiredCheckTypes: selected }),
@@ -126,8 +128,8 @@ export default function VerificationRequirementsPanel({
       if (!response.ok) throw new Error(await refusalMessage(response));
       toast(
         enforce
-          ? `Saved. Candidates on this vacancy cannot pass Background Check until ${selected.length} check${selected.length === 1 ? '' : 's'} come back clear.`
-          : 'Saved. Verification is recorded on this vacancy but does not block progression.',
+          ? `Saved. Candidates on postings raised from this requisition cannot pass Background Check until ${selected.length} check${selected.length === 1 ? '' : 's'} come back clear.`
+          : 'Saved. Verification is recorded on this requisition but does not block progression.',
         'success'
       );
       onSaved?.({ enforceCheckCompletion: enforce, requiredCheckTypes: selected });
@@ -148,7 +150,8 @@ export default function VerificationRequirementsPanel({
         <div>
           <h3 className="text-lg font-bold text-foreground">Verification requirements</h3>
           <p className="text-sm text-muted-foreground mt-0.5">
-            What must be verified on this vacancy before a candidate can move past Background Check.
+            What must be verified before a candidate can move past Background Check, on any vacancy
+            raised from this requisition.
           </p>
         </div>
         {initialEnforce && (

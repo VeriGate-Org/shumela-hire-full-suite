@@ -51,6 +51,8 @@ public class RequisitionItem {
     private String jobProfileDocumentFilename;
     private String jobProfileId;
     private String jobProfileVersionNumber;
+    private String requiredCheckTypes;
+    private String enforceCheckCompletion;
     private String createdAt;
     private String updatedAt;
     /** Approval chain history, serialised as JSON. Null on records predating delegation routing. */
@@ -156,6 +158,12 @@ public class RequisitionItem {
 
     public String getJobProfileVersionNumber() { return jobProfileVersionNumber; }
     public void setJobProfileVersionNumber(String jobProfileVersionNumber) { this.jobProfileVersionNumber = jobProfileVersionNumber; }
+
+    public String getRequiredCheckTypes() { return requiredCheckTypes; }
+    public void setRequiredCheckTypes(String requiredCheckTypes) { this.requiredCheckTypes = requiredCheckTypes; }
+
+    public String getEnforceCheckCompletion() { return enforceCheckCompletion; }
+    public void setEnforceCheckCompletion(String enforceCheckCompletion) { this.enforceCheckCompletion = enforceCheckCompletion; }
 
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }

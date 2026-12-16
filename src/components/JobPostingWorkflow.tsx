@@ -879,7 +879,7 @@ export default function JobPostingWorkflow({ jobPosting, onStatusChange, current
           <section aria-label="Verification required before hire" className="rounded-card border border-border bg-card shadow-sm">
             <div className={cardHeader}>
               <h2 className={cardTitle}>Verification required before hire</h2>
-              <span className={cardHint}>Set on this posting</span>
+              <span className={cardHint}>Inherited from the requisition</span>
             </div>
             <div className="px-5 py-4">
               {requiredChecks.length > 0 ? (

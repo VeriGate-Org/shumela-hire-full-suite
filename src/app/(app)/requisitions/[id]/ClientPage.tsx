@@ -23,6 +23,7 @@ import { getEnumLabel } from '@/utils/enumLabels';
 import { displayActor, shortRef } from '@/utils/identity';
 import { RequisitionData, ApprovalRole, WorkflowAction, RequisitionStatus } from '@/types/workflow';
 import { apiFetch } from '@/lib/api-fetch';
+import VerificationRequirementsPanel from '@/components/requisitions/VerificationRequirementsPanel';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import {
   RequisitionRouting,
@@ -355,6 +356,29 @@ export default function RequisitionDetailPage() {
               )}
             </div>
           </section>
+
+          {user && (
+            <section className="overflow-hidden rounded-card border border-border bg-card shadow-[var(--shadow-sm)] p-5">
+              <VerificationRequirementsPanel
+                requisitionId={requisition.id}
+                requiredCheckTypes={requisition.requiredCheckTypes}
+                enforceCheckCompletion={requisition.enforceCheckCompletion}
+                canEdit={user.role === 'ADMIN' || user.role === 'HR_MANAGER'}
+                updatedBy={String(user.id)}
+                onSaved={(next) =>
+                  setRequisition((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          enforceCheckCompletion: next.enforceCheckCompletion,
+                          requiredCheckTypes: JSON.stringify(next.requiredCheckTypes),
+                        }
+                      : prev
+                  )
+                }
+              />
+            </section>
+          )}
         </div>
 
         <section className="overflow-hidden rounded-card border border-border bg-card shadow-[var(--shadow-sm)]">
