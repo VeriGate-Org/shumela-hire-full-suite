@@ -67,6 +67,7 @@ const WIZARD_STEPS: WizardStep[] = [
   { id: 'role', label: 'Role', description: 'Position details' },
   { id: 'compensation', label: 'Compensation', description: 'Salary range', skippable: true },
   { id: 'description', label: 'Description', description: 'Job description' },
+  { id: 'verification', label: 'Verification', description: 'Background checks required', skippable: true },
   { id: 'review', label: 'Review', description: 'Review and submit' },
 ];
 
@@ -266,7 +267,9 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
         return Object.keys(validateSalary()).length === 0;
       case 2: // Description
         return true;
-      case 3: // Review
+      case 3: // Verification
+        return true;
+      case 4: // Review
         return true;
       default:
         return false;
@@ -677,12 +680,16 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
           Required for submission. You can save as draft without a description.
         </p>
       </div>
+    </div>
+  );
 
+  const renderVerificationStep = () => (
+    <div className="space-y-4">
       {/* Deciding what must be verified is a role decision, made here before a job posting even
           exists. Any posting later raised from this requisition inherits a read-only copy. It stays
           changeable afterwards on the requisition itself (see the requisition detail page) — the
           need for a check is often discovered later, and by then the general edit path is closed. */}
-      <div className="border-t border-gray-200 dark:border-gray-700 pt-5">
+      <div>
         <label className={labelClass}>Verification required before hire</label>
         {catalogueLoading ? (
           <p className="text-sm text-gray-500">Loading check types…</p>
@@ -818,6 +825,8 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
       case 2:
         return renderDescriptionStep();
       case 3:
+        return renderVerificationStep();
+      case 4:
         return renderReviewStep();
       default:
         return null;
