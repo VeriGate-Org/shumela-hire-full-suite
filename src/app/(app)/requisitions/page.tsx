@@ -7,7 +7,7 @@ import EmptyState from '@/components/EmptyState';
 import ErrorState from '@/components/ErrorState';
 import { TableSkeleton } from '@/components/LoadingComponents';
 import IdentityBand from '@/components/record/IdentityBand';
-import DecisionBar, { PrimaryAction, SecondaryAction } from '@/components/record/DecisionBar';
+import DecisionBar, { PrimaryAction } from '@/components/record/DecisionBar';
 import DistributionStrip from '@/components/record/DistributionStrip';
 import FilterChips from '@/components/record/FilterChips';
 import { useToast } from '@/components/Toast';
@@ -143,6 +143,11 @@ export default function RequisitionsPage() {
   return (
     <PageWrapper>
       <IdentityBand
+        actions={
+          <Link href="/requisitions/new">
+            <PrimaryAction>New requisition</PrimaryAction>
+          </Link>
+        }
         eyebrow="Approval queue"
         title="Requisitions"
         subtitle={
@@ -197,9 +202,6 @@ export default function RequisitionsPage() {
               <PrimaryAction>Review the oldest</PrimaryAction>
             </Link>
           )}
-          <Link href="/requisitions/new">
-              <SecondaryAction>New requisition</SecondaryAction>
-            </Link>
         </DecisionBar>
       )}
 
@@ -274,6 +276,7 @@ export default function RequisitionsPage() {
                   ? 'No requisitions have been raised yet.'
                   : 'No requisitions match this filter.'
               }
+              action={activeFilter === 'all' ? { label: 'New requisition', href: '/requisitions/new' } : undefined}
             />
           </div>
         ) : (
