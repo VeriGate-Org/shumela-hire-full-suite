@@ -1,5 +1,6 @@
 package com.arthmatic.shumelahire.service;
 
+import com.arthmatic.shumelahire.entity.ConsentRequest;
 import com.arthmatic.shumelahire.entity.EmployeeDocument;
 import com.arthmatic.shumelahire.entity.Offer;
 import com.arthmatic.shumelahire.entity.OfferStatus;
@@ -105,6 +106,8 @@ public class LocalESignatureService implements ESignatureService {
             .map(Offer::getESignatureStatus)
             .or(() -> eventApplier.findDocumentByEnvelopeId(envelopeId)
                 .map(EmployeeDocument::getESignatureStatus))
+            .or(() -> eventApplier.findConsentRequestByEnvelopeId(envelopeId)
+                .map(ConsentRequest::getESignatureStatus))
             .orElseThrow(() -> new IllegalArgumentException("Unknown envelope: " + envelopeId));
     }
 
@@ -116,10 +119,16 @@ public class LocalESignatureService implements ESignatureService {
             return renderOfferPdf(offer);
         }
 
-        EmployeeDocument document = eventApplier.findDocumentByEnvelopeId(envelopeId)
+        EmployeeDocument document = eventApplier.findDocumentByEnvelopeId(envelopeId).orElse(null);
+        if (document != null) {
+            requireCompleted(envelopeId, document.getESignatureStatus());
+            return renderDocumentPdf(document);
+        }
+
+        ConsentRequest consent = eventApplier.findConsentRequestByEnvelopeId(envelopeId)
             .orElseThrow(() -> new IllegalArgumentException("Unknown envelope: " + envelopeId));
-        requireCompleted(envelopeId, document.getESignatureStatus());
-        return renderDocumentPdf(document);
+        requireCompleted(envelopeId, consent.getESignatureStatus());
+        return renderConsentPdf(consent);
     }
 
     @Override
@@ -162,7 +171,8 @@ public class LocalESignatureService implements ESignatureService {
 
     private void requireKnown(String envelopeId) {
         boolean known = eventApplier.findOfferByEnvelopeId(envelopeId).isPresent()
-            || eventApplier.findDocumentByEnvelopeId(envelopeId).isPresent();
+            || eventApplier.findDocumentByEnvelopeId(envelopeId).isPresent()
+            || eventApplier.findConsentRequestByEnvelopeId(envelopeId).isPresent();
         if (!known) {
             throw new IllegalArgumentException("Unknown envelope: " + envelopeId);
         }
@@ -198,6 +208,18 @@ public class LocalESignatureService implements ESignatureService {
         return renderPdf("Signed Document Certificate", body,
             document.getESignatureSignerEmail(), document.getESignatureCompletedAt(),
             document.getESignatureEnvelopeId());
+    }
+
+    private byte[] renderConsentPdf(ConsentRequest consent) {
+        List<String> body = new ArrayList<>();
+        body.add("Candidate: " + text(consent.getCandidateName()));
+        body.add("Consent type: " + text(consent.getConsentType().getDisplayName()));
+        if (consent.getAssessmentType() != null && !consent.getAssessmentType().isBlank()) {
+            body.add("Assessment: " + text(consent.getAssessmentType()));
+        }
+        return renderPdf("Signed Consent Form Certificate", body,
+            consent.getESignatureSignerEmail(), consent.getESignatureCompletedAt(),
+            consent.getESignatureEnvelopeId());
     }
 
     private boolean originalExists(EmployeeDocument document) {

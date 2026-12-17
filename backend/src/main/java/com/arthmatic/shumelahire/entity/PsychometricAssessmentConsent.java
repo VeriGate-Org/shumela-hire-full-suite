@@ -15,7 +15,13 @@ import java.time.LocalDateTime;
  * <p>Modelled on {@link BackgroundCheck}'s consent pair ({@code consentObtained}/
  * {@code consentObtainedAt}) — the closest existing analog for "consent captured before an
  * external assessment runs."
+ *
+ * @deprecated Superseded by {@link ConsentRequest} with {@code consentType=PSYCHOMETRIC_ASSESSMENT}
+ * (register item #57), which sends the consent form for real e-signature instead of only
+ * recording a staff-asserted boolean. Retained so existing tests don't break; do not add new
+ * callers.
  */
+@Deprecated
 public class PsychometricAssessmentConsent extends TenantAwareEntity {
 
     private String id;

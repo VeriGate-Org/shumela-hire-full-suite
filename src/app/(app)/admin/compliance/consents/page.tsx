@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import { FeatureGate } from '@/components/FeatureGate';
+import PendingManualConsentList from '@/components/PendingManualConsentList';
 import { complianceService, ConsentRecord } from '@/services/complianceService';
 import { ShieldCheckIcon, ShieldExclamationIcon } from '@heroicons/react/24/outline';
 
@@ -40,6 +41,15 @@ export default function ConsentsPage() {
       />
 
         <div className="space-y-6">
+          <div>
+            <h2 className="text-sm font-semibold text-foreground mb-3">
+              Candidate consent forms awaiting manual completion
+            </h2>
+            <PendingManualConsentList />
+          </div>
+
+          <h2 className="text-sm font-semibold text-foreground">POPIA consent ledger (employees)</h2>
+
           {loading ? (
             <div className="flex justify-center py-12">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />

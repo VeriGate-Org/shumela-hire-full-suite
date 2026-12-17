@@ -17,7 +17,12 @@ import java.util.Map;
 /**
  * Consent capture for a psychometric assessment. Scaffold only — no SHL/partner API call happens
  * anywhere behind this; see {@link PsychometricAssessmentConsentService}.
+ *
+ * @deprecated Superseded by {@link ConsentRequestController}'s {@code /api/applications/{id}/consent-requests}
+ * endpoints (register item #57), which actually send the form for e-signature. Retained so
+ * existing tests don't break; do not add new callers.
  */
+@Deprecated
 @RestController
 @RequestMapping("/api")
 public class PsychometricAssessmentConsentController {

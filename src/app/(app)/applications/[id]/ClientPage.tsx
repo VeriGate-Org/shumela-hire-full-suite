@@ -13,6 +13,7 @@ import ShortlistButton from '@/components/ShortlistButton';
 import ScreeningNotesPanel from '@/components/ScreeningNotesPanel';
 import InterviewSummaryPanel from '@/components/InterviewSummaryPanel';
 import OfferSummaryPanel from '@/components/OfferSummaryPanel';
+import ConsentRequestPanel from '@/components/ConsentRequestPanel';
 import AiCandidatePanel from '@/components/ai/AiCandidatePanel';
 import IdentityBand from '@/components/record/IdentityBand';
 import DecisionBar, {
@@ -433,6 +434,15 @@ export default function ApplicationDetailPage() {
                 />
               </div>
             )}
+
+            <div className="enterprise-card p-5">
+              <ConsentRequestPanel
+                applicationId={application.id}
+                candidateEmail={application.applicantEmail}
+                candidateName={application.applicantName}
+                readOnly={ended}
+              />
+            </div>
 
             <AiCandidatePanel
               applicationId={application.id}

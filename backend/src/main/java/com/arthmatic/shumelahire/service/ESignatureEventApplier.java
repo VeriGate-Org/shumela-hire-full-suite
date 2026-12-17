@@ -1,8 +1,11 @@
 package com.arthmatic.shumelahire.service;
 
+import com.arthmatic.shumelahire.entity.ConsentRequest;
+import com.arthmatic.shumelahire.entity.ConsentRequestStatus;
 import com.arthmatic.shumelahire.entity.EmployeeDocument;
 import com.arthmatic.shumelahire.entity.Offer;
 import com.arthmatic.shumelahire.entity.OfferStatus;
+import com.arthmatic.shumelahire.repository.ConsentRequestDataRepository;
 import com.arthmatic.shumelahire.repository.EmployeeDocumentDataRepository;
 import com.arthmatic.shumelahire.repository.OfferDataRepository;
 import org.slf4j.Logger;
@@ -35,6 +38,9 @@ public class ESignatureEventApplier {
     @Autowired
     private EmployeeDocumentDataRepository employeeDocumentRepository;
 
+    @Autowired
+    private ConsentRequestDataRepository consentRequestRepository;
+
     /** The offer carrying this envelope, if any. */
     public Optional<Offer> findOfferByEnvelopeId(String envelopeId) {
         if (envelopeId == null) return Optional.empty();
@@ -48,6 +54,14 @@ public class ESignatureEventApplier {
         if (envelopeId == null) return Optional.empty();
         return employeeDocumentRepository.findAll().stream()
             .filter(d -> envelopeId.equals(d.getESignatureEnvelopeId()))
+            .findFirst();
+    }
+
+    /** The candidate consent request carrying this envelope, if any. */
+    public Optional<ConsentRequest> findConsentRequestByEnvelopeId(String envelopeId) {
+        if (envelopeId == null) return Optional.empty();
+        return consentRequestRepository.findAll().stream()
+            .filter(c -> envelopeId.equals(c.getESignatureEnvelopeId()))
             .findFirst();
     }
 
@@ -95,6 +109,26 @@ public class ESignatureEventApplier {
                 doc.setESignatureStatus("voided");
                 employeeDocumentRepository.save(doc);
                 logger.info("Employee document {} envelope voided (envelope {})", doc.getId(), envelopeId);
+            }
+        });
+
+        findConsentRequestByEnvelopeId(envelopeId).ifPresent(consent -> {
+            if (EVENT_COMPLETED.equals(eventType)) {
+                consent.setESignatureStatus("completed");
+                consent.setESignatureCompletedAt(LocalDateTime.now());
+                consent.setStatus(ConsentRequestStatus.SIGNED);
+                consentRequestRepository.save(consent);
+                logger.info("Consent request {} signed (envelope {})", consent.getId(), envelopeId);
+            } else if (EVENT_DECLINED.equals(eventType)) {
+                consent.setESignatureStatus("declined");
+                consent.setStatus(ConsentRequestStatus.DECLINED);
+                consentRequestRepository.save(consent);
+                logger.info("Consent request {} signature declined (envelope {})", consent.getId(), envelopeId);
+            } else if (EVENT_VOIDED.equals(eventType)) {
+                consent.setESignatureStatus("voided");
+                consent.setStatus(ConsentRequestStatus.VOIDED);
+                consentRequestRepository.save(consent);
+                logger.info("Consent request {} envelope voided (envelope {})", consent.getId(), envelopeId);
             }
         });
     }

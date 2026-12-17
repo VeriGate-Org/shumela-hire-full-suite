@@ -177,6 +177,35 @@ public class NotificationService {
                         NotificationChannel.EMAIL, "APPLICATION_SHORTLISTED");
     }
 
+    // --- Consent notifications ---
+
+    /**
+     * Informational only — the e-signature provider (DocuSign/Kofax) emails the signer
+     * directly with their own signing link. This just tells the candidate to expect it.
+     */
+    @Async
+    public void notifyConsentFormSent(ConsentRequest consent, Application application) {
+        logger.info("Sending consent-form notification for request {} (application {})",
+                consent.getId(), application.getId());
+
+        String subject = "A consent form needs your attention";
+        String message = String.format(
+            "Dear %s,\n\n" +
+            "We have sent you a consent form (%s) that needs your signature as part of your " +
+            "application for '%s'.\n\n" +
+            "Please check your email for a message from our document-signing partner with a " +
+            "link to review and sign it.\n\n" +
+            "Best regards,\n" +
+            "HR Team",
+            candidateNameOf(application),
+            consent.getConsentType().getDisplayName(),
+            application.getJobTitle()
+        );
+
+        sendNotification(application.getApplicant().getId(), subject, message,
+                        NotificationChannel.EMAIL, "CONSENT_FORM_SENT");
+    }
+
     // --- Interview notifications ---
 
     @Async
@@ -669,6 +698,7 @@ public class NotificationService {
             case "STATUS_CHANGE" -> NotificationType.PIPELINE_STAGE_CHANGED;
             case "APPLICATION_WITHDRAWN" -> NotificationType.APPLICATION_WITHDRAWN;
             case "APPLICATION_SHORTLISTED" -> NotificationType.APPLICATION_APPROVED;
+            case "CONSENT_FORM_SENT" -> NotificationType.CONSENT_FORM_SENT;
             default -> NotificationType.APPLICATION_VIEWED;
         };
     }
@@ -679,7 +709,7 @@ public class NotificationService {
                  APPLICATION_REJECTED, OFFER_WITHDRAWN, APPROVAL_REQUIRED, APPROVAL_DENIED -> NotificationPriority.HIGH;
             case APPLICATION_APPROVED, APPLICATION_SUBMITTED, INTERVIEW_COMPLETED,
                  INTERVIEW_FEEDBACK_REQUESTED, OFFER_ACCEPTED, OFFER_DECLINED,
-                 OFFER_NEGOTIATION, APPROVAL_GRANTED, JOB_PUBLISHED -> NotificationPriority.MEDIUM;
+                 OFFER_NEGOTIATION, APPROVAL_GRANTED, JOB_PUBLISHED, CONSENT_FORM_SENT -> NotificationPriority.MEDIUM;
             default -> NotificationPriority.LOW;
         };
     }

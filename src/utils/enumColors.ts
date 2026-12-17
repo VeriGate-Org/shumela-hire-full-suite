@@ -124,6 +124,17 @@ export const ENUM_COLORS: Record<string, Record<string, string>> = {
     WITHDRAWN: 'red',
   },
 
+  consentRequestStatus: {
+    PENDING_SEND: 'gray',
+    SENT: 'yellow',
+    SIGNED: 'greenSolid',
+    DECLINED: 'red',
+    VOIDED: 'gray',
+    EXPIRED: 'red',
+    AWAITING_MANUAL: 'amber',
+    MANUALLY_COMPLETED: 'green',
+  },
+
   requisitionStatus: {
     DRAFT: 'gray',
     SUBMITTED: 'blue',

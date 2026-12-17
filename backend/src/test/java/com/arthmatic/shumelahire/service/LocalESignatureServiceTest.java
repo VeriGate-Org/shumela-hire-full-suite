@@ -1,8 +1,12 @@
 package com.arthmatic.shumelahire.service;
 
+import com.arthmatic.shumelahire.entity.ConsentRequest;
+import com.arthmatic.shumelahire.entity.ConsentRequestStatus;
+import com.arthmatic.shumelahire.entity.ConsentType;
 import com.arthmatic.shumelahire.entity.EmployeeDocument;
 import com.arthmatic.shumelahire.entity.Offer;
 import com.arthmatic.shumelahire.entity.OfferStatus;
+import com.arthmatic.shumelahire.repository.ConsentRequestDataRepository;
 import com.arthmatic.shumelahire.repository.EmployeeDocumentDataRepository;
 import com.arthmatic.shumelahire.repository.OfferDataRepository;
 import org.apache.pdfbox.Loader;
@@ -42,6 +46,9 @@ class LocalESignatureServiceTest {
     private EmployeeDocumentDataRepository employeeDocumentRepository;
 
     @Mock
+    private ConsentRequestDataRepository consentRequestRepository;
+
+    @Mock
     private FileStorageService fileStorageService;
 
     private LocalESignatureService service;
@@ -52,6 +59,7 @@ class LocalESignatureServiceTest {
         ESignatureEventApplier applier = new ESignatureEventApplier();
         ReflectionTestUtils.setField(applier, "offerRepository", offerRepository);
         ReflectionTestUtils.setField(applier, "employeeDocumentRepository", employeeDocumentRepository);
+        ReflectionTestUtils.setField(applier, "consentRequestRepository", consentRequestRepository);
 
         service = new LocalESignatureService();
         ReflectionTestUtils.setField(service, "offerRepository", offerRepository);
@@ -71,6 +79,7 @@ class LocalESignatureServiceTest {
         when(offerRepository.save(any(Offer.class))).thenAnswer(inv -> inv.getArgument(0));
         when(offerRepository.findAll()).thenReturn(List.of(offer));
         when(employeeDocumentRepository.findAll()).thenReturn(List.of());
+        when(consentRequestRepository.findAll()).thenReturn(List.of());
     }
 
     @Test
@@ -195,5 +204,37 @@ class LocalESignatureServiceTest {
 
         assertEquals("completed", document.getESignatureStatus());
         assertNotNull(document.getESignatureCompletedAt());
+    }
+
+    @Test
+    void consentRequestEnvelopeIsTrackedThroughTheConsentRecord() {
+        ConsentRequest consent = new ConsentRequest();
+        consent.setId("consent-1");
+        consent.setConsentType(ConsentType.DOTS_BACKGROUND_CHECK);
+        consent.setCandidateName("Thandi Mokoena");
+        String envelopeId = service.sendDocumentForSignature(
+            "DOTS Background Check Consent", "file".getBytes(StandardCharsets.UTF_8), "application/pdf",
+            "candidate@example.com", "Thandi Mokoena", "CONSENT_REQUEST", "consent-1");
+
+        // The service layer is what persists the envelope id against the consent request.
+        consent.setESignatureEnvelopeId(envelopeId);
+        consent.setESignatureStatus("sent");
+        consent.setESignatureSignerEmail("candidate@example.com");
+        consent.setStatus(ConsentRequestStatus.SENT);
+        when(consentRequestRepository.findAll()).thenReturn(List.of(consent));
+        when(consentRequestRepository.save(any(ConsentRequest.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertTrue(envelopeId.startsWith("SIM-"));
+        assertEquals("sent", service.getEnvelopeStatus(envelopeId));
+
+        service.simulateSigned(envelopeId);
+
+        assertEquals(ConsentRequestStatus.SIGNED, consent.getStatus());
+        assertEquals("completed", consent.getESignatureStatus());
+        assertNotNull(consent.getESignatureCompletedAt());
+        assertEquals("completed", service.getEnvelopeStatus(envelopeId));
+
+        byte[] pdf = service.getSignedDocument(envelopeId);
+        assertEquals("%PDF", new String(pdf, 0, 4, StandardCharsets.US_ASCII));
     }
 }
