@@ -51,7 +51,8 @@ public class PendingApprovalsService {
     /** Requisition statuses that mean somebody owes a decision. */
     private static final List<RequisitionStatus> REQUISITION_PENDING = List.of(
             RequisitionStatus.PENDING_HR_APPROVAL,
-            RequisitionStatus.PENDING_EXECUTIVE_APPROVAL);
+            RequisitionStatus.PENDING_EXECUTIVE_APPROVAL,
+            RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL);
 
     private final RequisitionDataRepository requisitionRepository;
     private final JobPostingDataRepository jobPostingRepository;
@@ -122,24 +123,36 @@ public class PendingApprovalsService {
         List<PendingApproval> out = new ArrayList<>();
         for (RequisitionStatus status : REQUISITION_PENDING) {
             for (Requisition requisition : requisitionRepository.findByStatusOrderByCreatedAtDesc(status)) {
-                PendingApproval item = new PendingApproval();
-                item.setId(requisition.getId());
-                item.setKind(PendingApproval.Kind.REQUISITION);
-                item.setTitle(requisition.getJobTitle());
-                item.setSubtitle(requisition.getDepartment());
-                item.setRaisedBy(requisition.getCreatedBy());
-                item.setWaitingSince(requisition.getUpdatedAt());
-                item.setStage(status.name());
-                item.setStakeAmount(requisition.getSalaryMax());
-                item.setStakeLabel(requisition.getSalaryMax() == null
-                        ? "No band recorded" : "band ceiling");
-                // Requisition routing is by role, and this aggregate does not know the caller's
-                // role well enough to claim the item is theirs.
-                item.setAssignment(PendingApproval.Assignment.UNCONFIRMED);
-                out.add(item);
+                if (status == RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL) {
+                    // Both stages are open at once (register #49) — one requisition owes two
+                    // people a decision, not one, so it must contribute two items here or an
+                    // executive's queue would silently never show it.
+                    out.add(requisitionPendingApproval(requisition, "HR_MANAGER"));
+                    out.add(requisitionPendingApproval(requisition, "EXECUTIVE"));
+                } else {
+                    out.add(requisitionPendingApproval(requisition, status.name()));
+                }
             }
         }
         return out;
+    }
+
+    private PendingApproval requisitionPendingApproval(Requisition requisition, String stage) {
+        PendingApproval item = new PendingApproval();
+        item.setId(requisition.getId());
+        item.setKind(PendingApproval.Kind.REQUISITION);
+        item.setTitle(requisition.getJobTitle());
+        item.setSubtitle(requisition.getDepartment());
+        item.setRaisedBy(requisition.getCreatedBy());
+        item.setWaitingSince(requisition.getUpdatedAt());
+        item.setStage(stage);
+        item.setStakeAmount(requisition.getSalaryMax());
+        item.setStakeLabel(requisition.getSalaryMax() == null
+                ? "No band recorded" : "band ceiling");
+        // Requisition routing is by role, and this aggregate does not know the caller's
+        // role well enough to claim the item is theirs.
+        item.setAssignment(PendingApproval.Assignment.UNCONFIRMED);
+        return item;
     }
 
     private List<PendingApproval> jobAdverts() {

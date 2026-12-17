@@ -5,6 +5,12 @@ import { apiFetch, refusalMessage } from '@/lib/api-fetch';
 import { formatEnumValue } from '@/utils/enumLabels';
 
 interface CheckType {
+  /**
+   * One of the 12 values of the backend's closed `BackgroundCheckType` enum (register #58) —
+   * `initiateCheck` now rejects anything else. Left as `string` rather than a mirrored frontend
+   * union: this list is always fetched from `getAvailableCheckTypes()`, so a hardcoded union here
+   * would be decorative, not a real guarantee: the backend's enum is the actual boundary.
+   */
   code: string;
   name: string;
   description: string;

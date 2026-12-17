@@ -38,8 +38,21 @@ public class RequisitionRoutingResponse {
      */
     private BigDecimal measuredValue;
 
-    /** The stage awaiting a decision now, or null if the requisition is not in an approval state. */
+    /**
+     * The stage awaiting a decision now, or null if the requisition is not in an approval state.
+     * The first entry of {@link #currentStages} when more than one is pending — kept for callers
+     * that only ever expected a single value, from before register #49's parallel toggle existed.
+     */
     private String currentStage;
+
+    /**
+     * Every stage currently awaiting a decision — one, for every status that predates register
+     * #49, or two while both HR and Executive are open at once in parallel.
+     */
+    private List<String> currentStages;
+
+    /** Whether, when both stages are required, they are open concurrently rather than serially. */
+    private boolean parallel;
 
     public RequisitionRoutingResponse() {
     }
@@ -47,12 +60,15 @@ public class RequisitionRoutingResponse {
     public static RequisitionRoutingResponse of(Requisition requisition,
                                                 List<ApprovalStage> chain,
                                                 String rationale,
-                                                ApprovalStage currentStage) {
+                                                List<ApprovalStage> currentStages,
+                                                boolean parallel) {
         RequisitionRoutingResponse response = new RequisitionRoutingResponse();
         response.chain = chain.stream().map(Enum::name).toList();
         response.rationale = rationale;
         response.measuredValue = requisition.getSalaryMax();
-        response.currentStage = currentStage == null ? null : currentStage.name();
+        response.currentStages = currentStages.stream().map(Enum::name).toList();
+        response.currentStage = currentStages.isEmpty() ? null : currentStages.get(0).name();
+        response.parallel = parallel;
         // More than one stage means the band pushed it beyond the minimum chain. Deriving this
         // rather than storing it keeps it true if the threshold is reconfigured.
         response.escalated = chain.size() > 1;
@@ -73,4 +89,10 @@ public class RequisitionRoutingResponse {
 
     public String getCurrentStage() { return currentStage; }
     public void setCurrentStage(String currentStage) { this.currentStage = currentStage; }
+
+    public List<String> getCurrentStages() { return currentStages; }
+    public void setCurrentStages(List<String> currentStages) { this.currentStages = currentStages; }
+
+    public boolean isParallel() { return parallel; }
+    public void setParallel(boolean parallel) { this.parallel = parallel; }
 }

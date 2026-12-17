@@ -9,6 +9,12 @@ export interface RoutingStripProps {
   chain: string[];
   /** Which stage is live now, if any. Matched against `chain` by value. */
   currentStage?: string | null;
+  /**
+   * Every stage live now, for a chain whose stages can be open concurrently (register #49's
+   * parallel-approval toggle). Falls back to `currentStage` when omitted — a record whose stages
+   * are never parallel loses nothing by not passing this.
+   */
+  currentStages?: string[];
   /** True when the chain is longer than the minimum. Drives emphasis, not content. */
   escalated?: boolean;
   /** Small print below — where the rule comes from, what it is measured on. */
@@ -30,9 +36,11 @@ export default function RoutingStrip({
   rationale,
   chain,
   currentStage,
+  currentStages,
   escalated = false,
   footnote,
 }: RoutingStripProps) {
+  const liveStages = currentStages ?? (currentStage ? [currentStage] : []);
   return (
     <section
       aria-label="Approval routing"
@@ -53,13 +61,13 @@ export default function RoutingStrip({
               )}
               <li
                 className={`rounded-full border px-3 py-1.5 text-[0.6875rem] font-extrabold tracking-[0.02em] ${
-                  stage === currentStage
+                  liveStages.includes(stage)
                     ? 'border-cta/50 bg-cta/15 text-accent-gold'
                     : 'border-border bg-muted/40 text-foreground'
                 }`}
               >
                 {stage}
-                {stage === currentStage && <span className="sr-only"> — awaiting this stage</span>}
+                {liveStages.includes(stage) && <span className="sr-only"> — awaiting this stage</span>}
               </li>
             </React.Fragment>
           ))}

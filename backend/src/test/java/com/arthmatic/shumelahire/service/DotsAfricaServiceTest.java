@@ -70,7 +70,8 @@ class DotsAfricaServiceTest {
             return bc;
         });
 
-        List<String> checkTypes = List.of("ID_VERIFICATION", "CRIMINAL_CHECK", "CREDIT_CHECK");
+        List<BackgroundCheckType> checkTypes = List.of(
+                BackgroundCheckType.ID_VERIFICATION, BackgroundCheckType.CRIMINAL_CHECK, BackgroundCheckType.CREDIT_CHECK);
 
         // When
         BackgroundCheck result = service.initiateCheck(
@@ -128,7 +129,7 @@ class DotsAfricaServiceTest {
         // When
         BackgroundCheck result = service.initiateCheck(
                 "1", "9501015800088", "John Smith", null,
-                List.of("ID_VERIFICATION"), false, "42");
+                List.of(BackgroundCheckType.ID_VERIFICATION), false, "42");
 
         // Then
         assertEquals(BackgroundCheckStatus.PENDING_CONSENT, result.getStatus());
@@ -154,7 +155,7 @@ class DotsAfricaServiceTest {
         // When
         BackgroundCheck result = service.initiateCheck(
                 "1", "9501015800088", "John Smith", "john@example.com",
-                List.of("ID_VERIFICATION"), true, "42");
+                List.of(BackgroundCheckType.ID_VERIFICATION), true, "42");
 
         // Then
         assertEquals(BackgroundCheckStatus.FAILED, result.getStatus());

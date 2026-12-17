@@ -79,6 +79,14 @@ public class Requisition extends TenantAwareEntity {
 
     private Boolean enforceCheckCompletion = false;
 
+    /**
+     * Whether, when both HR and Executive approval are required (see
+     * {@code DelegationMatrixService#requiredChain}), they are sought concurrently rather than one
+     * after the other — register item #49. Default {@code false} preserves today's serial
+     * behaviour for every existing and future requisition that never sets this explicitly.
+     */
+    private Boolean parallelApproval = false;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     private LocalDateTime updatedAt = LocalDateTime.now();
@@ -94,6 +102,12 @@ public class Requisition extends TenantAwareEntity {
         SUBMITTED,
         PENDING_HR_APPROVAL,
         PENDING_EXECUTIVE_APPROVAL,
+        /**
+         * Both HR and Executive approval are open at once — register item #49's parallel-approval
+         * toggle. Additive: every requisition submitted before this existed, and every one with
+         * {@code parallelApproval=false}, never reaches this value.
+         */
+        PENDING_HR_AND_EXECUTIVE_APPROVAL,
         APPROVED,
         REJECTED
     }
@@ -168,6 +182,9 @@ public class Requisition extends TenantAwareEntity {
 
     public Boolean getEnforceCheckCompletion() { return enforceCheckCompletion; }
     public void setEnforceCheckCompletion(Boolean enforceCheckCompletion) { this.enforceCheckCompletion = enforceCheckCompletion; }
+
+    public Boolean getParallelApproval() { return parallelApproval; }
+    public void setParallelApproval(Boolean parallelApproval) { this.parallelApproval = parallelApproval; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

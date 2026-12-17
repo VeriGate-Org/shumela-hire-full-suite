@@ -52,6 +52,25 @@ export const REQUISITION_WORKFLOW_TRANSITIONS: WorkflowTransition[] = [
     action: WorkflowAction.REJECT,
     allowedRoles: [ApprovalRole.EXECUTIVE],
     requiresComment: true
+  },
+
+  // Parallel HR + Executive stage (register #49) — both roles may act on the one combined status.
+  // `to` is the eventual outcome once both sides have cleared, not a guarantee of this single
+  // call: the backend only advances to APPROVED once the other side already has a recorded
+  // approval for this cycle, and otherwise leaves the requisition exactly where it was.
+  {
+    from: RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL,
+    to: RequisitionStatus.APPROVED,
+    action: WorkflowAction.APPROVE,
+    allowedRoles: [ApprovalRole.HR, ApprovalRole.EXECUTIVE],
+    requiresComment: false
+  },
+  {
+    from: RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL,
+    to: RequisitionStatus.REJECTED,
+    action: WorkflowAction.REJECT,
+    allowedRoles: [ApprovalRole.HR, ApprovalRole.EXECUTIVE],
+    requiresComment: true
   }
 ];
 
@@ -96,6 +115,14 @@ export const WORKFLOW_STATES = {
     description: 'Executive review in progress',
     color: 'purple',
     icon: '👑',
+    isTerminal: false,
+    allowedActions: [WorkflowAction.APPROVE, WorkflowAction.REJECT]
+  },
+  [RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL]: {
+    name: 'Pending HR & Executive Approval',
+    description: 'HR and Executive review in progress, concurrently',
+    color: 'purple',
+    icon: '👥👑',
     isTerminal: false,
     allowedActions: [WorkflowAction.APPROVE, WorkflowAction.REJECT]
   },
@@ -151,6 +178,11 @@ export function getAllowedTransitions(
  * <p>Kept separate from {@link getAllowedTransitions}: resend and forward never change status,
  * they only ever act on whichever stage is currently pending, so they do not fit the from/to
  * transition model the rest of the workflow definition is built on.</p>
+ *
+ * <p>Deliberately excludes {@code PENDING_HR_AND_EXECUTIVE_APPROVAL} (register #49) — the backend
+ * resend/forward/eligible-approvers endpoints (register #41) identify "the" pending stage from
+ * status alone, which is ambiguous once two stages can be open at once. A parallel-pending
+ * requisition must be approved or rejected directly until that gap is closed.</p>
  */
 export function canResendOrForward(status: RequisitionStatus, userRole: ApprovalRole): boolean {
   const isPendingStage =
@@ -191,6 +223,11 @@ export function getWorkflowProgress(status: RequisitionStatus): number {
     [RequisitionStatus.SUBMITTED]: 25,
     [RequisitionStatus.PENDING_HR_APPROVAL]: 50,
     [RequisitionStatus.PENDING_EXECUTIVE_APPROVAL]: 75,
+    // Same point as PENDING_HR_APPROVAL: both stages have just opened and neither has decided.
+    // Does not advance when only one side approves — that stays the same status (register #49) —
+    // which is a known simplification of this single-status-keyed map, not an attempt to track
+    // partial progress within the parallel stage.
+    [RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL]: 50,
     [RequisitionStatus.APPROVED]: 100,
     // Rejected is an end, not an achievement. It previously weighed 100, so a rejected requisition
     // rendered a full progress bar and read as complete.

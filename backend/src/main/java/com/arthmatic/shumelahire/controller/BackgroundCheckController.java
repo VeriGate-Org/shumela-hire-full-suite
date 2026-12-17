@@ -3,6 +3,7 @@ package com.arthmatic.shumelahire.controller;
 import com.arthmatic.shumelahire.dto.VerificationSummaryDTO;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.BackgroundCheck;
+import com.arthmatic.shumelahire.entity.BackgroundCheckType;
 import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.BackgroundCheckDataRepository;
@@ -75,12 +76,22 @@ public class BackgroundCheckController {
         String initiatedBy = request.get("initiatedBy") != null ? request.get("initiatedBy").toString() : null;
 
         @SuppressWarnings("unchecked")
-        List<String> checkTypes = (List<String>) request.get("checkTypes");
+        List<String> rawCheckTypes = (List<String>) request.get("checkTypes");
 
         if (candidateIdNumber == null || candidateIdNumber.isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-        if (checkTypes == null || checkTypes.isEmpty()) {
+        if (rawCheckTypes == null || rawCheckTypes.isEmpty()) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        // Register #58: previously any non-empty list of strings was accepted and submitted to
+        // the provider verbatim — a typo or a stale client value would silently become a real
+        // screening request rather than being rejected.
+        List<BackgroundCheckType> checkTypes;
+        try {
+            checkTypes = rawCheckTypes.stream().map(BackgroundCheckType::valueOf).toList();
+        } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
 

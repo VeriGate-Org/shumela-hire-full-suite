@@ -291,6 +291,7 @@ export default function RequisitionDetailPage() {
           rationale={routing.rationale}
           chain={routing.chain.map(stageLabel)}
           currentStage={routing.currentStage ? stageLabel(routing.currentStage) : null}
+          currentStages={(routing.currentStages ?? []).map(stageLabel)}
           escalated={routing.escalated}
           footnote={
             <>

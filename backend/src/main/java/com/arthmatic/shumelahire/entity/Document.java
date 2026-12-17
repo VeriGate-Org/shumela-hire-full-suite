@@ -151,6 +151,10 @@ public class Document extends TenantAwareEntity {
     public boolean isSupporting() {
         return type == DocumentType.SUPPORT;
     }
+
+    public boolean isIdDocument() {
+        return type == DocumentType.ID_DOCUMENT;
+    }
     
     @Override
     public String toString() {

@@ -89,7 +89,7 @@ public class DotsAfricaService implements BackgroundCheckService {
     @Override
     public BackgroundCheck initiateCheck(String applicationId, String candidateIdNumber,
                                           String candidateName, String candidateEmail,
-                                          List<String> checkTypes, boolean consentObtained,
+                                          List<BackgroundCheckType> checkTypes, boolean consentObtained,
                                           String initiatedBy) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new RuntimeException("Application not found: " + applicationId));

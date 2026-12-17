@@ -33,7 +33,8 @@ public class RequisitionSummaryResponse {
     public static final List<RequisitionStatus> AWAITING_DECISION = List.of(
             RequisitionStatus.SUBMITTED,
             RequisitionStatus.PENDING_HR_APPROVAL,
-            RequisitionStatus.PENDING_EXECUTIVE_APPROVAL);
+            RequisitionStatus.PENDING_EXECUTIVE_APPROVAL,
+            RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL);
 
     private Map<String, Long> countsByStatus = new LinkedHashMap<>();
     private long total;

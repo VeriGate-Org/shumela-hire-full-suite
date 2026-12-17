@@ -158,6 +158,7 @@ public class RequisitionService {
         addChange(changes, "job grade", existing.getJobGrade(), updated.getJobGrade());
         addChange(changes, "occupational level", existing.getOccupationalLevel(), updated.getOccupationalLevel());
         addChange(changes, "contract duration", existing.getContractDuration(), updated.getContractDuration());
+        addChange(changes, "parallel approval", existing.getParallelApproval(), updated.getParallelApproval());
 
         existing.setJobTitle(updated.getJobTitle());
         existing.setDepartment(updated.getDepartment());
@@ -175,6 +176,7 @@ public class RequisitionService {
         existing.setJobGrade(updated.getJobGrade());
         existing.setOccupationalLevel(updated.getOccupationalLevel());
         existing.setContractDuration(updated.getContractDuration());
+        existing.setParallelApproval(updated.getParallelApproval());
 
         Requisition saved = requisitionRepository.save(existing);
 
@@ -342,23 +344,42 @@ public class RequisitionService {
         List<ApprovalStage> chain = delegationMatrixService.requiredChain(req);
         ApprovalStage firstStage = chain.get(0);
         String rationale = delegationMatrixService.routingRationale(req);
-        req.setStatus(delegationMatrixService.statusForStage(firstStage));
+        boolean parallel = delegationMatrixService.isParallel(req);
+        req.setStatus(delegationMatrixService.statusForStart(req));
         // Any prior forward() assignment was scoped to the stage it was made during, which has
         // now ended — a fresh submission starts a new stage with no assignee until forwarded.
         req.setPendingApproverId(null);
 
-        req.recordApproval(new RequisitionApproval(
-                firstStage.name(), "SUBMIT", actorUserId, actorName, rationale));
+        if (parallel) {
+            // Both stages open at once — register item #49. Two SUBMIT entries, one per stage,
+            // rather than one ambiguous entry, so the "has this stage already decided" scan
+            // approve() relies on has a clean per-stage boundary to stop at.
+            req.recordApproval(new RequisitionApproval(
+                    ApprovalStage.HR_MANAGER.name(), "SUBMIT", actorUserId, actorName, rationale));
+            req.recordApproval(new RequisitionApproval(
+                    ApprovalStage.EXECUTIVE.name(), "SUBMIT", actorUserId, actorName, rationale));
+        } else {
+            req.recordApproval(new RequisitionApproval(
+                    firstStage.name(), "SUBMIT", actorUserId, actorName, rationale));
+        }
 
-        logger.info("Requisition {} submitted; chain={} ({})", id, chain, rationale);
+        logger.info("Requisition {} submitted; chain={} ({}); parallel={}", id, chain, rationale, parallel);
         Requisition saved = requisitionRepository.save(req);
-        notifyPendingStage(saved, firstStage);
+
+        if (parallel) {
+            notifyPendingStage(saved, ApprovalStage.HR_MANAGER);
+            notifyPendingStage(saved, ApprovalStage.EXECUTIVE);
+        } else {
+            notifyPendingStage(saved, firstStage);
+        }
 
         // The routing rationale is the governance content of this event: it states why the
         // requisition went where it went — including an escalation above the delegated band.
         audit(actorUserId, "REQUISITION_SUBMITTED", id,
                 String.format("Submitted for approval by %s; routed to %s. %s",
-                        actor(actorName), firstStage.name(), rationale));
+                        actor(actorName),
+                        parallel ? "HR_MANAGER and EXECUTIVE (parallel)" : firstStage.name(),
+                        rationale));
         return saved;
     }
 
@@ -375,6 +396,10 @@ public class RequisitionService {
     public Requisition approve(String id, String actorUserId, String actorName, String comment) {
         Requisition req = requisitionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Requisition not found: " + id));
+
+        if (req.getStatus() == RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL) {
+            return approveParallelStage(req, actorUserId, actorName, comment);
+        }
 
         ApprovalStage stage = delegationMatrixService.pendingStage(req);
         if (stage == null) {
@@ -413,6 +438,10 @@ public class RequisitionService {
         Requisition req = requisitionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Requisition not found: " + id));
 
+        if (req.getStatus() == RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL) {
+            return rejectParallelStage(req, actorUserId, actorName, comment);
+        }
+
         ApprovalStage stage = delegationMatrixService.pendingStage(req);
         RequisitionStatus previousStatus = req.getStatus();
         req.setStatus(RequisitionStatus.REJECTED);
@@ -427,6 +456,91 @@ public class RequisitionService {
                         stage != null ? stage.name() : "UNKNOWN", actor(actorName), previousStatus,
                         commentSuffix(comment)));
         return saved;
+    }
+
+    /**
+     * Approve one side of a parallel-pending requisition (register #49). Which side is decided by
+     * the actor's own role — {@code HR_MANAGER} or {@code EXECUTIVE} — since the status alone no
+     * longer identifies a single pending stage the way it does for the serial case. An actor whose
+     * role resolves to neither (an {@code ADMIN} override, or no actor recorded) clears both stages
+     * outright rather than guessing which one was meant.
+     *
+     * <p>Only advances to {@code APPROVED} once the other stage already has a recorded
+     * {@code APPROVE} for this submission cycle — see
+     * {@link DelegationMatrixService#stageAlreadyDecidedThisCycle}.</p>
+     */
+    private Requisition approveParallelStage(Requisition req, String actorUserId, String actorName, String comment) {
+        RequisitionStatus previousStatus = req.getStatus();
+        ApprovalStage stage = resolveActingStage(actorUserId);
+
+        if (stage == null) {
+            req.recordApproval(new RequisitionApproval(
+                    ApprovalStage.HR_MANAGER.name(), "APPROVE", actorUserId, actorName, comment));
+            req.recordApproval(new RequisitionApproval(
+                    ApprovalStage.EXECUTIVE.name(), "APPROVE", actorUserId, actorName, comment));
+            req.setStatus(RequisitionStatus.APPROVED);
+            req.setPendingApproverId(null);
+        } else {
+            req.recordApproval(new RequisitionApproval(stage.name(), "APPROVE", actorUserId, actorName, comment));
+            ApprovalStage other = stage == ApprovalStage.HR_MANAGER ? ApprovalStage.EXECUTIVE : ApprovalStage.HR_MANAGER;
+            if (delegationMatrixService.stageAlreadyDecidedThisCycle(req, other)) {
+                req.setStatus(RequisitionStatus.APPROVED);
+                req.setPendingApproverId(null);
+            }
+            // Otherwise the requisition stays PENDING_HR_AND_EXECUTIVE_APPROVAL, still waiting on
+            // whichever of the two has not yet decided.
+        }
+
+        logger.info("Requisition {} approved (parallel) by stage {} -> {}", req.getId(), stage, req.getStatus());
+        Requisition saved = requisitionRepository.save(req);
+
+        audit(actorUserId, "REQUISITION_APPROVED", req.getId(),
+                String.format("Approved (parallel) at %s stage by %s; status %s -> %s%s",
+                        stage != null ? stage.name() : "BOTH", actor(actorName), previousStatus, saved.getStatus(),
+                        commentSuffix(comment)));
+        return saved;
+    }
+
+    /**
+     * A rejection from either side of a parallel-pending requisition rejects it outright — the
+     * conservative default for Phase 1 (register #49's open question #2), pending client
+     * confirmation of whether both sides should instead be required to reject.
+     */
+    private Requisition rejectParallelStage(Requisition req, String actorUserId, String actorName, String comment) {
+        RequisitionStatus previousStatus = req.getStatus();
+        ApprovalStage stage = resolveActingStage(actorUserId);
+        req.setStatus(RequisitionStatus.REJECTED);
+        req.setPendingApproverId(null);
+        req.recordApproval(new RequisitionApproval(
+                stage != null ? stage.name() : "BOTH", "REJECT", actorUserId, actorName, comment));
+
+        Requisition saved = requisitionRepository.save(req);
+
+        audit(actorUserId, "REQUISITION_REJECTED", req.getId(),
+                String.format("Rejected (parallel) at %s stage by %s; status %s -> REJECTED%s",
+                        stage != null ? stage.name() : "BOTH", actor(actorName), previousStatus,
+                        commentSuffix(comment)));
+        return saved;
+    }
+
+    /**
+     * Which of the two parallel stages the given actor is acting as, derived from their own user
+     * role rather than from the requisition's status — the status alone cannot tell HR and
+     * Executive apart while both are pending. Null for an actor with no recorded id, no matching
+     * user, or a role that is neither (e.g. {@code ADMIN}).
+     */
+    private ApprovalStage resolveActingStage(String actorUserId) {
+        if (actorUserId == null) {
+            return null;
+        }
+        return userRepository.findById(actorUserId)
+                .map(User::getRole)
+                .map(role -> switch (role) {
+                    case HR_MANAGER -> ApprovalStage.HR_MANAGER;
+                    case EXECUTIVE -> ApprovalStage.EXECUTIVE;
+                    default -> null;
+                })
+                .orElse(null);
     }
 
     /**
@@ -449,6 +563,19 @@ public class RequisitionService {
      */
     public ApprovalStage pendingStage(Requisition requisition) {
         return delegationMatrixService.pendingStage(requisition);
+    }
+
+    /**
+     * Every stage this requisition is currently awaiting a decision on — one, for the statuses
+     * that existed before parallel approval; up to two for the combined parallel status.
+     */
+    public List<ApprovalStage> pendingStages(Requisition requisition) {
+        return delegationMatrixService.pendingStages(requisition);
+    }
+
+    /** Whether both required stages are being sought concurrently rather than one after the other. */
+    public boolean isParallel(Requisition requisition) {
+        return delegationMatrixService.isParallel(requisition);
     }
 
     /**

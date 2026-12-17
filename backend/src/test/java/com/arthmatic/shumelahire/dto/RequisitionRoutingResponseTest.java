@@ -32,7 +32,8 @@ class RequisitionRoutingResponseTest {
                 requisition,
                 delegation.requiredChain(requisition),
                 delegation.routingRationale(requisition),
-                delegation.pendingStage(requisition));
+                delegation.pendingStages(requisition),
+                delegation.isParallel(requisition));
     }
 
     @Test
