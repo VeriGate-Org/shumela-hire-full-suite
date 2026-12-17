@@ -9,6 +9,7 @@ import IdentityBand from '@/components/record/IdentityBand';
 import { ArrowPathIcon } from '@heroicons/react/24/outline';
 import { linkedInSocialService, LinkedInConnectionStatus } from '@/services/linkedInSocialService';
 import { ConnectorScreen, Panel, DeploymentSetting, OperatorNote } from '../ConnectorScreen';
+import DefaultApprovedBoardsPanel from '@/components/DefaultApprovedBoardsPanel';
 
 /**
  * The four job boards share a screen because they differ only in how you get in.
@@ -188,6 +189,10 @@ export default function JobBoardsPage() {
             </div>
           ))}
         </dl>
+      </Panel>
+
+      <Panel title="Default approved boards" note="What's pre-checked when publishing">
+        <DefaultApprovedBoardsPanel />
       </Panel>
     </ConnectorScreen>
   );

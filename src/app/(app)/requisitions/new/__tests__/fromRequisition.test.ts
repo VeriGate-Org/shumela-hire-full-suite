@@ -48,4 +48,16 @@ describe('requisitionToFormData', () => {
     expect(mapped.jobProfileId).toBe('profile-1');
     expect(mapped.jobProfileVersionNumber).toBe(2);
   });
+
+  it('carries jobGrade/occupationalLevel/contractDuration through unchanged (register #46)', () => {
+    const mapped = requisitionToFormData(requisition({
+      jobGrade: 'P-Band',
+      occupationalLevel: 'Skilled Technical',
+      contractDuration: '12 months',
+    }));
+
+    expect(mapped.jobGrade).toBe('P-Band');
+    expect(mapped.occupationalLevel).toBe('Skilled Technical');
+    expect(mapped.contractDuration).toBe('12 months');
+  });
 });

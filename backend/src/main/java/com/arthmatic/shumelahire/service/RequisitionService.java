@@ -146,6 +146,10 @@ public class RequisitionService {
         addChange(changes, "description", existing.getDescription(), sanitizedDescription);
         addChange(changes, "justification", existing.getJustification(), sanitizedJustification);
         addChange(changes, "hiring manager", existing.getHiringManagerId(), updated.getHiringManagerId());
+        addChange(changes, "job profile", existing.getJobProfileId(), updated.getJobProfileId());
+        addChange(changes, "job grade", existing.getJobGrade(), updated.getJobGrade());
+        addChange(changes, "occupational level", existing.getOccupationalLevel(), updated.getOccupationalLevel());
+        addChange(changes, "contract duration", existing.getContractDuration(), updated.getContractDuration());
 
         existing.setJobTitle(updated.getJobTitle());
         existing.setDepartment(updated.getDepartment());
@@ -156,6 +160,13 @@ public class RequisitionService {
         existing.setDescription(sanitizedDescription);
         existing.setJustification(sanitizedJustification);
         existing.setHiringManagerId(updated.getHiringManagerId());
+        // #46: picking a job profile in edit mode previously had no effect past DRAFT — the
+        // requisition's own save path never carried these across, only create() did.
+        existing.setJobProfileId(updated.getJobProfileId());
+        existing.setJobProfileVersionNumber(updated.getJobProfileVersionNumber());
+        existing.setJobGrade(updated.getJobGrade());
+        existing.setOccupationalLevel(updated.getOccupationalLevel());
+        existing.setContractDuration(updated.getContractDuration());
 
         Requisition saved = requisitionRepository.save(existing);
 

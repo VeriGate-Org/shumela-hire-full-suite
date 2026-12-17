@@ -37,6 +37,9 @@ interface RequisitionFormData {
   justification?: string;
   jobProfileId?: string;
   jobProfileVersionNumber?: number;
+  jobGrade?: string;
+  occupationalLevel?: string;
+  contractDuration?: string;
   /** JSON array of check-type codes — the API stores it as a string. */
   requiredCheckTypes: string;
   enforceCheckCompletion: boolean;
@@ -92,6 +95,9 @@ const DEFAULT_REQUISITION_DATA: RequisitionFormData = {
   justification: undefined,
   jobProfileId: undefined,
   jobProfileVersionNumber: undefined,
+  jobGrade: undefined,
+  occupationalLevel: undefined,
+  contractDuration: undefined,
   requiredCheckTypes: '[]',
   enforceCheckCompletion: false,
 };
@@ -120,6 +126,14 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     description: initialData.description || '',
     hiringManagerId: initialData.hiringManagerId || '',
     justification: initialData.justification || '',
+    // Must be hydrated here too, not just carried in handleSelectProfile: update() now copies
+    // these unconditionally from formData, so leaving them out of the initial state would make
+    // re-saving an existing requisition silently erase them instead of silently preserving them.
+    jobProfileId: initialData.jobProfileId || undefined,
+    jobProfileVersionNumber: initialData.jobProfileVersionNumber || undefined,
+    jobGrade: initialData.jobGrade || undefined,
+    occupationalLevel: initialData.occupationalLevel || undefined,
+    contractDuration: initialData.contractDuration || undefined,
     requiredCheckTypes: initialData.requiredCheckTypes || '[]',
     enforceCheckCompletion: initialData.enforceCheckCompletion || false,
   });
@@ -203,7 +217,13 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     if (selectedProfileId === profile.id) {
       // Deselect: clear provenance only, leave whatever the user has already typed.
       setSelectedProfileId(null);
-      setFormData(prev => ({ ...prev, jobProfileId: undefined, jobProfileVersionNumber: undefined }));
+      setFormData(prev => ({
+        ...prev,
+        jobProfileId: undefined,
+        jobProfileVersionNumber: undefined,
+        jobGrade: undefined,
+        occupationalLevel: undefined,
+      }));
       return;
     }
     const detail = await jobProfileService.getProfile(profile.id);
@@ -217,6 +237,8 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
       description: flattenJobProfileToHtml(v),
       jobProfileId: profile.id,
       jobProfileVersionNumber: profile.currentVersionNumber,
+      jobGrade: profile.jobGrade,
+      occupationalLevel: v.occupationalLevel,
     }));
   };
 

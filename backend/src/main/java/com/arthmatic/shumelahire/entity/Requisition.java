@@ -50,6 +50,15 @@ public class Requisition extends TenantAwareEntity {
 
     private Integer jobProfileVersionNumber;
 
+    /** Carried over from the picked {@code JobProfileVersion} when a requisition is built from a
+     *  library entry (see {@code JobProfile}) — plain requisition-authored fields otherwise. */
+    private String jobGrade;
+
+    private String occupationalLevel;
+
+    /** No source field on {@code JobProfileVersion} to carry this from — always requisition-authored. */
+    private String contractDuration;
+
     /**
      * What must be verified before a candidate may progress past Background Check, for any Job
      * Posting raised from this requisition. JSON array of check type codes, same convention as the
@@ -130,6 +139,15 @@ public class Requisition extends TenantAwareEntity {
 
     public Integer getJobProfileVersionNumber() { return jobProfileVersionNumber; }
     public void setJobProfileVersionNumber(Integer jobProfileVersionNumber) { this.jobProfileVersionNumber = jobProfileVersionNumber; }
+
+    public String getJobGrade() { return jobGrade; }
+    public void setJobGrade(String jobGrade) { this.jobGrade = jobGrade; }
+
+    public String getOccupationalLevel() { return occupationalLevel; }
+    public void setOccupationalLevel(String occupationalLevel) { this.occupationalLevel = occupationalLevel; }
+
+    public String getContractDuration() { return contractDuration; }
+    public void setContractDuration(String contractDuration) { this.contractDuration = contractDuration; }
 
     public String getRequiredCheckTypes() { return requiredCheckTypes; }
     public void setRequiredCheckTypes(String requiredCheckTypes) { this.requiredCheckTypes = requiredCheckTypes; }

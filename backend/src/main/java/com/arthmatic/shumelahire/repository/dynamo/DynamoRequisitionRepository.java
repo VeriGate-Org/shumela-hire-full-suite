@@ -220,6 +220,9 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         if (item.getJobProfileVersionNumber() != null) {
             entity.setJobProfileVersionNumber(Integer.valueOf(item.getJobProfileVersionNumber()));
         }
+        entity.setJobGrade(item.getJobGrade());
+        entity.setOccupationalLevel(item.getOccupationalLevel());
+        entity.setContractDuration(item.getContractDuration());
         entity.setRequiredCheckTypes(item.getRequiredCheckTypes());
         if (item.getEnforceCheckCompletion() != null) {
             entity.setEnforceCheckCompletion(Boolean.valueOf(item.getEnforceCheckCompletion()));
@@ -295,6 +298,9 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         if (entity.getJobProfileVersionNumber() != null) {
             item.setJobProfileVersionNumber(entity.getJobProfileVersionNumber().toString());
         }
+        item.setJobGrade(entity.getJobGrade());
+        item.setOccupationalLevel(entity.getOccupationalLevel());
+        item.setContractDuration(entity.getContractDuration());
         item.setRequiredCheckTypes(entity.getRequiredCheckTypes());
         item.setEnforceCheckCompletion(Boolean.toString(Boolean.TRUE.equals(entity.getEnforceCheckCompletion())));
         if (entity.getCreatedAt() != null) {

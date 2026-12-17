@@ -18,5 +18,8 @@ export function requisitionToFormData(requisition: RequisitionData): Record<stri
     justification: requisition.justification ?? '',
     jobProfileId: requisition.jobProfileId,
     jobProfileVersionNumber: requisition.jobProfileVersionNumber,
+    jobGrade: requisition.jobGrade,
+    occupationalLevel: requisition.occupationalLevel,
+    contractDuration: requisition.contractDuration,
   };
 }

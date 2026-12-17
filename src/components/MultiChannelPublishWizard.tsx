@@ -39,8 +39,12 @@ export default function MultiChannelPublishWizard({ jobId, isOpen, onClose, onCo
       const unposted = boards.filter(b => !postedTypes.includes(b.type as JobBoardType));
       setAvailableBoards(unposted);
 
-      // Pre-check all boards
-      setSelectedBoards(new Set(unposted.map(b => b.type)));
+      // Pre-check only the tenant's default-approved boards (register #42). A tenant that has
+      // never configured a default set has isDefaultApproved false/absent on everything, so this
+      // falls back to "select all available" exactly as before — no regression for tenants who
+      // haven't opted in. The override (manual toggling) is unaffected either way.
+      const approved = unposted.filter(b => b.isDefaultApproved);
+      setSelectedBoards(new Set((approved.length > 0 ? approved : unposted).map(b => b.type)));
     } catch (error) {
       console.error('Error loading boards:', error);
       toast('Failed to load available boards.', 'error');

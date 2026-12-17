@@ -51,6 +51,9 @@ public class RequisitionItem {
     private String jobProfileDocumentFilename;
     private String jobProfileId;
     private String jobProfileVersionNumber;
+    private String jobGrade;
+    private String occupationalLevel;
+    private String contractDuration;
     private String requiredCheckTypes;
     private String enforceCheckCompletion;
     private String createdAt;
@@ -158,6 +161,15 @@ public class RequisitionItem {
 
     public String getJobProfileVersionNumber() { return jobProfileVersionNumber; }
     public void setJobProfileVersionNumber(String jobProfileVersionNumber) { this.jobProfileVersionNumber = jobProfileVersionNumber; }
+
+    public String getJobGrade() { return jobGrade; }
+    public void setJobGrade(String jobGrade) { this.jobGrade = jobGrade; }
+
+    public String getOccupationalLevel() { return occupationalLevel; }
+    public void setOccupationalLevel(String occupationalLevel) { this.occupationalLevel = occupationalLevel; }
+
+    public String getContractDuration() { return contractDuration; }
+    public void setContractDuration(String contractDuration) { this.contractDuration = contractDuration; }
 
     public String getRequiredCheckTypes() { return requiredCheckTypes; }
     public void setRequiredCheckTypes(String requiredCheckTypes) { this.requiredCheckTypes = requiredCheckTypes; }
