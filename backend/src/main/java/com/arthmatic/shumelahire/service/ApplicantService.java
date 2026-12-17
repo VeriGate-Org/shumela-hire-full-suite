@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Set;
 import java.util.List;
@@ -123,6 +124,9 @@ public class ApplicantService {
         applicant.setDisabilityStatus(request.getDisabilityStatus());
         applicant.setCitizenshipStatus(request.getCitizenshipStatus());
         applicant.setDemographicsConsent(request.getDemographicsConsent());
+        if (Boolean.TRUE.equals(request.getDemographicsConsent())) {
+            applicant.setDemographicsConsentDate(LocalDateTime.now());
+        }
 
         Applicant savedApplicant = applicantRepository.save(applicant);
 
@@ -194,6 +198,11 @@ public class ApplicantService {
             applicant.setDisabilityStatus(request.getDisabilityStatus());
             applicant.setCitizenshipStatus(request.getCitizenshipStatus());
             applicant.setDemographicsConsent(request.getDemographicsConsent());
+            // Stamp the date the first time consent is granted; a later edit that merely carries
+            // consent=true forward must not overwrite when it was originally given.
+            if (Boolean.TRUE.equals(request.getDemographicsConsent()) && applicant.getDemographicsConsentDate() == null) {
+                applicant.setDemographicsConsentDate(LocalDateTime.now());
+            }
         }
 
         Applicant updatedApplicant = applicantRepository.save(applicant);
