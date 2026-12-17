@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -195,8 +196,63 @@ public class RequisitionController {
                 body != null ? body.comment() : null));
     }
 
+    /**
+     * Re-send the pending-approval notification without changing the requisition's status —
+     * register item #41. POST /api/requisitions/{id}/resend
+     */
+    @PostMapping("/{id}/resend")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    public ResponseEntity<Requisition> resend(Authentication authentication, @PathVariable String id) {
+        return ResponseEntity.ok(requisitionService.resendApprovalNotification(
+                id, actorResolver.userId(authentication).orElse(null), actorResolver.userName(authentication)));
+    }
+
+    /**
+     * Users holding the role the requisition's current pending stage requires — the candidates a
+     * forward may target. GET /api/requisitions/{id}/eligible-approvers
+     */
+    @GetMapping("/{id}/eligible-approvers")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    public ResponseEntity<List<EligibleApproverResponse>> eligibleApprovers(@PathVariable String id) {
+        return ResponseEntity.ok(requisitionService.eligibleApprovers(id).stream()
+                .map(EligibleApproverResponse::of)
+                .toList());
+    }
+
+    /**
+     * Assign the requisition's current pending stage to a specific approver. POST
+     * /api/requisitions/{id}/forward
+     */
+    @PostMapping("/{id}/forward")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    public ResponseEntity<?> forward(Authentication authentication, @PathVariable String id,
+                                      @RequestBody ForwardApprovalRequest body) {
+        try {
+            return ResponseEntity.ok(requisitionService.forwardApproval(
+                    id, body.newApproverId(),
+                    actorResolver.userId(authentication).orElse(null), actorResolver.userName(authentication),
+                    body.comment()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     /** Optional body carrying an approver's comment. */
     public record ApprovalDecisionRequest(String comment) {}
+
+    /** Body identifying who to forward the pending approval stage to. */
+    public record ForwardApprovalRequest(String newApproverId, String comment) {}
+
+    /** An approver eligible for the requisition's current pending stage. */
+    public record EligibleApproverResponse(String id, String name, String role) {
+        static EligibleApproverResponse of(User user) {
+            return new EligibleApproverResponse(
+                    user.getId(),
+                    ((user.getFirstName() != null ? user.getFirstName() : "")
+                            + " " + (user.getLastName() != null ? user.getLastName() : "")).trim(),
+                    user.getRole().name());
+        }
+    }
 
     /**
      * Display name of the acting user, captured onto the approval record so the timeline shows a

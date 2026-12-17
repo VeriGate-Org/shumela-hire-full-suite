@@ -1,4 +1,4 @@
-import { RequisitionData, RequisitionStatus } from '../types/workflow';
+import { EligibleApprover, RequisitionData, RequisitionStatus } from '../types/workflow';
 import { apiFetch, refusalMessage } from '@/lib/api-fetch';
 
 /**
@@ -95,6 +95,32 @@ class RequisitionService {
   async deleteRequisition(id: string): Promise<boolean> {
     const response = await apiFetch(`/api/requisitions/${id}`, { method: 'DELETE' });
     return response.ok;
+  }
+
+  /** Re-send the pending-approval notification without changing the requisition's status. */
+  async resendApprovalNotification(id: string): Promise<RequisitionData> {
+    const response = await apiFetch(`/api/requisitions/${id}/resend`, { method: 'POST' });
+    if (!response.ok) throw new Error(await refusalMessage(response));
+    const result = await response.json();
+    return result.data || result;
+  }
+
+  /** Users holding the role the requisition's current pending stage requires. */
+  async getEligibleApprovers(id: string): Promise<EligibleApprover[]> {
+    const response = await apiFetch(`/api/requisitions/${id}/eligible-approvers`);
+    if (!response.ok) return [];
+    return await response.json();
+  }
+
+  /** Reassign the requisition's current pending stage to a specific approver. */
+  async forwardApproval(id: string, newApproverId: string, comment?: string): Promise<RequisitionData> {
+    const response = await apiFetch(`/api/requisitions/${id}/forward`, {
+      method: 'POST',
+      body: JSON.stringify({ newApproverId, comment }),
+    });
+    if (!response.ok) throw new Error(await refusalMessage(response));
+    const result = await response.json();
+    return result.data || result;
   }
 }
 

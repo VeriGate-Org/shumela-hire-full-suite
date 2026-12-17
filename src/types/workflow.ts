@@ -11,7 +11,11 @@ export enum RequisitionStatus {
 export enum WorkflowAction {
   SUBMIT = 'SUBMIT',
   APPROVE = 'APPROVE',
-  REJECT = 'REJECT'
+  REJECT = 'REJECT',
+  /** Re-sends the pending-approval notification without changing status — register item #41. */
+  RESEND = 'RESEND',
+  /** Reassigns the pending approval stage to a specific approver — register item #41. */
+  FORWARD = 'FORWARD'
 }
 
 export enum ApprovalRole {
@@ -44,6 +48,8 @@ export interface RequisitionData {
   currentApprovalStep?: ApprovalRole;
   approvalHistory: ApprovalHistoryEntry[];
   hiringManagerId?: string;
+  /** User id a forward has assigned the current pending stage to, if any — register item #41. */
+  pendingApproverId?: string;
   justification?: string;
   jobProfileId?: string;
   jobProfileVersionNumber?: number;
@@ -66,6 +72,13 @@ export interface ApprovalHistoryEntry {
   approverName: string;
   comment?: string;
   timestamp: Date;
+}
+
+/** A user eligible to be forwarded a requisition's current pending approval stage. */
+export interface EligibleApprover {
+  id: string;
+  name: string;
+  role: string;
 }
 
 export interface AuditLogEntry {

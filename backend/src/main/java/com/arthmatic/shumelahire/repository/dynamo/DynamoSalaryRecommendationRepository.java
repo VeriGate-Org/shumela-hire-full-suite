@@ -1,5 +1,6 @@
 package com.arthmatic.shumelahire.repository.dynamo;
 
+import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.SalaryRecommendation;
 import com.arthmatic.shumelahire.entity.SalaryRecommendationStatus;
 import com.arthmatic.shumelahire.repository.SalaryRecommendationDataRepository;
@@ -165,6 +166,14 @@ public class DynamoSalaryRecommendationRepository
         entity.setCurrency(item.getCurrency());
         if (item.getOfferId() != null) {
             entity.setOfferId(item.getOfferId());
+        }
+        // Register #59: applicationId was persisted for the GSI2 key but never hydrated back —
+        // getApplication() was always null after a fetch, which silently defeated any
+        // ownership check keyed off it (e.g. SalaryRecommendationAccess).
+        if (item.getApplicationId() != null) {
+            Application application = new Application();
+            application.setId(item.getApplicationId());
+            entity.setApplication(application);
         }
         if (item.getCreatedAt() != null) {
             entity.setCreatedAt(TimestampUtils.parseTimestamp(item.getCreatedAt()));

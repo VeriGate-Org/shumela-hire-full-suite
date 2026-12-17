@@ -4,6 +4,7 @@ import com.arthmatic.shumelahire.dto.SalaryRecommendationCreateRequest;
 import com.arthmatic.shumelahire.dto.SalaryRecommendationProvideRequest;
 import com.arthmatic.shumelahire.dto.SalaryRecommendationSummaryResponse;
 import com.arthmatic.shumelahire.entity.SalaryRecommendation;
+import com.arthmatic.shumelahire.security.SalaryRecommendationAccess;
 import com.arthmatic.shumelahire.service.SalaryRecommendationService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/salary-recommendations")
@@ -29,22 +31,44 @@ public class SalaryRecommendationController {
     private final SalaryRecommendationService service;
 
     @Autowired
+    private SalaryRecommendationAccess salaryRecommendationAccess;
+
+    @Autowired
     public SalaryRecommendationController(SalaryRecommendationService service) {
         this.service = service;
     }
 
+    /**
+     * Register #59: the class-level role check alone let a HIRING_MANAGER list or fetch every
+     * salary recommendation tenant-wide, not only ones for requisitions they manage.
+     * {@code ADMIN}/{@code HR_MANAGER}/{@code RECRUITER} keep full visibility by design — see
+     * {@link SalaryRecommendationAccess}.
+     */
     @GetMapping
-    public ResponseEntity<List<SalaryRecommendation>> getAll() {
-        return ResponseEntity.ok(service.getAll());
+    public ResponseEntity<List<SalaryRecommendation>> getAll(Authentication authentication) {
+        return ResponseEntity.ok(visibleTo(authentication, service.getAll()));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> getById(@PathVariable String id) {
+    public ResponseEntity<?> getById(Authentication authentication, @PathVariable String id) {
         try {
-            return ResponseEntity.ok(service.getById(id));
+            SalaryRecommendation recommendation = service.getById(id);
+            if (!salaryRecommendationAccess.maySee(authentication, recommendation)) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Salary recommendation not found: " + id));
+            }
+            return ResponseEntity.ok(recommendation);
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
         }
+    }
+
+    private List<SalaryRecommendation> visibleTo(Authentication authentication, List<SalaryRecommendation> recommendations) {
+        if (salaryRecommendationAccess.isStaff(authentication)) {
+            return recommendations;
+        }
+        return recommendations.stream()
+                .filter(rec -> salaryRecommendationAccess.maySee(authentication, rec))
+                .collect(Collectors.toList());
     }
 
     @PostMapping
@@ -171,12 +195,12 @@ public class SalaryRecommendationController {
     }
 
     @GetMapping("/pending-review")
-    public ResponseEntity<List<SalaryRecommendation>> getPendingReview() {
-        return ResponseEntity.ok(service.getPendingReview());
+    public ResponseEntity<List<SalaryRecommendation>> getPendingReview(Authentication authentication) {
+        return ResponseEntity.ok(visibleTo(authentication, service.getPendingReview()));
     }
 
     @GetMapping("/pending-approval")
-    public ResponseEntity<List<SalaryRecommendation>> getPendingApproval() {
-        return ResponseEntity.ok(service.getPendingApproval());
+    public ResponseEntity<List<SalaryRecommendation>> getPendingApproval(Authentication authentication) {
+        return ResponseEntity.ok(visibleTo(authentication, service.getPendingApproval()));
     }
 }

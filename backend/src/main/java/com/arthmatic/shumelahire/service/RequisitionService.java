@@ -8,7 +8,9 @@ import java.util.Map;
 import java.time.LocalDateTime;
 import com.arthmatic.shumelahire.entity.Requisition.RequisitionStatus;
 import com.arthmatic.shumelahire.entity.RequisitionApproval;
+import com.arthmatic.shumelahire.entity.User;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
+import com.arthmatic.shumelahire.repository.UserDataRepository;
 import com.arthmatic.shumelahire.service.DelegationMatrixService.ApprovalStage;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -63,6 +65,12 @@ public class RequisitionService {
 
     @Autowired
     private HtmlSanitizerService htmlSanitizerService;
+
+    @Autowired
+    private UserDataRepository userRepository;
+
+    @Autowired
+    private NotificationService notificationService;
 
     /** Optional: the verification provider is feature-flagged, so the bean may be absent. */
     @Autowired
@@ -335,12 +343,16 @@ public class RequisitionService {
         ApprovalStage firstStage = chain.get(0);
         String rationale = delegationMatrixService.routingRationale(req);
         req.setStatus(delegationMatrixService.statusForStage(firstStage));
+        // Any prior forward() assignment was scoped to the stage it was made during, which has
+        // now ended — a fresh submission starts a new stage with no assignee until forwarded.
+        req.setPendingApproverId(null);
 
         req.recordApproval(new RequisitionApproval(
                 firstStage.name(), "SUBMIT", actorUserId, actorName, rationale));
 
         logger.info("Requisition {} submitted; chain={} ({})", id, chain, rationale);
         Requisition saved = requisitionRepository.save(req);
+        notifyPendingStage(saved, firstStage);
 
         // The routing rationale is the governance content of this event: it states why the
         // requisition went where it went — including an escalation above the delegated band.
@@ -372,11 +384,19 @@ public class RequisitionService {
 
         RequisitionStatus previousStatus = req.getStatus();
         req.setStatus(delegationMatrixService.statusAfterApproval(req, stage));
+        // The assignment, if any, was scoped to the stage just cleared — it does not carry over
+        // to whichever stage (or terminal APPROVED) comes next.
+        req.setPendingApproverId(null);
         req.recordApproval(new RequisitionApproval(
                 stage.name(), "APPROVE", actorUserId, actorName, comment));
 
         logger.info("Requisition {} approved at stage {} -> {}", id, stage, req.getStatus());
         Requisition saved = requisitionRepository.save(req);
+
+        ApprovalStage nextStage = delegationMatrixService.pendingStage(saved);
+        if (nextStage != null) {
+            notifyPendingStage(saved, nextStage);
+        }
 
         audit(actorUserId, "REQUISITION_APPROVED", id,
                 String.format("Approved at %s stage by %s; status %s -> %s%s",
@@ -396,6 +416,7 @@ public class RequisitionService {
         ApprovalStage stage = delegationMatrixService.pendingStage(req);
         RequisitionStatus previousStatus = req.getStatus();
         req.setStatus(RequisitionStatus.REJECTED);
+        req.setPendingApproverId(null);
         req.recordApproval(new RequisitionApproval(
                 stage != null ? stage.name() : "UNKNOWN", "REJECT", actorUserId, actorName, comment));
 
@@ -428,6 +449,110 @@ public class RequisitionService {
      */
     public ApprovalStage pendingStage(Requisition requisition) {
         return delegationMatrixService.pendingStage(requisition);
+    }
+
+    /**
+     * Re-send the pending-approval notification without changing anything about the requisition's
+     * status — register item #41. For when an approver's notification was missed or an approval has
+     * simply sat for a while; recorded in the approval history so the timeline shows that a nudge
+     * happened, distinct from an actual decision.
+     */
+    public Requisition resendApprovalNotification(String id, String actorUserId, String actorName) {
+        Requisition req = requisitionRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Requisition not found: " + id));
+
+        ApprovalStage stage = delegationMatrixService.pendingStage(req);
+        if (stage == null) {
+            throw new IllegalStateException(
+                    "Requisition is not awaiting approval (status: " + req.getStatus() + ")");
+        }
+
+        notifyPendingStage(req, stage);
+        req.recordApproval(new RequisitionApproval(stage.name(), "RESEND", actorUserId, actorName, null));
+        Requisition saved = requisitionRepository.save(req);
+
+        audit(actorUserId, "REQUISITION_APPROVAL_RESENT", id,
+                String.format("Approval notification re-sent for %s stage by %s", stage.name(), actor(actorName)));
+        return saved;
+    }
+
+    /**
+     * Users holding the role required by the stage this requisition is currently awaiting — the
+     * candidates a {@link #forwardApproval} may be forwarded to. Empty if the requisition is not
+     * awaiting approval.
+     */
+    public List<User> eligibleApprovers(String id) {
+        Requisition req = requisitionRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Requisition not found: " + id));
+
+        ApprovalStage stage = delegationMatrixService.pendingStage(req);
+        if (stage == null) {
+            return List.of();
+        }
+        return userRepository.findByRole(roleForStage(stage));
+    }
+
+    /**
+     * Assign the requisition's current pending stage to a specific approver, instead of leaving it
+     * addressed to every holder of that role — register item #41.
+     *
+     * <p>The assignment only ever targets the stage that is pending right now. It is cleared the
+     * moment that stage is cleared (by {@link #approve} or {@link #reject}) or restarted (by
+     * {@link #submit}), rather than carried forward — a forward made during HR review has nothing
+     * to say about who should handle executive review.</p>
+     */
+    public Requisition forwardApproval(String id, String newApproverId, String actorUserId, String actorName,
+                                        String comment) {
+        Requisition req = requisitionRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Requisition not found: " + id));
+
+        ApprovalStage stage = delegationMatrixService.pendingStage(req);
+        if (stage == null) {
+            throw new IllegalStateException(
+                    "Requisition is not awaiting approval (status: " + req.getStatus() + ")");
+        }
+
+        User newApprover = userRepository.findById(newApproverId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + newApproverId));
+        if (newApprover.getRole() != roleForStage(stage)) {
+            throw new IllegalArgumentException(String.format(
+                    "%s does not hold the %s role required for this stage",
+                    newApprover.getUsername(), stage.name()));
+        }
+
+        req.setPendingApproverId(newApproverId);
+        req.recordApproval(new RequisitionApproval(stage.name(), "FORWARD", actorUserId, actorName, comment));
+        Requisition saved = requisitionRepository.save(req);
+
+        notificationService.notifyApprovalRequired(newApproverId, "Requisition", saved.getJobTitle());
+
+        audit(actorUserId, "REQUISITION_APPROVAL_FORWARDED", id,
+                String.format("Forwarded %s stage approval to %s by %s%s",
+                        stage.name(), newApprover.getUsername(), actor(actorName), commentSuffix(comment)));
+        return saved;
+    }
+
+    /**
+     * Notify whoever should act next on a pending stage: the specifically forwarded approver if
+     * one is assigned, otherwise every user holding the stage's required role — there is no
+     * "who's responsible" rule to pick one of several role-holders from absent a forward.
+     */
+    private void notifyPendingStage(Requisition requisition, ApprovalStage stage) {
+        if (requisition.getPendingApproverId() != null) {
+            notificationService.notifyApprovalRequired(
+                    requisition.getPendingApproverId(), "Requisition", requisition.getJobTitle());
+            return;
+        }
+        for (User approver : userRepository.findByRole(roleForStage(stage))) {
+            notificationService.notifyApprovalRequired(approver.getId(), "Requisition", requisition.getJobTitle());
+        }
+    }
+
+    private static User.Role roleForStage(ApprovalStage stage) {
+        return switch (stage) {
+            case HR_MANAGER -> User.Role.HR_MANAGER;
+            case EXECUTIVE -> User.Role.EXECUTIVE;
+        };
     }
 
     // -- Audit ----------------------------------------------------------------

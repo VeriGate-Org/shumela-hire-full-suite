@@ -33,6 +33,17 @@ public class Requisition extends TenantAwareEntity {
     private String hiringManagerId;
 
     /**
+     * User id a pending approval stage is currently assigned to, if any — register item #41.
+     * Null until a {@code forward} call assigns it; routing before that is by role (every user
+     * holding the pending stage's role is notified) rather than by a single person, since there is
+     * no "who's responsible" assignment rule to pick one of several role-holders from. Cleared
+     * whenever the pending stage changes — on {@code submit} (new chain, new stage) and on
+     * {@code approve}/{@code reject} (the stage it was assigned for has just ended) — since an
+     * assignment made during one stage says nothing about who should handle the next one.
+     */
+    private String pendingApproverId;
+
+    /**
      * Storage key and original filename of an uploaded job profile document, if one has been
      * attached. One file per requisition — no version history asked for, so two strings rather
      * than a document-attachment subsystem.
@@ -127,6 +138,9 @@ public class Requisition extends TenantAwareEntity {
 
     public String getHiringManagerId() { return hiringManagerId; }
     public void setHiringManagerId(String hiringManagerId) { this.hiringManagerId = hiringManagerId; }
+
+    public String getPendingApproverId() { return pendingApproverId; }
+    public void setPendingApproverId(String pendingApproverId) { this.pendingApproverId = pendingApproverId; }
 
     public String getJobProfileDocumentKey() { return jobProfileDocumentKey; }
     public void setJobProfileDocumentKey(String jobProfileDocumentKey) { this.jobProfileDocumentKey = jobProfileDocumentKey; }

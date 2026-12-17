@@ -12,6 +12,7 @@ import { useToast } from '@/components/Toast';
 import { useWizardDraft } from '@/hooks/useWizardDraft';
 import { CardSkeleton } from '@/components/LoadingComponents';
 import ErrorState from '@/components/ErrorState';
+import DocumentLibraryPicker from '@/components/documents/DocumentLibraryPicker';
 
 interface InterviewSchedulerProps {
   interviewId?: number;
@@ -59,6 +60,7 @@ interface InterviewData {
   // so canProceedFromStep(0) never became true and the wizard could not be
   // left. Same defect as the interviewerIds and getActorId comments below.
   applicationId: string;
+  interviewGuideDocumentId: string | null;
 }
 
 interface InterviewSaveResponse {
@@ -124,6 +126,7 @@ const DEFAULT_INTERVIEW_DATA: InterviewData = {
   interviewerId: 1,
   interviewerIds: [],
   applicationId: '',
+  interviewGuideDocumentId: null,
 };
 
 export default function InterviewScheduler({ interviewId, applicationId: prefilledApplicationId, onSuccess, onCancel, variant = 'page' }: InterviewSchedulerProps) {
@@ -450,6 +453,7 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
           ? additionalIds.map((id) => interviewerOptions.find((o) => o.value === id)?.label).filter(Boolean).join(', ')
           : null,
         applicationId: formData.applicationId,
+        interviewGuideDocumentId: formData.interviewGuideDocumentId || null,
       };
 
       const url = interviewId
@@ -751,7 +755,7 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
         />
       </div>
 
-      <div>
+      <div className="mb-4">
         <label className={labelClass}>Instructions for Candidate</label>
         <textarea
           value={formData.instructions}
@@ -761,6 +765,13 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
           placeholder="What to prepare, where to go, what to bring..."
         />
       </div>
+
+      <DocumentLibraryPicker
+        category="INTERVIEW_GUIDE"
+        value={formData.interviewGuideDocumentId}
+        onChange={(documentId) => handleInputChange('interviewGuideDocumentId', documentId)}
+        label="Interview Guide"
+      />
     </div>
   );
 

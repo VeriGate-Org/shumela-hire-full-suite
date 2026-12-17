@@ -23,6 +23,7 @@ import { getEnumLabel } from '@/utils/enumLabels';
 import { displayActor, shortRef } from '@/utils/identity';
 import { RequisitionData, ApprovalRole, WorkflowAction, RequisitionStatus } from '@/types/workflow';
 import { apiFetch } from '@/lib/api-fetch';
+import { requisitionService } from '@/services/requisitionService';
 import VerificationRequirementsPanel from '@/components/requisitions/VerificationRequirementsPanel';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import {
@@ -142,6 +143,28 @@ export default function RequisitionDetailPage() {
     }
   };
 
+  const handleResend = async () => {
+    if (!requisition) return;
+    try {
+      await requisitionService.resendApprovalNotification(requisition.id);
+      await fetchRequisitionDetails();
+      toast('Approval notification re-sent', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to resend the notification', 'error');
+    }
+  };
+
+  const handleForward = async (newApproverId: string, comment?: string) => {
+    if (!requisition) return;
+    try {
+      await requisitionService.forwardApproval(requisition.id, newApproverId, comment);
+      await fetchRequisitionDetails();
+      toast('Approval forwarded', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to forward the approval', 'error');
+    }
+  };
+
   if (loading) {
     return (
       <PageWrapper>
@@ -247,6 +270,8 @@ export default function RequisitionDetailPage() {
             requisition={requisition}
             userRole={user.role as ApprovalRole}
             onAction={(action, comment) => handleWorkflowAction(action, comment)}
+            onResend={handleResend}
+            onForward={handleForward}
           />
         )}
         {canEditThisRequisition && (
@@ -382,7 +407,9 @@ export default function RequisitionDetailPage() {
                         ? 'border-accent-teal bg-accent-teal'
                         : step.status === 'rejected'
                           ? 'border-error bg-error'
-                          : 'border-cta bg-cta'
+                          : step.status === 'info'
+                            ? 'border-primary bg-primary'
+                            : 'border-cta bg-cta'
                     }`}
                   />
                   {index < timelineSteps.length - 1 && (
@@ -391,7 +418,9 @@ export default function RequisitionDetailPage() {
                   <p className="text-[0.8125rem] font-extrabold tracking-[-0.01em] text-foreground">
                     {step.status === 'pending'
                       ? `Awaiting ${stageLabel(step.role)}`
-                      : `${step.status === 'approved' ? 'Approved' : 'Rejected'} — ${stageLabel(step.role)}`}
+                      : step.status === 'info'
+                        ? step.role
+                        : `${step.status === 'approved' ? 'Approved' : 'Rejected'} — ${stageLabel(step.role)}`}
                   </p>
                   <p className="mt-0.5 text-[0.6875rem] text-muted-foreground">
                     {step.approverName}

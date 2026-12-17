@@ -2,13 +2,18 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { RequisitionData, ApprovalRole, WorkflowAction } from '../types/workflow';
-import { getAllowedTransitions } from '../services/workflowDefinition';
+import { getAllowedTransitions, canResendOrForward } from '../services/workflowDefinition';
 import { useToast } from './Toast';
+import ForwardApprovalModal from './requisitions/ForwardApprovalModal';
 
 interface WorkflowActionsProps {
   requisition: RequisitionData;
   userRole: ApprovalRole;
   onAction: (action: WorkflowAction, comment?: string) => Promise<void>;
+  /** Re-send the pending-approval notification. Omitted entirely if the caller doesn't wire it. */
+  onResend?: () => Promise<void>;
+  /** Reassign the pending stage to a specific approver. */
+  onForward?: (newApproverId: string, comment?: string) => Promise<void>;
   disabled?: boolean;
 }
 
@@ -16,6 +21,8 @@ const WorkflowActions: React.FC<WorkflowActionsProps> = ({
   requisition,
   userRole,
   onAction,
+  onResend,
+  onForward,
   disabled = false
 }) => {
   const { toast } = useToast();
@@ -23,10 +30,23 @@ const WorkflowActions: React.FC<WorkflowActionsProps> = ({
   const [showCommentModal, setShowCommentModal] = useState(false);
   const [pendingAction, setPendingAction] = useState<WorkflowAction | null>(null);
   const [comment, setComment] = useState('');
+  const [resending, setResending] = useState(false);
+  const [showForwardModal, setShowForwardModal] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const allowedTransitions = getAllowedTransitions(requisition.status, userRole);
+  const canNudge = canResendOrForward(requisition.status, userRole);
+
+  const handleResend = async () => {
+    if (!onResend) return;
+    setResending(true);
+    try {
+      await onResend();
+    } finally {
+      setResending(false);
+    }
+  };
 
   // Focus trap and keyboard handling for modal
   useEffect(() => {
@@ -159,7 +179,7 @@ const WorkflowActions: React.FC<WorkflowActionsProps> = ({
     }
   };
 
-  if (allowedTransitions.length === 0) {
+  if (allowedTransitions.length === 0 && !canNudge) {
     return null;
   }
 
@@ -167,7 +187,36 @@ const WorkflowActions: React.FC<WorkflowActionsProps> = ({
     <>
       <div className="flex flex-wrap gap-3">
         {allowedTransitions.map(transition => getActionButton(transition.action))}
+        {canNudge && onResend && (
+          <button
+            key="resend"
+            onClick={handleResend}
+            disabled={disabled || resending}
+            className="px-4 py-2 rounded-control font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed bg-transparent border-2 border-border text-foreground hover:bg-muted"
+          >
+            {resending ? 'Resending...' : 'Resend Notification'}
+          </button>
+        )}
+        {canNudge && onForward && (
+          <button
+            key="forward"
+            onClick={() => setShowForwardModal(true)}
+            disabled={disabled}
+            className="px-4 py-2 rounded-control font-medium transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed bg-transparent border-2 border-border text-foreground hover:bg-muted"
+          >
+            Forward
+          </button>
+        )}
       </div>
+
+      {onForward && (
+        <ForwardApprovalModal
+          open={showForwardModal}
+          onClose={() => setShowForwardModal(false)}
+          requisitionId={requisition.id}
+          onForwarded={onForward}
+        />
+      )}
 
       {/* Comment Modal */}
       {showCommentModal && (

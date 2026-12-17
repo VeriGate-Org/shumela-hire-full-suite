@@ -99,6 +99,28 @@ export class ApprovalTimelineService {
           timestamp: entry.timestamp,
           comment: entry.comment,
         });
+        continue;
+      }
+
+      if (entry.action === 'RESEND') {
+        steps.push({
+          role: `Notification resent — ${formatApprovalRole(entry.role)}`,
+          approverName: entry.actorName || 'Unnamed actor',
+          status: 'info',
+          timestamp: entry.timestamp,
+          comment: entry.comment,
+        });
+        continue;
+      }
+
+      if (entry.action === 'FORWARD') {
+        steps.push({
+          role: `Forwarded — ${formatApprovalRole(entry.role)}`,
+          approverName: entry.actorName || 'Unnamed actor',
+          status: 'info',
+          timestamp: entry.timestamp,
+          comment: entry.comment,
+        });
       }
     }
 
