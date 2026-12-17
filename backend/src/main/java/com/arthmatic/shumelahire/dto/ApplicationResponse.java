@@ -33,6 +33,8 @@ public class ApplicationResponse {
     private LocalDateTime startDate;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private LocalDateTime lastViewedAt;
+    private String lastViewedByName;
     private List<DocumentResponse> applicationDocuments;
     private long daysFromSubmission;
     private boolean canBeWithdrawn;
@@ -80,6 +82,8 @@ public class ApplicationResponse {
         this.startDate = application.getStartDate();
         this.createdAt = application.getCreatedAt();
         this.updatedAt = application.getUpdatedAt();
+        this.lastViewedAt = application.getLastViewedAt();
+        this.lastViewedByName = application.getLastViewedByName();
         this.daysFromSubmission = application.getDaysFromSubmission();
         this.canBeWithdrawn = application.canBeWithdrawn();
         this.isActive = application.isActive();
@@ -286,7 +290,23 @@ public class ApplicationResponse {
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
-    
+
+    public LocalDateTime getLastViewedAt() {
+        return lastViewedAt;
+    }
+
+    public void setLastViewedAt(LocalDateTime lastViewedAt) {
+        this.lastViewedAt = lastViewedAt;
+    }
+
+    public String getLastViewedByName() {
+        return lastViewedByName;
+    }
+
+    public void setLastViewedByName(String lastViewedByName) {
+        this.lastViewedByName = lastViewedByName;
+    }
+
     public List<DocumentResponse> getApplicationDocuments() {
         return applicationDocuments;
     }

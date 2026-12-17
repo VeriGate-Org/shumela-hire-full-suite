@@ -1,6 +1,7 @@
 package com.arthmatic.shumelahire.controller;
 
 import com.arthmatic.shumelahire.entity.AgencyProfile;
+import com.arthmatic.shumelahire.entity.AgencySourcingRequest;
 import com.arthmatic.shumelahire.entity.AgencySubmission;
 import com.arthmatic.shumelahire.service.AgencyPortalService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -110,5 +111,28 @@ public class AgencyPortalController {
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
     public ResponseEntity<?> getAgencyDashboard(@PathVariable String agencyId) {
         return ResponseEntity.ok(agencyPortalService.getAgencyDashboard(agencyId));
+    }
+
+    /**
+     * Register #43 — a recruiter asking a specific agency to source for a job posting. Notifies
+     * the agency and records the ask; candidates still arrive the way they always have, via
+     * {@code POST /{agencyId}/submissions}.
+     */
+    @PostMapping("/{agencyId}/sourcing-requests")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    public ResponseEntity<?> requestSourcing(
+            @PathVariable String agencyId,
+            @RequestBody Map<String, Object> request) {
+        String jobPostingId = request.get("jobPostingId") != null ? request.get("jobPostingId").toString() : null;
+        String requestedBy = request.get("requestedBy") != null ? request.get("requestedBy").toString() : null;
+        String message = request.get("message") != null ? request.get("message").toString() : null;
+        AgencySourcingRequest saved = agencyPortalService.requestSourcing(agencyId, jobPostingId, requestedBy, message);
+        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    }
+
+    @GetMapping("/job-postings/{jobPostingId}/sourcing-requests")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    public ResponseEntity<?> getSourcingRequestsForJobPosting(@PathVariable String jobPostingId) {
+        return ResponseEntity.ok(agencyPortalService.getSourcingRequestsForJobPosting(jobPostingId));
     }
 }

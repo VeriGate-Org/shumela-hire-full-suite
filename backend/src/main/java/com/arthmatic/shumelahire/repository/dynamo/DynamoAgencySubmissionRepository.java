@@ -135,6 +135,7 @@ public class DynamoAgencySubmissionRepository extends DynamoRepository<AgencySub
         if (item.getReviewedBy() != null) {
             entity.setReviewedBy(item.getReviewedBy());
         }
+        entity.setSourcingRequestId(item.getSourcingRequestId());
         return entity;
     }
 
@@ -205,6 +206,7 @@ public class DynamoAgencySubmissionRepository extends DynamoRepository<AgencySub
         if (entity.getReviewedBy() != null) {
             item.setReviewedBy(entity.getReviewedBy());
         }
+        item.setSourcingRequestId(entity.getSourcingRequestId());
 
         return item;
     }

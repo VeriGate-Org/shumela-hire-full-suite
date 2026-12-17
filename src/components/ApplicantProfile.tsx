@@ -55,7 +55,7 @@ interface ApplicantData {
 
 interface Document {
   id: number;
-  type: 'CV' | 'SUPPORT' | 'ID_DOCUMENT';
+  type: 'CV' | 'SUPPORT' | 'ID_DOCUMENT' | 'QUALIFICATION';
   filename: string;
   fileSize: number;
   uploadedAt: string;
@@ -291,7 +291,7 @@ export default function ApplicantProfile({ applicantId, onSave, onBack }: Applic
     }
   };
   
-  const handleFileUpload = async (file: File, type: 'CV' | 'SUPPORT' | 'ID_DOCUMENT') => {
+  const handleFileUpload = async (file: File, type: 'CV' | 'SUPPORT' | 'ID_DOCUMENT' | 'QUALIFICATION') => {
     if (!applicantId) {
       toast('Please save the applicant profile first before uploading documents', 'info');
       return;
@@ -956,6 +956,25 @@ export default function ApplicantProfile({ applicantId, onSave, onBack }: Applic
                 className="w-full p-2 border border-border rounded-control"
               />
             </div>
+
+            <div>
+              {/* Register #54: a qualification certificate or transcript uploaded at application
+                  stage previously had nowhere to go but SUPPORT, indistinguishable from any other
+                  attachment. */}
+              <label className="block text-sm font-medium text-foreground mb-2">
+                Upload Qualification Document
+              </label>
+              <input
+                type="file"
+                accept=".pdf,.doc,.docx"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleFileUpload(file, 'QUALIFICATION');
+                }}
+                disabled={uploading}
+                className="w-full p-2 border border-border rounded-control"
+              />
+            </div>
           </div>
           
           {/* Documents List */}
@@ -971,7 +990,9 @@ export default function ApplicantProfile({ applicantId, onSave, onBack }: Applic
                           ? 'bg-gold-100 text-gold-800'
                           : doc.type === 'ID_DOCUMENT'
                             ? 'bg-blue-100 text-blue-800'
-                            : 'bg-muted text-foreground'
+                            : doc.type === 'QUALIFICATION'
+                              ? 'bg-purple-100 text-purple-800'
+                              : 'bg-muted text-foreground'
                       }`}>
                         {getEnumLabel('documentType', doc.type)}
                       </span>

@@ -7,11 +7,22 @@ import ErrorState from '@/components/ErrorState';
 import { TableSkeleton } from '@/components/LoadingComponents';
 
 interface AuditLogViewerProps {
-  requisitionId: string;
+  /** @deprecated use `entityId` (kept for the one existing requisition caller). */
+  requisitionId?: string;
+  /** The audit-log entity type to read, e.g. `'REQUISITION'` or `'APPLICATION'`. */
+  entityType?: string;
+  /** The record's id. Falls back to `requisitionId` so the requisition caller needs no change. */
+  entityId?: string;
   className?: string;
 }
 
-const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ requisitionId, className = '' }) => {
+const AuditLogViewer: React.FC<AuditLogViewerProps> = ({
+  requisitionId,
+  entityType = 'REQUISITION',
+  entityId,
+  className = '',
+}) => {
+  const id = entityId ?? requisitionId ?? '';
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +34,7 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ requisitionId, classNam
       setLoading(true);
       setError(null);
 
-      const response = await apiFetch(`/api/audit/entity/REQUISITION/${requisitionId}`);
+      const response = await apiFetch(`/api/audit/entity/${entityType}/${id}`);
 
       if (!response.ok) {
         // Carry the status. A 403 means the signed-in role may not read the trail — a different
@@ -31,7 +42,7 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ requisitionId, classNam
         // opaque sentence is what left this failure undiagnosed for as long as it was.
         throw new Error(
           response.status === 403
-            ? 'Your role does not have permission to view this requisition\'s audit trail (HTTP 403).'
+            ? 'Your role does not have permission to view this record\'s audit trail (HTTP 403).'
             : `Failed to fetch audit logs (HTTP ${response.status}).`
         );
       }
@@ -43,7 +54,7 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ requisitionId, classNam
     } finally {
       setLoading(false);
     }
-  }, [requisitionId]);
+  }, [entityType, id]);
 
   useEffect(() => {
     fetchAuditLogs();
@@ -137,7 +148,7 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ requisitionId, classNam
   if (auditLogs.length === 0) {
     return (
       <div className={`text-center p-8 text-muted-foreground ${className}`}>
-        No audit logs found for this requisition.
+        No audit logs found for this record.
       </div>
     );
   }

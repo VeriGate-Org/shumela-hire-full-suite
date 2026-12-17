@@ -24,6 +24,8 @@ import {
 } from '@/components/job-postings/workflow';
 import { viewsCaveat } from '@/components/job-postings/views';
 import { screeningService } from '@/services/screeningService';
+import RequestAgencySourcingModal from '@/components/job-postings/RequestAgencySourcingModal';
+import { useAuth } from '@/contexts/AuthContext';
 
 /**
  * The approval and publishing record of one job advert.
@@ -46,6 +48,16 @@ interface AuditEntry {
   userName?: string;
   userId?: string;
   details?: string;
+}
+
+/** Register #43: one "ask this agency to source" request against this posting. */
+interface SourcingRequest {
+  id: string;
+  agency?: { id: string; agencyName?: string };
+  requestedBy?: string;
+  requestedAt?: string;
+  message?: string;
+  status?: string;
 }
 
 /** JOB_POSTING_SUBMITTED_FOR_APPROVAL → "Submitted for approval". */
@@ -85,6 +97,20 @@ export default function JobPostingWorkflowPage() {
   const [acting, setActing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [sourcingRequests, setSourcingRequests] = useState<SourcingRequest[]>([]);
+  const [sourcingModalOpen, setSourcingModalOpen] = useState(false);
+  const { user } = useAuth();
+
+  const loadSourcingRequests = useCallback(async () => {
+    if (!postingId || postingId === '_') return;
+    try {
+      const response = await apiFetch(`/api/agencies/job-postings/${postingId}/sourcing-requests`);
+      const payload = response.ok ? await response.json() : [];
+      setSourcingRequests(Array.isArray(payload) ? payload : []);
+    } catch {
+      setSourcingRequests([]);
+    }
+  }, [postingId]);
 
   const load = useCallback(async () => {
     if (!postingId || postingId === '_') return;
@@ -131,6 +157,10 @@ export default function JobPostingWorkflowPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    void loadSourcingRequests();
+  }, [loadSourcingRequests]);
 
   const act = useCallback(
     async (path: string, body?: Record<string, unknown>) => {
@@ -389,6 +419,49 @@ export default function JobPostingWorkflowPage() {
             </SecondaryAction>
           </div>
         </section>
+
+        <section aria-label="Agency sourcing" className="enterprise-card">
+          <div className="flex items-center justify-between gap-3 px-5 py-4 flex-wrap">
+            <div>
+              <h2 className="text-[0.8125rem] font-extrabold tracking-[-0.01em] text-foreground">
+                Agency sourcing
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Ask an approved agency from the panel to source for this role. Candidates they send
+                back are still logged the usual way, from the agencies screen.
+              </p>
+            </div>
+            <SecondaryAction onClick={() => setSourcingModalOpen(true)}>
+              Request agency sourcing
+            </SecondaryAction>
+          </div>
+          {sourcingRequests.length > 0 && (
+            <div className="border-t border-border px-5 py-3 space-y-2">
+              {sourcingRequests.map((request) => (
+                <div key={request.id} className="flex items-center justify-between gap-3 text-sm">
+                  <span className="text-foreground">
+                    {request.agency?.agencyName || 'Unknown agency'}
+                    {request.requestedAt && (
+                      <span className="text-xs text-muted-foreground">
+                        {' '}
+                        · asked {shortDate(request.requestedAt)}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{humanise(request.status ?? '')}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <RequestAgencySourcingModal
+          open={sourcingModalOpen}
+          onClose={() => setSourcingModalOpen(false)}
+          jobPostingId={postingId}
+          requestedBy={user?.name || user?.email}
+          onRequested={() => void loadSourcingRequests()}
+        />
 
         <section aria-label="What is being advertised" className="enterprise-card">
           <div className="flex items-baseline justify-between gap-3 px-5 py-4 border-b border-border flex-wrap">

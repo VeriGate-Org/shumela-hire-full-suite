@@ -75,6 +75,9 @@ public class ApplicationItem {
     private String responseDeadline;
     private String createdAt;
     private String updatedAt;
+    private String lastViewedAt;
+    private String lastViewedByUserId;
+    private String lastViewedByName;
 
     // ── Table keys ───────────────────────────────────────────────────────────
 
@@ -236,4 +239,13 @@ public class ApplicationItem {
 
     public String getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(String updatedAt) { this.updatedAt = updatedAt; }
+
+    public String getLastViewedAt() { return lastViewedAt; }
+    public void setLastViewedAt(String lastViewedAt) { this.lastViewedAt = lastViewedAt; }
+
+    public String getLastViewedByUserId() { return lastViewedByUserId; }
+    public void setLastViewedByUserId(String lastViewedByUserId) { this.lastViewedByUserId = lastViewedByUserId; }
+
+    public String getLastViewedByName() { return lastViewedByName; }
+    public void setLastViewedByName(String lastViewedByName) { this.lastViewedByName = lastViewedByName; }
 }

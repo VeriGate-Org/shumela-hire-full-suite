@@ -30,6 +30,13 @@ public class AgencySubmission extends TenantAwareEntity {
 
     private Application linkedApplication;
 
+    /**
+     * Register #43 — traces this submission back to the {@code AgencySourcingRequest} that
+     * prompted it, when there is one. Optional: agencies submit speculatively too, with no
+     * request behind them, and that must keep working unchanged.
+     */
+    private String sourcingRequestId;
+
     private LocalDateTime submittedAt;
 
     private LocalDateTime reviewedAt;
@@ -70,6 +77,9 @@ public class AgencySubmission extends TenantAwareEntity {
 
     public Application getLinkedApplication() { return linkedApplication; }
     public void setLinkedApplication(Application linkedApplication) { this.linkedApplication = linkedApplication; }
+
+    public String getSourcingRequestId() { return sourcingRequestId; }
+    public void setSourcingRequestId(String sourcingRequestId) { this.sourcingRequestId = sourcingRequestId; }
 
     public LocalDateTime getSubmittedAt() { return submittedAt; }
     public void setSubmittedAt(LocalDateTime submittedAt) { this.submittedAt = submittedAt; }

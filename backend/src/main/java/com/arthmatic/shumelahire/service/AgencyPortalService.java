@@ -2,11 +2,15 @@ package com.arthmatic.shumelahire.service;
 
 import com.arthmatic.shumelahire.entity.*;
 import com.arthmatic.shumelahire.repository.AgencyProfileDataRepository;
+import com.arthmatic.shumelahire.repository.AgencySourcingRequestDataRepository;
 import com.arthmatic.shumelahire.repository.AgencySubmissionDataRepository;
+import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
+import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
 import com.arthmatic.shumelahire.repository.UserDataRepository;
 import com.arthmatic.shumelahire.dto.AgencyResponse;
 import com.arthmatic.shumelahire.dto.AgencySummaryResponse;
+import com.arthmatic.shumelahire.service.integration.EmailService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +41,18 @@ public class AgencyPortalService {
 
     @Autowired
     private UserDataRepository userRepository;
+
+    @Autowired
+    private ApplicantDataRepository applicantRepository;
+
+    @Autowired
+    private ApplicationDataRepository applicationRepository;
+
+    @Autowired
+    private AgencySourcingRequestDataRepository agencySourcingRequestRepository;
+
+    @Autowired
+    private EmailService emailService;
 
     @Autowired(required = false)
     private CognitoAdminService cognitoAdminService;
@@ -289,9 +305,108 @@ public class AgencyPortalService {
         submission.setReviewedAt(LocalDateTime.now());
         submission.setReviewedBy(reviewedBy);
 
+        // Register #43: accepting a submission previously only flipped its own status —
+        // linkedApplication existed on the entity but nothing ever wrote to it, so an accepted
+        // agency candidate never actually entered the pipeline. From here on they are an
+        // ordinary Application: shortlisting, interviews, everything downstream works unmodified.
+        if (accept) {
+            Application application = createApplicationFromSubmission(submission);
+            submission.setLinkedApplication(application);
+        }
+
         AgencySubmission saved = agencySubmissionRepository.save(submission);
         logger.info("Submission {} {}", submissionId, accept ? "accepted" : "rejected");
         return saved;
+    }
+
+    private Application createApplicationFromSubmission(AgencySubmission submission) {
+        JobPosting jobPosting = jobPostingRepository.findById(submission.getJobPosting().getId())
+            .orElseThrow(() -> new RuntimeException("Job posting not found"));
+
+        Applicant applicant = applicantRepository.findByEmail(submission.getCandidateEmail())
+            .orElseGet(() -> {
+                String[] parts = submission.getCandidateName() != null
+                        ? submission.getCandidateName().trim().split("\\s+", 2) : new String[] { "" };
+                String firstName = parts[0];
+                String lastName = parts.length > 1 ? parts[1] : "";
+
+                Applicant created = new Applicant(firstName, lastName, submission.getCandidateEmail());
+                created.setPhone(submission.getCandidatePhone());
+                created.setSource("AGENCY_SOURCED");
+                return applicantRepository.save(created);
+            });
+
+        Application application = new Application();
+        application.setApplicant(applicant);
+        application.setJobPostingId(jobPosting.getId());
+        application.setJobTitle(jobPosting.getTitle());
+        application.setDepartment(jobPosting.getDepartment());
+        application.setCoverLetter(submission.getCoverNote());
+        application.setApplicationSource(ApplicationSource.AGENCY.name());
+        application.setStatus(ApplicationStatus.SUBMITTED);
+
+        return applicationRepository.save(application);
+    }
+
+    /**
+     * A recruiter proactively asking a specific agency to source for this posting — the
+     * "selectable after other sourcing channels are exhausted" step the register describes.
+     * Candidates the agency sends back still arrive as ordinary {@code AgencySubmission} rows
+     * via {@link #submitCandidate}; this only records the ask and notifies the agency.
+     */
+    @Transactional
+    public AgencySourcingRequest requestSourcing(String agencyId, String jobPostingId, String requestedBy,
+                                                  String message) {
+        AgencyProfile agency = getAgency(agencyId);
+        if (!agency.getStatus().isActive()) {
+            throw new IllegalStateException("Only active agencies can be asked to source candidates");
+        }
+
+        JobPosting jobPosting = jobPostingRepository.findById(jobPostingId)
+            .orElseThrow(() -> new RuntimeException("Job posting not found"));
+
+        AgencySourcingRequest request = new AgencySourcingRequest();
+        request.setAgency(agency);
+        request.setJobPosting(jobPosting);
+        request.setRequestedBy(requestedBy);
+        request.setMessage(message);
+        request.setStatus(AgencySourcingRequestStatus.SENT);
+
+        AgencySourcingRequest saved = agencySourcingRequestRepository.save(request);
+
+        notifyAgencyOfSourcingRequest(agency, jobPosting, message);
+
+        logger.info("Sourcing requested from agency {} for job posting {}", agency.getAgencyName(), jobPostingId);
+        return saved;
+    }
+
+    /**
+     * Informational only, same spirit as the consent-form email register #57 sends an external
+     * party: the agency has no ShumelaHire account, so there is no portal link to send, just a
+     * plain-text ask. A failure to notify must not undo the recorded request — the ask still
+     * happened and is still worth acting on by phone if the email never lands.
+     */
+    private void notifyAgencyOfSourcingRequest(AgencyProfile agency, JobPosting jobPosting, String message) {
+        try {
+            String subject = "Sourcing request: " + jobPosting.getTitle();
+            String body = String.format(
+                "Dear %s,%n%nWe would like to ask %s to source candidates for the following role:%n%n" +
+                "Position: %s%nDepartment: %s%n%n%s%n%nPlease send any suitable candidates' details " +
+                "to your usual contact at our HR team.%n%nBest regards,%nHR Team",
+                agency.getContactPerson(), agency.getAgencyName(), jobPosting.getTitle(),
+                jobPosting.getDepartment(),
+                message != null && !message.isBlank() ? message : "No further details provided."
+            );
+            emailService.sendEmail(agency.getContactEmail(), subject, body);
+        } catch (Exception e) {
+            logger.error("Could not notify agency {} of sourcing request for job posting {}",
+                    agency.getId(), jobPosting.getId(), e);
+        }
+    }
+
+    /** What has already been asked for on this posting, so the posting page can show it. */
+    public List<AgencySourcingRequest> getSourcingRequestsForJobPosting(String jobPostingId) {
+        return agencySourcingRequestRepository.findByJobPostingId(jobPostingId);
     }
 
     public Map<String, Object> getAgencyDashboard(String agencyId) {

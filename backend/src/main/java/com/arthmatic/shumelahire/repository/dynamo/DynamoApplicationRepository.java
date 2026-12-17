@@ -649,6 +649,11 @@ public class DynamoApplicationRepository extends DynamoRepository<ApplicationIte
         if (item.getUpdatedAt() != null) {
             app.setUpdatedAt(TimestampUtils.parseTimestamp(item.getUpdatedAt()));
         }
+        if (item.getLastViewedAt() != null) {
+            app.setLastViewedAt(TimestampUtils.parseTimestamp(item.getLastViewedAt()));
+        }
+        app.setLastViewedByUserId(item.getLastViewedByUserId());
+        app.setLastViewedByName(item.getLastViewedByName());
         return app;
     }
 
@@ -761,6 +766,11 @@ public class DynamoApplicationRepository extends DynamoRepository<ApplicationIte
         if (entity.getUpdatedAt() != null) {
             item.setUpdatedAt(entity.getUpdatedAt().format(ISO_FMT));
         }
+        if (entity.getLastViewedAt() != null) {
+            item.setLastViewedAt(entity.getLastViewedAt().format(ISO_FMT));
+        }
+        item.setLastViewedByUserId(entity.getLastViewedByUserId());
+        item.setLastViewedByName(entity.getLastViewedByName());
 
         return item;
     }

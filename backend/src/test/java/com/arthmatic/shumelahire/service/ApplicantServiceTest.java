@@ -1,7 +1,10 @@
 package com.arthmatic.shumelahire.service;
 
 import com.arthmatic.shumelahire.entity.Applicant;
+import com.arthmatic.shumelahire.entity.Document;
+import com.arthmatic.shumelahire.entity.DocumentType;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
+import com.arthmatic.shumelahire.repository.DocumentDataRepository;
 import com.arthmatic.shumelahire.dto.ApplicantCreateRequest;
 import com.arthmatic.shumelahire.dto.ApplicantResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,6 +13,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -39,6 +43,9 @@ class ApplicantServiceTest {
 
     @Mock
     private FileStorageService fileStorageService;
+
+    @Mock
+    private DocumentDataRepository documentRepository;
 
     @Mock
     private com.arthmatic.shumelahire.security.DemographicsAccess demographicsAccess;
@@ -289,5 +296,22 @@ class ApplicantServiceTest {
         assertFalse(ApplicantService.isMaskedIdNumber("AB1234567"));
         assertFalse(ApplicantService.isMaskedIdNumber(null),
                 "null means the caller sent nothing, which is not the same as sending a mask");
+    }
+
+    @Test
+    @DisplayName("Register #54: uploading a QUALIFICATION document persists both its type and the application it was uploaded against")
+    void uploadDocumentPersistsQualificationTypeAndApplicationLink() throws Exception {
+        when(applicantRepository.findById("1")).thenReturn(Optional.of(testApplicant));
+        when(fileStorageService.store(any())).thenReturn("https://files.example.com/degree.pdf");
+        when(documentRepository.save(any(Document.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "degree.pdf", "application/pdf", "contents".getBytes());
+
+        Document result = applicantService.uploadDocument("1", "app-7", DocumentType.QUALIFICATION, file);
+
+        assertEquals(DocumentType.QUALIFICATION, result.getType());
+        assertTrue(result.isQualification());
+        assertEquals("app-7", result.getApplicationId());
     }
 }

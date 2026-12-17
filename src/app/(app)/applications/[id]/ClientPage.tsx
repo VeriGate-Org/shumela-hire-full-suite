@@ -15,6 +15,8 @@ import InterviewSummaryPanel from '@/components/InterviewSummaryPanel';
 import OfferSummaryPanel from '@/components/OfferSummaryPanel';
 import ConsentRequestPanel from '@/components/ConsentRequestPanel';
 import AiCandidatePanel from '@/components/ai/AiCandidatePanel';
+import AuditLogViewer from '@/components/AuditLogViewer';
+import { formatRelativeTime } from '@/components/chrome/notifications';
 import IdentityBand from '@/components/record/IdentityBand';
 import DecisionBar, {
   PrimaryAction,
@@ -61,6 +63,9 @@ interface ApplicationDetail extends ApplicationRecord {
   withdrawnAt?: string;
   applicationDocuments?: DocumentInfo[];
   canBeWithdrawn?: boolean;
+  /** Register #53 — undefined means nobody on staff has opened this record yet. */
+  lastViewedAt?: string;
+  lastViewedByName?: string;
 }
 
 function initialsOf(name?: string): string {
@@ -97,6 +102,7 @@ export default function ApplicationDetailPage() {
   const [application, setApplication] = useState<ApplicationDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showAudit, setShowAudit] = useState(false);
   const [pendingAction, setPendingAction] = useState<RecordAction | null>(null);
   const [working, setWorking] = useState(false);
   const [offer, setOffer] = useState<unknown>(null);
@@ -308,6 +314,12 @@ export default function ApplicationDetailPage() {
                   },
                 ]
               : []),
+            {
+              label: 'Last viewed',
+              value: application.lastViewedAt
+                ? `${application.lastViewedByName || 'Unknown'} · ${formatRelativeTime(new Date(application.lastViewedAt))}`
+                : 'Not yet viewed',
+            },
           ]}
         >
           <div className="mt-4 flex items-center gap-3">
@@ -479,6 +491,13 @@ export default function ApplicationDetailPage() {
                       value: formatDate(application.submittedAt),
                       absent: 'Not recorded',
                     },
+                    {
+                      label: 'Last viewed by',
+                      value: application.lastViewedAt
+                        ? `${application.lastViewedByName || 'Unknown'} — ${formatDate(application.lastViewedAt)}`
+                        : undefined,
+                      absent: 'Not yet viewed',
+                    },
                   ]}
                 />
               </div>
@@ -577,6 +596,23 @@ export default function ApplicationDetailPage() {
                   </ol>
                 )}
               </div>
+              {/* Register #53: every time staff opened this record, not just pipeline stage
+                  changes — collapsed by default, same convention as the requisition detail page. */}
+              <div className="border-t border-border bg-muted/40 px-5 py-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowAudit((open) => !open)}
+                  aria-expanded={showAudit}
+                  className="text-[0.6875rem] font-extrabold uppercase tracking-[0.08em] text-primary transition-colors hover:text-cta-hover"
+                >
+                  {showAudit ? 'Hide full audit log' : 'Show full audit log'}
+                </button>
+              </div>
+              {showAudit && (
+                <div className="border-t border-border px-5 py-4">
+                  <AuditLogViewer entityType="APPLICATION" entityId={applicationId} />
+                </div>
+              )}
             </div>
           </div>
         </div>

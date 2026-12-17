@@ -80,6 +80,19 @@ public class Application extends TenantAwareEntity {
 
     private LocalDateTime updatedAt;
 
+    /**
+     * Register #53 — when and by whom this application's record was last opened by staff.
+     * Updated on every read, including the same viewer re-opening it: "last viewed" means exactly
+     * that, not "last viewed by someone else". A full, debounced history of every view lives in
+     * the audit log ({@code AuditLogService}, action {@code APPLICATION_VIEWED}) — these three
+     * fields are only ever the single most recent one, cheap to read on a candidate list.
+     */
+    private LocalDateTime lastViewedAt;
+
+    private String lastViewedByUserId;
+
+    private String lastViewedByName;
+
     @JsonIgnore
     private List<Document> applicationDocuments;
 
@@ -204,6 +217,15 @@ public class Application extends TenantAwareEntity {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public LocalDateTime getLastViewedAt() { return lastViewedAt; }
+    public void setLastViewedAt(LocalDateTime lastViewedAt) { this.lastViewedAt = lastViewedAt; }
+
+    public String getLastViewedByUserId() { return lastViewedByUserId; }
+    public void setLastViewedByUserId(String lastViewedByUserId) { this.lastViewedByUserId = lastViewedByUserId; }
+
+    public String getLastViewedByName() { return lastViewedByName; }
+    public void setLastViewedByName(String lastViewedByName) { this.lastViewedByName = lastViewedByName; }
 
     public List<Document> getApplicationDocuments() { return applicationDocuments; }
     public void setApplicationDocuments(List<Document> applicationDocuments) { this.applicationDocuments = applicationDocuments; }
