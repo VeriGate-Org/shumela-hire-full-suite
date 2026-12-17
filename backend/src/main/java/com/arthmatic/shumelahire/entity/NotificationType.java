@@ -45,6 +45,9 @@ public enum NotificationType {
     // Communication notifications
     MESSAGE_RECEIVED("Message Received", "New message received", "💬", "MESSAGE", "bg-blue-100 text-blue-800"),
     DOCUMENT_SHARED("Document Shared", "Document has been shared", "📎", "DOCUMENT", "bg-green-100 text-green-800"),
+
+    // Candidate consent notifications
+    CONSENT_FORM_SENT("Consent Form Sent", "A consent form has been sent for your signature", "✍️", "CONSENT", "bg-yellow-100 text-yellow-800"),
     
     // Task and reminder notifications
     TASK_ASSIGNED("Task Assigned", "New task has been assigned", "📋", "TASK", "bg-blue-100 text-blue-800"),
@@ -114,6 +117,10 @@ public enum NotificationType {
         return category.equals("SYSTEM");
     }
 
+    public boolean isConsentRelated() {
+        return category.equals("CONSENT");
+    }
+
     public boolean isUrgent() {
         return this == INTERVIEW_REMINDER || this == OFFER_EXPIRED ||
                this == SYSTEM_ALERT || this == TASK_DUE || this == REQUISITION_ESCALATED;
@@ -121,7 +128,7 @@ public enum NotificationType {
 
     public boolean requiresAction() {
         return this == APPROVAL_REQUIRED || this == INTERVIEW_FEEDBACK_REQUESTED ||
-               this == TASK_ASSIGNED || this == OFFER_NEGOTIATION;
+               this == TASK_ASSIGNED || this == OFFER_NEGOTIATION || this == CONSENT_FORM_SENT;
     }
 
     public static NotificationType[] getByCategory(String category) {

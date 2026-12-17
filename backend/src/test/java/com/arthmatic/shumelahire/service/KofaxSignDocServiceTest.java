@@ -2,6 +2,7 @@ package com.arthmatic.shumelahire.service;
 
 import com.arthmatic.shumelahire.entity.Offer;
 import com.arthmatic.shumelahire.entity.OfferStatus;
+import com.arthmatic.shumelahire.repository.ConsentRequestDataRepository;
 import com.arthmatic.shumelahire.repository.EmployeeDocumentDataRepository;
 import com.arthmatic.shumelahire.repository.OfferDataRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +41,9 @@ class KofaxSignDocServiceTest {
     private EmployeeDocumentDataRepository employeeDocumentRepository;
 
     @Mock
+    private ConsentRequestDataRepository consentRequestRepository;
+
+    @Mock
     private RestTemplate restTemplate;
 
     @InjectMocks
@@ -58,6 +62,7 @@ class KofaxSignDocServiceTest {
         ESignatureEventApplier applier = new ESignatureEventApplier();
         ReflectionTestUtils.setField(applier, "offerRepository", offerRepository);
         ReflectionTestUtils.setField(applier, "employeeDocumentRepository", employeeDocumentRepository);
+        ReflectionTestUtils.setField(applier, "consentRequestRepository", consentRequestRepository);
         ReflectionTestUtils.setField(service, "eventApplier", applier);
 
         offer = new Offer();

@@ -1,5 +1,6 @@
 package com.arthmatic.shumelahire.service;
 
+import com.arthmatic.shumelahire.repository.ConsentRequestDataRepository;
 import com.arthmatic.shumelahire.repository.EmployeeDocumentDataRepository;
 import com.arthmatic.shumelahire.repository.OfferDataRepository;
 import org.junit.jupiter.api.Test;
@@ -87,6 +88,11 @@ class ESignatureProviderSelectionTest {
         @Bean
         EmployeeDocumentDataRepository employeeDocumentDataRepository() {
             return mock(EmployeeDocumentDataRepository.class);
+        }
+
+        @Bean
+        ConsentRequestDataRepository consentRequestDataRepository() {
+            return mock(ConsentRequestDataRepository.class);
         }
 
         @Bean

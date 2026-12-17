@@ -19,7 +19,11 @@ import java.util.List;
  * Captures consent for a psychometric assessment ahead of running one — deliberately only the
  * consent piece. No SHL/partner integration exists behind this: which partner, and how deep the
  * integration should go, is still an open question for IDC (register item #30).
+ *
+ * @deprecated Superseded by {@link ConsentRequestService} (register item #57). Retained so
+ * existing tests don't break; do not add new callers.
  */
+@Deprecated
 @Service
 @Transactional
 public class PsychometricAssessmentConsentService {
