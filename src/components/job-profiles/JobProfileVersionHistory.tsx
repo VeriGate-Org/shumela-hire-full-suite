@@ -5,6 +5,7 @@ import { JobProfileVersion } from '@/types/jobProfile';
 import { jobProfileService } from '@/services/jobProfileService';
 import ErrorState from '@/components/ErrorState';
 import { CardSkeleton } from '@/components/LoadingComponents';
+import JobProfileVersionCompare from './JobProfileVersionCompare';
 
 interface JobProfileVersionHistoryProps {
   jobProfileId: string;
@@ -24,6 +25,7 @@ const JobProfileVersionHistory: React.FC<JobProfileVersionHistoryProps> = ({
   const [versions, setVersions] = useState<JobProfileVersion[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showCompare, setShowCompare] = useState(false);
 
   const fetchVersions = useCallback(async () => {
     try {
@@ -76,6 +78,23 @@ const JobProfileVersionHistory: React.FC<JobProfileVersionHistoryProps> = ({
 
   return (
     <div className={className}>
+      <div className="flex items-center justify-between mb-3">
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {showCompare ? 'Compare versions' : 'Version history'}
+        </span>
+        {versions.length >= 2 && (
+          <button
+            onClick={() => setShowCompare((v) => !v)}
+            className="text-xs font-medium text-cta hover:underline"
+          >
+            {showCompare ? 'Back to list' : 'Compare versions'}
+          </button>
+        )}
+      </div>
+
+      {showCompare ? (
+        <JobProfileVersionCompare versions={versions} />
+      ) : (
       <div className="space-y-3">
         {versions.map((version) => (
           <div key={version.id} className="border border-border rounded-card p-3">
@@ -92,6 +111,7 @@ const JobProfileVersionHistory: React.FC<JobProfileVersionHistoryProps> = ({
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 };

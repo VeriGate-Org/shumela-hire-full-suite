@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @RestController
@@ -81,5 +82,25 @@ public class JobBoardController {
     @GetMapping("/available-boards")
     public ResponseEntity<List<Map<String, Object>>> getAvailableBoards() {
         return ResponseEntity.ok(jobBoardService.getAvailableBoards());
+    }
+
+    /** Register #42 — the tenant's own default-approved board set, so "publish externally" stops
+     *  defaulting to every connected board and starts defaulting to only the ones IDC approved. */
+    @GetMapping("/default-approved")
+    public ResponseEntity<Set<String>> getDefaultApprovedBoards() {
+        return ResponseEntity.ok(jobBoardService.getDefaultApprovedBoardTypes());
+    }
+
+    @PutMapping("/default-approved")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
+    public ResponseEntity<?> setDefaultApprovedBoards(@RequestBody Map<String, List<String>> request) {
+        List<String> boardTypeNames = request.getOrDefault("boardTypes", List.of());
+        try {
+            List<JobBoardType> boardTypes = boardTypeNames.stream().map(JobBoardType::valueOf).collect(Collectors.toList());
+            jobBoardService.setDefaultApprovedBoardTypes(boardTypes);
+            return ResponseEntity.ok(Map.of("boardTypes", boardTypeNames));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Unknown board type in: " + boardTypeNames));
+        }
     }
 }

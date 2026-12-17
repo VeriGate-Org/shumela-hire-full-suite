@@ -55,6 +55,21 @@ export const jobBoardService = {
     return readArray<AvailableBoard>(await apiFetch('/api/job-boards/available-boards'));
   },
 
+  async getDefaultApprovedBoards(): Promise<string[]> {
+    const response = await apiFetch('/api/job-boards/default-approved');
+    if (!response.ok) return [];
+    const body = await response.json().catch(() => []);
+    return Array.isArray(body) ? body : [];
+  },
+
+  async setDefaultApprovedBoards(boardTypes: string[]): Promise<void> {
+    const response = await apiFetch('/api/job-boards/default-approved', {
+      method: 'PUT',
+      body: JSON.stringify({ boardTypes }),
+    });
+    if (!response.ok) throw new Error('Failed to save default approved boards');
+  },
+
   async postToMultipleBoards(
     jobPostingId: string,
     boards: { boardType: JobBoardType; boardConfig?: string }[]

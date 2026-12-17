@@ -1,11 +1,18 @@
 package com.arthmatic.shumelahire.service;
 
+import com.arthmatic.shumelahire.config.tenant.TenantContext;
 import com.arthmatic.shumelahire.entity.JobBoardPosting;
 import com.arthmatic.shumelahire.entity.JobBoardType;
+import com.arthmatic.shumelahire.entity.Tenant;
 import com.arthmatic.shumelahire.repository.JobBoardPostingDataRepository;
+import com.arthmatic.shumelahire.repository.TenantDataRepository;
 import com.arthmatic.shumelahire.service.jobboard.JobBoardConnector;
 import com.arthmatic.shumelahire.service.jobboard.JobBoardConnectorRegistry;
 import com.arthmatic.shumelahire.service.jobboard.ManualJobBoardConnector;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,10 +21,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.arthmatic.shumelahire.dto.BatchPostRequest;
 
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @Transactional
@@ -33,6 +43,11 @@ public class JobBoardService {
 
     @Autowired
     private JobBoardPostingDataRepository repository;
+
+    @Autowired
+    private TenantDataRepository tenantRepository;
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public JobBoardPosting postToBoard(String jobPostingId, JobBoardType boardType, String boardConfig) {
         logger.info("Posting job {} to {}", jobPostingId, boardType.getDisplayName());
@@ -91,7 +106,67 @@ public class JobBoardService {
         return repository.findByJobPostingId(jobPostingId);
     }
 
+    /**
+     * Every board annotated with whether it's in the current tenant's default-approved set
+     * (register #42). A tenant that has never configured one gets {@code isDefaultApproved: false}
+     * on everything — the frontend falls back to "select all available" in that case, so this
+     * can never make an un-configured tenant's publish flow narrower than it is today.
+     */
     public List<Map<String, Object>> getAvailableBoards() {
-        return connectorRegistry.getAvailableBoards();
+        List<Map<String, Object>> boards = connectorRegistry.getAvailableBoards();
+        Set<String> approved = getDefaultApprovedBoardTypes();
+        for (Map<String, Object> board : boards) {
+            board.put("isDefaultApproved", approved.contains(board.get("type")));
+        }
+        return boards;
+    }
+
+    /** Board type codes in the current tenant's default-approved set — empty if never configured. */
+    public Set<String> getDefaultApprovedBoardTypes() {
+        Tenant tenant = tenantRepository.findById(TenantContext.requireCurrentTenant()).orElse(null);
+        if (tenant == null) return Set.of();
+
+        JsonNode settings = readSettings(tenant);
+        JsonNode boardsNode = settings.path("jobBoards").path("defaultApprovedBoards");
+        if (!boardsNode.isArray()) return Set.of();
+
+        Set<String> result = new HashSet<>();
+        for (JsonNode node : boardsNode) {
+            result.add(node.asText());
+        }
+        return result;
+    }
+
+    /** Replaces the current tenant's default-approved board set — merges into existing settings,
+     *  never overwriting unrelated keys (e.g. branding) the same way the logo settings do. */
+    public void setDefaultApprovedBoardTypes(List<JobBoardType> boardTypes) {
+        Tenant tenant = tenantRepository.findById(TenantContext.requireCurrentTenant())
+                .orElseThrow(() -> new RuntimeException("Tenant not found: " + TenantContext.requireCurrentTenant()));
+
+        JsonNode settings = readSettings(tenant);
+        ObjectNode settingsNode = settings.isObject() ? (ObjectNode) settings : objectMapper.createObjectNode();
+        ObjectNode jobBoardsNode = settingsNode.has("jobBoards") && settingsNode.get("jobBoards").isObject()
+                ? (ObjectNode) settingsNode.get("jobBoards")
+                : objectMapper.createObjectNode();
+
+        ArrayNode boardsArray = objectMapper.createArrayNode();
+        boardTypes.forEach(type -> boardsArray.add(type.name()));
+        jobBoardsNode.set("defaultApprovedBoards", boardsArray);
+        settingsNode.set("jobBoards", jobBoardsNode);
+
+        try {
+            tenant.setSettings(objectMapper.writeValueAsString(settingsNode));
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to serialize tenant settings", e);
+        }
+        tenantRepository.save(tenant);
+    }
+
+    private JsonNode readSettings(Tenant tenant) {
+        try {
+            return objectMapper.readTree(tenant.getSettings() != null ? tenant.getSettings() : "{}");
+        } catch (IOException e) {
+            return objectMapper.createObjectNode();
+        }
     }
 }

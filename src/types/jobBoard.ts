@@ -39,6 +39,9 @@ export interface AvailableBoard {
   type: string;
   displayName: string;
   requiresApiIntegration: boolean;
+  /** In the tenant's default-approved set (register #42) — absent/false for tenants that have
+   *  never configured one, so the wizard falls back to "select all available". */
+  isDefaultApproved?: boolean;
 }
 
 export interface BatchPostResult {
