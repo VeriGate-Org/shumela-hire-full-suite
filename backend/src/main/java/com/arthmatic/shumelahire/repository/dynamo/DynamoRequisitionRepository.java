@@ -228,6 +228,9 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         if (item.getEnforceCheckCompletion() != null) {
             entity.setEnforceCheckCompletion(Boolean.valueOf(item.getEnforceCheckCompletion()));
         }
+        if (item.getParallelApproval() != null) {
+            entity.setParallelApproval(Boolean.valueOf(item.getParallelApproval()));
+        }
         if (item.getCreatedAt() != null) {
             entity.setCreatedAt(TimestampUtils.parseTimestamp(item.getCreatedAt()));
         }
@@ -305,6 +308,7 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         item.setContractDuration(entity.getContractDuration());
         item.setRequiredCheckTypes(entity.getRequiredCheckTypes());
         item.setEnforceCheckCompletion(Boolean.toString(Boolean.TRUE.equals(entity.getEnforceCheckCompletion())));
+        item.setParallelApproval(Boolean.toString(Boolean.TRUE.equals(entity.getParallelApproval())));
         if (entity.getCreatedAt() != null) {
             item.setCreatedAt(entity.getCreatedAt().format(ISO_FMT));
         }

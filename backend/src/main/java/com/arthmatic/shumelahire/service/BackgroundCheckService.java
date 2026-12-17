@@ -3,6 +3,7 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.dto.VerificationSummaryDTO;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.BackgroundCheck;
+import com.arthmatic.shumelahire.entity.BackgroundCheckType;
 
 import java.util.List;
 import java.util.Map;
@@ -20,14 +21,14 @@ public interface BackgroundCheckService {
      * @param candidateIdNumber  South African ID number of the candidate
      * @param candidateName  full name of the candidate
      * @param candidateEmail  email address for consent/notification
-     * @param checkTypes  list of check type codes (e.g. "CRIMINAL_CHECK", "CREDIT_CHECK")
+     * @param checkTypes  the checks to run — a closed set, register #58
      * @param consentObtained  whether candidate consent was obtained
      * @param initiatedBy  the user ID initiating the check
      * @return the created BackgroundCheck entity
      */
     BackgroundCheck initiateCheck(String applicationId, String candidateIdNumber,
                                   String candidateName, String candidateEmail,
-                                  List<String> checkTypes, boolean consentObtained,
+                                  List<BackgroundCheckType> checkTypes, boolean consentObtained,
                                   String initiatedBy);
 
     /**

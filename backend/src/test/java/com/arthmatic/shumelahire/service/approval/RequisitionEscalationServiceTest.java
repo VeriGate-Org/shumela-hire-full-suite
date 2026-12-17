@@ -145,4 +145,23 @@ class RequisitionEscalationServiceTest {
         assertTrue(noTimestamp.getApprovalHistory().isEmpty());
         verify(requisitionRepository, never()).save(any());
     }
+
+    @Test
+    @DisplayName("register #49: a stale parallel-pending requisition escalates too, not only the serial executive stage")
+    void escalatesAStaleParallelPendingRequisition() {
+        Requisition stale = requisition("req-5", LocalDateTime.now().minusDays(5));
+        stale.setStatus(RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL);
+        when(requisitionRepository.findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL))
+                .thenReturn(List.of());
+        when(requisitionRepository.findByStatusOrderByCreatedAtDesc(
+                RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL))
+                .thenReturn(List.of(stale));
+        when(userRepository.findByRole(User.Role.HR_MANAGER)).thenReturn(List.of(hrManager("hr-1")));
+
+        service.escalateStalePendingExecutiveApprovals();
+
+        assertEquals(1, stale.getApprovalHistory().size());
+        assertEquals("ESCALATE", stale.getApprovalHistory().get(0).getAction());
+        verify(requisitionRepository).save(stale);
+    }
 }

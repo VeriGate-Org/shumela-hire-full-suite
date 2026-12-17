@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -62,9 +63,17 @@ public class RequisitionEscalationService {
     @Value("${shumelahire.requisition.executive-escalation-days:3}")
     private int escalationThresholdDays;
 
+    /**
+     * Also sweeps {@link RequisitionStatus#PENDING_HR_AND_EXECUTIVE_APPROVAL} (register #49) — a
+     * requisition sitting there has an open executive decision exactly as much as one in
+     * {@code PENDING_EXECUTIVE_APPROVAL} does, whether or not HR has already decided their side,
+     * and leaving it out would mean the parallel path never escalates at all.
+     */
     public void escalateStalePendingExecutiveApprovals() {
-        List<Requisition> pending = requisitionRepository
-                .findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL);
+        List<Requisition> pending = new ArrayList<>(requisitionRepository
+                .findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL));
+        pending.addAll(requisitionRepository
+                .findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL));
 
         LocalDateTime cutoff = LocalDateTime.now().minusDays(escalationThresholdDays);
         int escalated = 0;

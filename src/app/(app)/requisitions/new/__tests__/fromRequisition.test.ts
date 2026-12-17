@@ -60,4 +60,9 @@ describe('requisitionToFormData', () => {
     expect(mapped.occupationalLevel).toBe('Skilled Technical');
     expect(mapped.contractDuration).toBe('12 months');
   });
+
+  it('carries parallelApproval through, defaulting to false rather than undefined (register #49)', () => {
+    expect(requisitionToFormData(requisition({ parallelApproval: true })).parallelApproval).toBe(true);
+    expect(requisitionToFormData(requisition({ parallelApproval: undefined })).parallelApproval).toBe(false);
+  });
 });

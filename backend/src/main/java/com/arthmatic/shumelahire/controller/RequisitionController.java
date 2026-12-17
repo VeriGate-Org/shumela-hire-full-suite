@@ -95,7 +95,8 @@ public class RequisitionController {
                         requisition,
                         requisitionService.requiredChain(requisition),
                         requisitionService.routingRationale(requisition),
-                        requisitionService.pendingStage(requisition))))
+                        requisitionService.pendingStages(requisition),
+                        requisitionService.isParallel(requisition))))
                 .orElse(ResponseEntity.notFound().build());
     }
 

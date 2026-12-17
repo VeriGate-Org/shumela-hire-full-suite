@@ -21,5 +21,6 @@ export function requisitionToFormData(requisition: RequisitionData): Record<stri
     jobGrade: requisition.jobGrade,
     occupationalLevel: requisition.occupationalLevel,
     contractDuration: requisition.contractDuration,
+    parallelApproval: requisition.parallelApproval ?? false,
   };
 }

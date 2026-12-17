@@ -55,7 +55,7 @@ interface ApplicantData {
 
 interface Document {
   id: number;
-  type: 'CV' | 'SUPPORT';
+  type: 'CV' | 'SUPPORT' | 'ID_DOCUMENT';
   filename: string;
   fileSize: number;
   uploadedAt: string;
@@ -291,7 +291,7 @@ export default function ApplicantProfile({ applicantId, onSave, onBack }: Applic
     }
   };
   
-  const handleFileUpload = async (file: File, type: 'CV' | 'SUPPORT') => {
+  const handleFileUpload = async (file: File, type: 'CV' | 'SUPPORT' | 'ID_DOCUMENT') => {
     if (!applicantId) {
       toast('Please save the applicant profile first before uploading documents', 'info');
       return;
@@ -937,6 +937,25 @@ export default function ApplicantProfile({ applicantId, onSave, onBack }: Applic
                 className="w-full p-2 border border-border rounded-control"
               />
             </div>
+
+            <div>
+              {/* Register #58: previously an ID copy could only ever be filed as SUPPORT,
+                  indistinguishable from a qualification certificate or anything else non-CV — the
+                  exact distinction IDC's delinquent-register near-miss needs could not be made. */}
+              <label className="block text-sm font-medium text-foreground mb-2">
+                Upload ID Document
+              </label>
+              <input
+                type="file"
+                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleFileUpload(file, 'ID_DOCUMENT');
+                }}
+                disabled={uploading}
+                className="w-full p-2 border border-border rounded-control"
+              />
+            </div>
           </div>
           
           {/* Documents List */}
@@ -948,7 +967,11 @@ export default function ApplicantProfile({ applicantId, onSave, onBack }: Applic
                   <div key={doc.id} className="flex items-center justify-between p-3 bg-card rounded border">
                     <div className="flex items-center space-x-3">
                       <span className={`px-2 py-1 rounded text-xs font-medium ${
-                        doc.type === 'CV' ? 'bg-gold-100 text-gold-800' : 'bg-muted text-foreground'
+                        doc.type === 'CV'
+                          ? 'bg-gold-100 text-gold-800'
+                          : doc.type === 'ID_DOCUMENT'
+                            ? 'bg-blue-100 text-blue-800'
+                            : 'bg-muted text-foreground'
                       }`}>
                         {getEnumLabel('documentType', doc.type)}
                       </span>

@@ -2,12 +2,14 @@ package com.arthmatic.shumelahire.service;
 
 import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.entity.Requisition.RequisitionStatus;
+import com.arthmatic.shumelahire.entity.RequisitionApproval;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -74,7 +76,10 @@ public class DelegationMatrixService {
     }
 
     /**
-     * The stage a requisition is currently awaiting, or empty if it is not in an approval state.
+     * The stage a requisition is currently awaiting, or null if it is not in a single-stage
+     * approval state. Deliberately null (not one of the two) when both stages are open at once
+     * ({@link RequisitionStatus#PENDING_HR_AND_EXECUTIVE_APPROVAL}) — see {@link #pendingStages}
+     * for that case.
      */
     public ApprovalStage pendingStage(Requisition requisition) {
         if (requisition == null || requisition.getStatus() == null) {
@@ -85,6 +90,77 @@ public class DelegationMatrixService {
             case PENDING_EXECUTIVE_APPROVAL -> ApprovalStage.EXECUTIVE;
             default -> null;
         };
+    }
+
+    /**
+     * Every stage this requisition is currently awaiting a decision on — register item #49. Zero
+     * or one entry for every status that existed before parallel approval; two entries, minus
+     * whichever has already been decided this submission cycle, for
+     * {@link RequisitionStatus#PENDING_HR_AND_EXECUTIVE_APPROVAL}.
+     */
+    public List<ApprovalStage> pendingStages(Requisition requisition) {
+        if (requisition != null
+                && requisition.getStatus() == RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL) {
+            List<ApprovalStage> pending = new ArrayList<>();
+            if (!stageAlreadyDecidedThisCycle(requisition, ApprovalStage.HR_MANAGER)) {
+                pending.add(ApprovalStage.HR_MANAGER);
+            }
+            if (!stageAlreadyDecidedThisCycle(requisition, ApprovalStage.EXECUTIVE)) {
+                pending.add(ApprovalStage.EXECUTIVE);
+            }
+            return pending;
+        }
+        ApprovalStage single = pendingStage(requisition);
+        return single == null ? List.of() : List.of(single);
+    }
+
+    /**
+     * Whether, when both stages are required, they are sought concurrently rather than one after
+     * the other. False whenever only one stage is required at all — a solo HR approval has nothing
+     * to be parallel with.
+     */
+    public boolean isParallel(Requisition requisition) {
+        return requisition != null
+                && Boolean.TRUE.equals(requisition.getParallelApproval())
+                && requiredChain(requisition).size() > 1;
+    }
+
+    /**
+     * The status a requisition takes on submission: the combined parallel status when both stages
+     * are required and configured to run concurrently, otherwise the first stage of the chain —
+     * unchanged from before parallel approval existed.
+     */
+    public RequisitionStatus statusForStart(Requisition requisition) {
+        if (isParallel(requisition)) {
+            return RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL;
+        }
+        return statusForStage(requiredChain(requisition).get(0));
+    }
+
+    /**
+     * Has this stage already recorded an {@code APPROVE} since the requisition's most recent
+     * {@code SUBMIT}? Used only for the parallel case: with both stages open at once, approving one
+     * must not re-approve, or forget, the other's already-recorded decision.
+     *
+     * <p>Scans backward and stops at the nearest {@code SUBMIT} — the boundary of the current
+     * submission cycle — rather than the whole history, so an approval from a prior cycle (after a
+     * rejection and a hypothetical resubmission) is never mistaken for this one's.</p>
+     */
+    public boolean stageAlreadyDecidedThisCycle(Requisition requisition, ApprovalStage stage) {
+        List<RequisitionApproval> history = requisition == null ? null : requisition.getApprovalHistory();
+        if (history == null) {
+            return false;
+        }
+        for (int i = history.size() - 1; i >= 0; i--) {
+            RequisitionApproval entry = history.get(i);
+            if ("SUBMIT".equals(entry.getAction())) {
+                break;
+            }
+            if ("APPROVE".equals(entry.getAction()) && stage.name().equals(entry.getRole())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

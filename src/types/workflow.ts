@@ -4,6 +4,8 @@ export enum RequisitionStatus {
   PENDING_HR_APPROVAL = 'PENDING_HR_APPROVAL',
   PENDING_HIRING_MANAGER_APPROVAL = 'PENDING_HIRING_MANAGER_APPROVAL',
   PENDING_EXECUTIVE_APPROVAL = 'PENDING_EXECUTIVE_APPROVAL',
+  /** Both HR and Executive approval open at once — register item #49's parallel-approval toggle. */
+  PENDING_HR_AND_EXECUTIVE_APPROVAL = 'PENDING_HR_AND_EXECUTIVE_APPROVAL',
   APPROVED = 'APPROVED',
   REJECTED = 'REJECTED'
 }
@@ -59,6 +61,8 @@ export interface RequisitionData {
   /** JSON array of check-type codes — the API stores it as a string. */
   requiredCheckTypes?: string;
   enforceCheckCompletion?: boolean;
+  /** When both HR and Executive approval are required, seek them concurrently — register #49. */
+  parallelApproval?: boolean;
 }
 
 export interface ApprovalHistoryEntry {

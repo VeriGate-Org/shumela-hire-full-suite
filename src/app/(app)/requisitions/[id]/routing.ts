@@ -9,6 +9,10 @@ export interface RequisitionRouting {
   escalated: boolean;
   measuredValue?: number | null;
   currentStage?: string | null;
+  /** Every stage currently awaiting a decision — one, or two while parallel approval is open (#49). */
+  currentStages?: string[];
+  /** Whether, when both stages are required, they are open concurrently rather than serially. */
+  parallel?: boolean;
 }
 
 /**
@@ -115,6 +119,13 @@ export function buildStages(
 
   const chain = routing?.chain ?? inferChainFromSteps(steps);
 
+  // Stages currently awaiting a decision. Falls back to the single `currentStage` for a routing
+  // response from before register #49 added `currentStages` — never both pending, so a one-item
+  // array loses nothing in that case. Two entries here is what lets the parallel stage (#49) render
+  // as two concurrently-open cards instead of a single ladder rung.
+  const currentStages: string[] =
+    routing?.currentStages ?? (routing?.currentStage ? [routing.currentStage] : []);
+
   // Walk the chain and the decisions together: stage N was entered when decision N-1 landed.
   let enteredAt: string | Date | undefined = submittedAt ?? raisedAt;
 
@@ -134,11 +145,14 @@ export function buildStages(
       return stage;
     }
 
-    if (stageName === routing?.currentStage) {
+    if (currentStages.includes(stageName)) {
       return {
         name: label,
         state: 'current',
-        actor: 'Awaiting a decision',
+        actor:
+          routing?.parallel && currentStages.length > 1
+            ? 'Awaiting a decision (parallel)'
+            : 'Awaiting a decision',
         when: enteredAt ? `since ${formatDate(new Date(enteredAt))}` : undefined,
         days: daysBetween(enteredAt, now),
       };
@@ -187,7 +201,10 @@ export function decisionFor(
     case RequisitionStatus.REJECTED:
       return { ask: 'Rejected — not cleared for advertising.', tone: 'stopped' };
     default: {
-      const stage = routing?.currentStage ? stageLabel(routing.currentStage) : 'approval';
+      const stages = routing?.currentStages ?? (routing?.currentStage ? [routing.currentStage] : []);
+      const stage = stages.length > 0
+        ? stages.map(stageLabel).join(' and ')
+        : 'approval';
       const waited =
         typeof waitingDays === 'number' && waitingDays > 0
           ? ` It has been waiting ${waitingDays} ${waitingDays === 1 ? 'day' : 'days'}.`

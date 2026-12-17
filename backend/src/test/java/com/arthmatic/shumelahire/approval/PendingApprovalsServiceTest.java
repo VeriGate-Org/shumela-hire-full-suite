@@ -285,4 +285,23 @@ class PendingApprovalsServiceTest {
         assertEquals(1, result.getTotal(), "an executive-stage requisition must not be missed");
         assertEquals("PENDING_EXECUTIVE_APPROVAL", result.getItems().get(0).getStage());
     }
+
+    @Test
+    @DisplayName("Register #49: a parallel-pending requisition contributes two items, one per stage")
+    void parallelPendingRequisitionContributesTwoItems() {
+        when(requisitionRepository.findByStatusOrderByCreatedAtDesc(
+                RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL))
+                .thenReturn(List.of(requisition("r3", "Risk Manager",
+                        new BigDecimal("1100000"), LocalDateTime.now())));
+
+        PendingApprovalsResult result = service.pendingFor(viewer);
+
+        assertEquals(2, result.getTotal(),
+                "both HR and Executive owe a decision on this one requisition");
+        List<String> stages = result.getItems().stream().map(PendingApproval::getStage).toList();
+        assertTrue(stages.contains("HR_MANAGER"));
+        assertTrue(stages.contains("EXECUTIVE"));
+        // Both items describe the same requisition.
+        assertTrue(result.getItems().stream().allMatch(item -> "r3".equals(item.getId())));
+    }
 }

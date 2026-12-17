@@ -43,6 +43,8 @@ interface RequisitionFormData {
   /** JSON array of check-type codes — the API stores it as a string. */
   requiredCheckTypes: string;
   enforceCheckCompletion: boolean;
+  /** When both HR and Executive approval are required, seek them concurrently — register #49. */
+  parallelApproval: boolean;
 }
 
 interface FormErrors {
@@ -100,6 +102,7 @@ const DEFAULT_REQUISITION_DATA: RequisitionFormData = {
   contractDuration: undefined,
   requiredCheckTypes: '[]',
   enforceCheckCompletion: false,
+  parallelApproval: false,
 };
 
 const RequisitionForm: React.FC<RequisitionFormProps> = ({
@@ -136,6 +139,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     contractDuration: initialData.contractDuration || undefined,
     requiredCheckTypes: initialData.requiredCheckTypes || '[]',
     enforceCheckCompletion: initialData.enforceCheckCompletion || false,
+    parallelApproval: initialData.parallelApproval || false,
   });
 
   const isEditMode = !!requisitionId;
@@ -592,6 +596,27 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
           )}
         </select>
       </div>
+
+      <label className="flex items-start gap-2.5 cursor-pointer">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={formData.parallelApproval}
+          onChange={(e) =>
+            setFormData((prev) => ({ ...prev, parallelApproval: e.target.checked }))
+          }
+          aria-label="Seek HR and Executive approval in parallel, when both are required"
+        />
+        <span>
+          <span className="block text-sm font-medium text-gray-900">
+            Seek HR and Executive approval in parallel
+          </span>
+          <span className="block text-xs text-gray-500 mt-0.5">
+            Only matters if the band ends up requiring both. Off (default) means HR clears first,
+            then Executive. On means both are asked at once, and either rejecting stops it.
+          </span>
+        </span>
+      </label>
     </div>
   );
 
