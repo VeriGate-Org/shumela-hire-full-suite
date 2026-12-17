@@ -11,6 +11,7 @@ import com.arthmatic.shumelahire.repository.LeaveTypeDataRepository;
 import com.arthmatic.shumelahire.repository.UserDataRepository;
 import com.arthmatic.shumelahire.service.AuditLogService;
 import com.arthmatic.shumelahire.service.NotificationService;
+import com.arthmatic.shumelahire.service.common.WorkingDayCalculator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +22,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -53,7 +53,7 @@ public class LeaveRequestService {
     private LeaveBalanceService leaveBalanceService;
 
     @Autowired
-    private PublicHolidayService publicHolidayService;
+    private WorkingDayCalculator workingDayCalculator;
 
     @Autowired
     private NotificationService notificationService;
@@ -385,16 +385,6 @@ public class LeaveRequestService {
     }
 
     public BigDecimal calculateWorkingDays(LocalDate startDate, LocalDate endDate) {
-        BigDecimal workingDays = BigDecimal.ZERO;
-        LocalDate current = startDate;
-        while (!current.isAfter(endDate)) {
-            if (current.getDayOfWeek() != DayOfWeek.SATURDAY
-                    && current.getDayOfWeek() != DayOfWeek.SUNDAY
-                    && !publicHolidayService.isPublicHoliday(current)) {
-                workingDays = workingDays.add(BigDecimal.ONE);
-            }
-            current = current.plusDays(1);
-        }
-        return workingDays;
+        return BigDecimal.valueOf(workingDayCalculator.workingDaysBetween(startDate, endDate));
     }
 }

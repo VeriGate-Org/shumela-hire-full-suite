@@ -45,6 +45,8 @@ interface RequisitionFormData {
   enforceCheckCompletion: boolean;
   /** When both HR and Executive approval are required, seek them concurrently — register #49. */
   parallelApproval: boolean;
+  /** Working days allowed from approval to all positions filled — register #40. Defaults to 45. */
+  timeToHireTargetWorkingDays: number;
 }
 
 interface FormErrors {
@@ -103,6 +105,7 @@ const DEFAULT_REQUISITION_DATA: RequisitionFormData = {
   requiredCheckTypes: '[]',
   enforceCheckCompletion: false,
   parallelApproval: false,
+  timeToHireTargetWorkingDays: 45,
 };
 
 const RequisitionForm: React.FC<RequisitionFormProps> = ({
@@ -140,6 +143,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     requiredCheckTypes: initialData.requiredCheckTypes || '[]',
     enforceCheckCompletion: initialData.enforceCheckCompletion || false,
     parallelApproval: initialData.parallelApproval || false,
+    timeToHireTargetWorkingDays: initialData.timeToHireTargetWorkingDays ?? 45,
   });
 
   const isEditMode = !!requisitionId;
@@ -617,6 +621,31 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
           </span>
         </span>
       </label>
+
+      <div>
+        <label htmlFor="timeToHireTargetWorkingDays" className={labelClass}>
+          Time-to-hire target (working days)
+        </label>
+        <input
+          type="number"
+          id="timeToHireTargetWorkingDays"
+          name="timeToHireTargetWorkingDays"
+          value={formData.timeToHireTargetWorkingDays}
+          onChange={(e) =>
+            setFormData((prev) => ({
+              ...prev,
+              timeToHireTargetWorkingDays: e.target.value === '' ? 45 : Number(e.target.value),
+            }))
+          }
+          min="1"
+          step="1"
+          className={inputClass}
+        />
+        <p className="mt-1 text-xs text-gray-500">
+          Working days from approval to every position being filled. Defaults to 45; change it for
+          a role that needs longer.
+        </p>
+      </div>
     </div>
   );
 

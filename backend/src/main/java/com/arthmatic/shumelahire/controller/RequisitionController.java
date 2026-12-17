@@ -32,6 +32,9 @@ public class RequisitionController {
     private RequisitionService requisitionService;
 
     @Autowired
+    private com.arthmatic.shumelahire.service.kpi.TimeToHireKpiService timeToHireKpiService;
+
+    @Autowired
     private UserDataRepository userRepository;
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -77,6 +80,17 @@ public class RequisitionController {
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<RequisitionSummaryResponse> summary() {
         return ResponseEntity.ok(requisitionService.summary());
+    }
+
+    /**
+     * The four-bucket time-to-hire dashboard — register #40. Declared before {@code /{id}} for the
+     * same reason {@code /summary} is: Spring resolves the literal path first regardless, but the
+     * ordering makes that obvious to a reader.
+     */
+    @GetMapping("/kpi-summary")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    public ResponseEntity<com.arthmatic.shumelahire.dto.TimeToHireKpiSummaryResponse> kpiSummary() {
+        return ResponseEntity.ok(timeToHireKpiService.summary());
     }
 
     /**
@@ -177,6 +191,21 @@ public class RequisitionController {
     public ResponseEntity<Requisition> submit(Authentication authentication, @PathVariable String id) {
         return ResponseEntity.ok(requisitionService.submit(
                 id, actorResolver.userId(authentication).orElse(null), actorResolver.userName(authentication)));
+    }
+
+    /**
+     * Mark every position raised from this requisition as filled — register #40. Manual action
+     * (Phase 1): there is no automatic derivation from job postings/accepted offers yet.
+     */
+    @PostMapping("/{id}/mark-filled")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    public ResponseEntity<?> markFilled(Authentication authentication, @PathVariable String id) {
+        try {
+            return ResponseEntity.ok(requisitionService.markFilled(
+                    id, actorResolver.userId(authentication).orElse(null)));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
     @PostMapping("/{id}/approve")

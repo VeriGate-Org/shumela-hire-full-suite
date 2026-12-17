@@ -27,6 +27,7 @@ import {
   waitingOn,
 } from './queue';
 import { DocumentTextIcon } from '@heroicons/react/24/outline';
+import TimeToHireKpiDashboard from '@/components/requisitions/TimeToHireKpiDashboard';
 
 const PAGE_SIZE = 20;
 
@@ -220,6 +221,8 @@ export default function RequisitionsPage() {
           the counts are simply not shown rather than being estimated from this page.
         </p>
       )}
+
+      <TimeToHireKpiDashboard />
 
       <section className="mt-3.5 overflow-hidden rounded-card border border-border bg-card shadow-[var(--shadow-sm)]">
         <FilterChips

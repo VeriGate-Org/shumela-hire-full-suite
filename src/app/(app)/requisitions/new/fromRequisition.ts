@@ -22,5 +22,6 @@ export function requisitionToFormData(requisition: RequisitionData): Record<stri
     occupationalLevel: requisition.occupationalLevel,
     contractDuration: requisition.contractDuration,
     parallelApproval: requisition.parallelApproval ?? false,
+    timeToHireTargetWorkingDays: requisition.timeToHireTargetWorkingDays ?? 45,
   };
 }

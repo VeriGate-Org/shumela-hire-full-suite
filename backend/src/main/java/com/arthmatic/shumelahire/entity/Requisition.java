@@ -87,6 +87,28 @@ public class Requisition extends TenantAwareEntity {
      */
     private Boolean parallelApproval = false;
 
+    /**
+     * Working days allowed from approval to every position being filled — register item #40.
+     * Set at creation (defaulting to 45) and editable like any other DRAFT field; carried as-is
+     * from then on, not resolved from a role-type/config lookup. {@code null} means no KPI target
+     * applies (e.g. a requisition from before this field existed).
+     */
+    private Integer timeToHireTargetWorkingDays = 45;
+
+    /**
+     * When this requisition first entered {@link RequisitionStatus#APPROVED} — the KPI clock's
+     * start, per the register's own framing ("job-approval to all positions filled"). Deliberately
+     * not {@code updatedAt}: that field moves on edits made after approval (e.g.
+     * {@code updateVerificationRequirements()}), which would silently restart the clock.
+     */
+    private LocalDateTime approvedAt;
+
+    /** When {@link com.arthmatic.shumelahire.service.RequisitionService#markFilled} was called. */
+    private LocalDateTime filledAt;
+
+    /** Set once the day-30 KPI warning has fired, so the sweep that sets it never fires twice. */
+    private LocalDateTime kpiWarningIssuedAt;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     private LocalDateTime updatedAt = LocalDateTime.now();
@@ -185,6 +207,18 @@ public class Requisition extends TenantAwareEntity {
 
     public Boolean getParallelApproval() { return parallelApproval; }
     public void setParallelApproval(Boolean parallelApproval) { this.parallelApproval = parallelApproval; }
+
+    public Integer getTimeToHireTargetWorkingDays() { return timeToHireTargetWorkingDays; }
+    public void setTimeToHireTargetWorkingDays(Integer timeToHireTargetWorkingDays) { this.timeToHireTargetWorkingDays = timeToHireTargetWorkingDays; }
+
+    public LocalDateTime getApprovedAt() { return approvedAt; }
+    public void setApprovedAt(LocalDateTime approvedAt) { this.approvedAt = approvedAt; }
+
+    public LocalDateTime getFilledAt() { return filledAt; }
+    public void setFilledAt(LocalDateTime filledAt) { this.filledAt = filledAt; }
+
+    public LocalDateTime getKpiWarningIssuedAt() { return kpiWarningIssuedAt; }
+    public void setKpiWarningIssuedAt(LocalDateTime kpiWarningIssuedAt) { this.kpiWarningIssuedAt = kpiWarningIssuedAt; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
