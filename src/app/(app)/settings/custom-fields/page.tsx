@@ -6,22 +6,24 @@ import IdentityBand from '@/components/record/IdentityBand';
 import { FeatureGate } from '@/components/FeatureGate';
 import { useAuth } from '@/contexts/AuthContext';
 import { customFieldService, CustomField } from '@/services/customFieldService';
+import { formatEnumValue } from '@/utils/enumLabels';
 import {
   PlusIcon,
   PencilIcon,
   TrashIcon,
   AdjustmentsHorizontalIcon,
   UserIcon,
-  BriefcaseIcon,
   DocumentTextIcon,
-  UserGroupIcon,
+  CalendarIcon,
   TableCellsIcon,
   CheckCircleIcon,
   Squares2X2Icon,
   CheckIcon,
 } from '@heroicons/react/24/outline';
 
-const ENTITY_TYPES = ['EMPLOYEE', 'JOB', 'APPLICATION', 'INTERVIEW'] as const;
+// Must match the backend's CustomFieldEntityType enum exactly — selecting a tab with no
+// backend counterpart errors on load (register item #51).
+const ENTITY_TYPES = ['EMPLOYEE', 'EMPLOYEE_DOCUMENT', 'EMPLOYMENT_EVENT'] as const;
 type EntityType = (typeof ENTITY_TYPES)[number];
 
 const FIELD_TYPES = ['TEXT', 'NUMBER', 'DATE', 'SELECT', 'BOOLEAN', 'TEXTAREA'] as const;
@@ -40,9 +42,8 @@ const emptyForm = {
 /* ===== Entity tab icon map ===== */
 const ENTITY_ICONS: Record<EntityType, React.ComponentType<React.SVGProps<SVGSVGElement>>> = {
   EMPLOYEE: UserIcon,
-  JOB: BriefcaseIcon,
-  APPLICATION: DocumentTextIcon,
-  INTERVIEW: UserGroupIcon,
+  EMPLOYEE_DOCUMENT: DocumentTextIcon,
+  EMPLOYMENT_EVENT: CalendarIcon,
 };
 
 /* ===== Type badge color map using design system tokens ===== */
@@ -317,7 +318,7 @@ export default function CustomFieldsPage() {
                   }`}
                 >
                   <Icon className="w-[18px] h-[18px]" />
-                  {entityType.charAt(0) + entityType.slice(1).toLowerCase()}
+                  {formatEnumValue(entityType)}
                   {count !== null && (
                     <span
                       className={`text-[0.6875rem] font-bold px-2 py-0.5 rounded-button leading-tight ${
@@ -402,7 +403,7 @@ export default function CustomFieldsPage() {
                 >
                   {ENTITY_TYPES.map((et) => (
                     <option key={et} value={et}>
-                      {et.charAt(0) + et.slice(1).toLowerCase()}
+                      {formatEnumValue(et)}
                     </option>
                   ))}
                 </select>
