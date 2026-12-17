@@ -146,6 +146,21 @@ export function getAllowedTransitions(
 }
 
 /**
+ * Whether a resend or forward is available on a requisition's current pending stage.
+ *
+ * <p>Kept separate from {@link getAllowedTransitions}: resend and forward never change status,
+ * they only ever act on whichever stage is currently pending, so they do not fit the from/to
+ * transition model the rest of the workflow definition is built on.</p>
+ */
+export function canResendOrForward(status: RequisitionStatus, userRole: ApprovalRole): boolean {
+  const isPendingStage =
+    status === RequisitionStatus.PENDING_HR_APPROVAL ||
+    status === RequisitionStatus.PENDING_EXECUTIVE_APPROVAL;
+  return isPendingStage &&
+    [ApprovalRole.HR, ApprovalRole.HIRING_MANAGER, ApprovalRole.EXECUTIVE].includes(userRole);
+}
+
+/**
  * Validate if transition is allowed
  */
 export function isTransitionAllowed(

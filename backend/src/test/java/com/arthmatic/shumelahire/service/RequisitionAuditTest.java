@@ -3,6 +3,7 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.entity.Requisition.RequisitionStatus;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
+import com.arthmatic.shumelahire.repository.UserDataRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,12 @@ class RequisitionAuditTest {
     @Mock
     private AuditLogService auditLogService;
 
+    @Mock
+    private UserDataRepository userRepository;
+
+    @Mock
+    private NotificationService notificationService;
+
     private RequisitionService service;
 
     @BeforeEach
@@ -62,6 +69,9 @@ class RequisitionAuditTest {
         ReflectionTestUtils.setField(service, "requisitionRepository", requisitionRepository);
         ReflectionTestUtils.setField(service, "auditLogService", auditLogService);
         ReflectionTestUtils.setField(service, "htmlSanitizerService", new HtmlSanitizerService());
+        ReflectionTestUtils.setField(service, "userRepository", userRepository);
+        ReflectionTestUtils.setField(service, "notificationService", notificationService);
+        when(userRepository.findByRole(any())).thenReturn(java.util.List.of());
         // The real delegation matrix, not a mock: the routing rationale it produces is the
         // governance content of the submit entry, and a stub would assert nothing about it.
         ReflectionTestUtils.setField(service, "delegationMatrixService",

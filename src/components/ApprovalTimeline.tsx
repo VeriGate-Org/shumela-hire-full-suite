@@ -6,7 +6,8 @@ import { CheckCircleIcon, XCircleIcon, ClockIcon } from '@heroicons/react/24/sol
 export interface ApprovalStep {
   role: string;
   approverName: string;
-  status: 'approved' | 'rejected' | 'pending';
+  /** 'info' is a non-decision event — a resend or forward — not an approve/reject/pending state. */
+  status: 'approved' | 'rejected' | 'pending' | 'info';
   timestamp?: string;
   comment?: string;
 }
@@ -25,6 +26,8 @@ const ApprovalTimeline: React.FC<ApprovalTimelineProps> = ({ steps, className = 
         return <XCircleIcon className="w-6 h-6 text-red-500" />;
       case 'pending':
         return <ClockIcon className="w-6 h-6 text-gray-400" />;
+      case 'info':
+        return <ClockIcon className="w-6 h-6 text-blue-400" />;
       default:
         return <ClockIcon className="w-6 h-6 text-gray-400" />;
     }
@@ -38,6 +41,8 @@ const ApprovalTimeline: React.FC<ApprovalTimelineProps> = ({ steps, className = 
         return 'text-red-600 bg-red-50';
       case 'pending':
         return 'text-gray-500 bg-gray-50';
+      case 'info':
+        return 'text-blue-600 bg-blue-50';
       default:
         return 'text-gray-500 bg-gray-50';
     }

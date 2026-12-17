@@ -56,6 +56,10 @@ public class Interview extends TenantAwareEntity {
 
     private String additionalInterviewers;
 
+    /** Pointer into the document library (register #56) — always-latest, not pinned: a new
+     *  version uploaded against this id is picked up on next view. */
+    private String interviewGuideDocumentId;
+
     private String feedback;
 
     private Integer rating;
@@ -323,6 +327,9 @@ public class Interview extends TenantAwareEntity {
 
     public String getAdditionalInterviewers() { return additionalInterviewers; }
     public void setAdditionalInterviewers(String additionalInterviewers) { this.additionalInterviewers = additionalInterviewers; }
+
+    public String getInterviewGuideDocumentId() { return interviewGuideDocumentId; }
+    public void setInterviewGuideDocumentId(String interviewGuideDocumentId) { this.interviewGuideDocumentId = interviewGuideDocumentId; }
 
     public String getFeedback() { return feedback; }
     public void setFeedback(String feedback) { this.feedback = feedback; }

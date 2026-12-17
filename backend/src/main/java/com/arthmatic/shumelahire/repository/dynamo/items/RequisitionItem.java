@@ -47,6 +47,7 @@ public class RequisitionItem {
     private String status;
     private String createdBy;
     private String hiringManagerId;
+    private String pendingApproverId;
     private String jobProfileDocumentKey;
     private String jobProfileDocumentFilename;
     private String jobProfileId;
@@ -149,6 +150,9 @@ public class RequisitionItem {
 
     public String getHiringManagerId() { return hiringManagerId; }
     public void setHiringManagerId(String hiringManagerId) { this.hiringManagerId = hiringManagerId; }
+
+    public String getPendingApproverId() { return pendingApproverId; }
+    public void setPendingApproverId(String pendingApproverId) { this.pendingApproverId = pendingApproverId; }
 
     public String getJobProfileDocumentKey() { return jobProfileDocumentKey; }
     public void setJobProfileDocumentKey(String jobProfileDocumentKey) { this.jobProfileDocumentKey = jobProfileDocumentKey; }
