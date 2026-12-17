@@ -144,7 +144,9 @@ test.describe('Requisition audit trail', () => {
     await stubApi(page, { status: 200, body: [] });
     await openAuditLog(page);
 
-    await expect(page.getByText(/No audit logs found for this requisition/i)).toBeVisible();
+    // Register #53: AuditLogViewer was generalized to any entity type (not just requisitions),
+    // and its empty-state copy with it — "this record" now covers every caller, this one included.
+    await expect(page.getByText(/No audit logs found for this record/i)).toBeVisible();
   });
 
   test('a refusal is reported as a refusal', async ({ page }) => {
