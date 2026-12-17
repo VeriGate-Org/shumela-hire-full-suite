@@ -57,6 +57,13 @@ public interface ScreeningAnswerDataRepository {
     /** Find valid answers for a job posting. */
     List<ScreeningAnswer> findValidAnswersByJobPostingId(String jobPostingId);
 
+    /**
+     * Every answer for a job posting, valid or not — register #44's export needs to show a
+     * recruiter exactly what each candidate answered, including a missing-required or
+     * malformed-format answer, not just the subset that already passed format validation.
+     */
+    List<ScreeningAnswer> findByJobPostingId(String jobPostingId);
+
     /** Delete all answers for an application. */
     void deleteByApplicationId(String applicationId);
 

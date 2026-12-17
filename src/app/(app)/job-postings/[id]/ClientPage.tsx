@@ -23,6 +23,7 @@ import {
   shortDate,
 } from '@/components/job-postings/workflow';
 import { viewsCaveat } from '@/components/job-postings/views';
+import { screeningService } from '@/services/screeningService';
 
 /**
  * The approval and publishing record of one job advert.
@@ -83,6 +84,7 @@ export default function JobPostingWorkflowPage() {
   const [notFound, setNotFound] = useState(false);
   const [acting, setActing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(async () => {
     if (!postingId || postingId === '_') return;
@@ -153,6 +155,20 @@ export default function JobPostingWorkflowPage() {
     },
     [postingId, load],
   );
+
+  /** Register #44: every candidate's screening answers for this posting, as a CSV. */
+  const handleExportAnswers = useCallback(async () => {
+    if (!postingId) return;
+    setExporting(true);
+    setProblem(null);
+    try {
+      await screeningService.downloadAnswersCsv(postingId);
+    } catch {
+      setProblem('The screening-answers export could not be downloaded.');
+    } finally {
+      setExporting(false);
+    }
+  }, [postingId]);
 
   const stages = useMemo(() => (posting ? buildStages(posting) : []), [posting]);
   const checks = useMemo(() => (posting ? checkTypes(posting) : []), [posting]);
@@ -356,6 +372,23 @@ export default function JobPostingWorkflowPage() {
             </div>
           </section>
         )}
+
+        <section aria-label="Screening answers" className="enterprise-card">
+          <div className="flex items-center justify-between gap-3 px-5 py-4 flex-wrap">
+            <div>
+              <h2 className="text-[0.8125rem] font-extrabold tracking-[-0.01em] text-foreground">
+                Screening answers
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Every candidate&apos;s screening-question answers for this posting, as a CSV — filter
+                it in a spreadsheet against whichever criteria are mandatory.
+              </p>
+            </div>
+            <SecondaryAction disabled={exporting} onClick={() => void handleExportAnswers()}>
+              {exporting ? 'Exporting…' : 'Export Answers (CSV)'}
+            </SecondaryAction>
+          </div>
+        </section>
 
         <section aria-label="What is being advertised" className="enterprise-card">
           <div className="flex items-baseline justify-between gap-3 px-5 py-4 border-b border-border flex-wrap">
