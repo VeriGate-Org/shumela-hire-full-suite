@@ -58,6 +58,10 @@ public class RequisitionItem {
     private String requiredCheckTypes;
     private String enforceCheckCompletion;
     private String parallelApproval;
+    private String timeToHireTargetWorkingDays;
+    private String approvedAt;
+    private String filledAt;
+    private String kpiWarningIssuedAt;
     private String createdAt;
     private String updatedAt;
     /** Approval chain history, serialised as JSON. Null on records predating delegation routing. */
@@ -184,6 +188,18 @@ public class RequisitionItem {
 
     public String getParallelApproval() { return parallelApproval; }
     public void setParallelApproval(String parallelApproval) { this.parallelApproval = parallelApproval; }
+
+    public String getTimeToHireTargetWorkingDays() { return timeToHireTargetWorkingDays; }
+    public void setTimeToHireTargetWorkingDays(String timeToHireTargetWorkingDays) { this.timeToHireTargetWorkingDays = timeToHireTargetWorkingDays; }
+
+    public String getApprovedAt() { return approvedAt; }
+    public void setApprovedAt(String approvedAt) { this.approvedAt = approvedAt; }
+
+    public String getFilledAt() { return filledAt; }
+    public void setFilledAt(String filledAt) { this.filledAt = filledAt; }
+
+    public String getKpiWarningIssuedAt() { return kpiWarningIssuedAt; }
+    public void setKpiWarningIssuedAt(String kpiWarningIssuedAt) { this.kpiWarningIssuedAt = kpiWarningIssuedAt; }
 
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }

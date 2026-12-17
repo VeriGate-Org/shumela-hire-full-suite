@@ -1,4 +1,4 @@
-import { EligibleApprover, RequisitionData, RequisitionStatus } from '../types/workflow';
+import { EligibleApprover, RequisitionData, RequisitionStatus, TimeToHireKpiSummary } from '../types/workflow';
 import { apiFetch, refusalMessage } from '@/lib/api-fetch';
 
 /**
@@ -121,6 +121,21 @@ class RequisitionService {
     if (!response.ok) throw new Error(await refusalMessage(response));
     const result = await response.json();
     return result.data || result;
+  }
+
+  /** Mark every position raised from this requisition as filled — register #40. */
+  async markFilled(id: string): Promise<RequisitionData> {
+    const response = await apiFetch(`/api/requisitions/${id}/mark-filled`, { method: 'POST' });
+    if (!response.ok) throw new Error(await refusalMessage(response));
+    const result = await response.json();
+    return result.data || result;
+  }
+
+  /** The four-bucket time-to-hire dashboard — register #40. */
+  async getKpiSummary(): Promise<TimeToHireKpiSummary> {
+    const response = await apiFetch('/api/requisitions/kpi-summary');
+    if (!response.ok) throw new Error(await refusalMessage(response));
+    return await response.json();
   }
 }
 

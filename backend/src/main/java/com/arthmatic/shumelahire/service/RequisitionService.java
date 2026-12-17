@@ -159,6 +159,8 @@ public class RequisitionService {
         addChange(changes, "occupational level", existing.getOccupationalLevel(), updated.getOccupationalLevel());
         addChange(changes, "contract duration", existing.getContractDuration(), updated.getContractDuration());
         addChange(changes, "parallel approval", existing.getParallelApproval(), updated.getParallelApproval());
+        addChange(changes, "time-to-hire target (working days)",
+                existing.getTimeToHireTargetWorkingDays(), updated.getTimeToHireTargetWorkingDays());
 
         existing.setJobTitle(updated.getJobTitle());
         existing.setDepartment(updated.getDepartment());
@@ -177,6 +179,7 @@ public class RequisitionService {
         existing.setOccupationalLevel(updated.getOccupationalLevel());
         existing.setContractDuration(updated.getContractDuration());
         existing.setParallelApproval(updated.getParallelApproval());
+        existing.setTimeToHireTargetWorkingDays(updated.getTimeToHireTargetWorkingDays());
 
         Requisition saved = requisitionRepository.save(existing);
 
@@ -414,6 +417,7 @@ public class RequisitionService {
         req.setPendingApproverId(null);
         req.recordApproval(new RequisitionApproval(
                 stage.name(), "APPROVE", actorUserId, actorName, comment));
+        stampApprovedAtIfNeeded(req);
 
         logger.info("Requisition {} approved at stage {} -> {}", id, stage, req.getStatus());
         Requisition saved = requisitionRepository.save(req);
@@ -490,6 +494,7 @@ public class RequisitionService {
             // Otherwise the requisition stays PENDING_HR_AND_EXECUTIVE_APPROVAL, still waiting on
             // whichever of the two has not yet decided.
         }
+        stampApprovedAtIfNeeded(req);
 
         logger.info("Requisition {} approved (parallel) by stage {} -> {}", req.getId(), stage, req.getStatus());
         Requisition saved = requisitionRepository.save(req);
@@ -541,6 +546,46 @@ public class RequisitionService {
                     default -> null;
                 })
                 .orElse(null);
+    }
+
+    /**
+     * Stamps the KPI clock's start — register #40 — the moment this requisition first enters
+     * {@code APPROVED}. Guarded by {@code approvedAt == null} rather than the status transition
+     * alone, because both call sites (serial and parallel approval) may call this after a save
+     * that does not actually change status (e.g. one side of a parallel pair approving while the
+     * other is still pending) — in that case the status is not yet {@code APPROVED} and nothing
+     * happens, which is correct.
+     */
+    private void stampApprovedAtIfNeeded(Requisition req) {
+        if (req.getStatus() == RequisitionStatus.APPROVED && req.getApprovedAt() == null) {
+            req.setApprovedAt(LocalDateTime.now());
+        }
+    }
+
+    /**
+     * Records that every position raised from this requisition has been filled — register #40.
+     * Manual action (Phase 1, per the plan's recommendation): nothing in this codebase yet
+     * aggregates job postings and accepted offers into a single filled/not-filled state, so this
+     * is the honest buildable first pass rather than an automatic derivation.
+     */
+    public Requisition markFilled(String id, String actorUserId) {
+        Requisition req = requisitionRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Requisition not found: " + id));
+
+        if (req.getStatus() != RequisitionStatus.APPROVED) {
+            throw new IllegalStateException(
+                    "Only an approved requisition can be marked filled (status: " + req.getStatus() + ")");
+        }
+        if (req.getFilledAt() != null) {
+            throw new IllegalStateException("Requisition " + id + " is already marked filled");
+        }
+
+        req.setFilledAt(LocalDateTime.now());
+        Requisition saved = requisitionRepository.save(req);
+
+        audit(actorUserId, "REQUISITION_FILLED", id,
+                String.format("%s (%s) marked filled", saved.getJobTitle(), saved.getDepartment()));
+        return saved;
     }
 
     /**

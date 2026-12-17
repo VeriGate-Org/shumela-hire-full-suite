@@ -165,6 +165,18 @@ export default function RequisitionDetailPage() {
     }
   };
 
+  const handleMarkFilled = async () => {
+    if (!requisition) return;
+    if (!window.confirm('Mark every position from this requisition as filled?')) return;
+    try {
+      await requisitionService.markFilled(requisition.id);
+      await fetchRequisitionDetails();
+      toast('Requisition marked filled', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to mark the requisition filled', 'error');
+    }
+  };
+
   if (loading) {
     return (
       <PageWrapper>
@@ -213,6 +225,7 @@ export default function RequisitionDetailPage() {
 
   const canCreateJobPosting = canCreateJobPostingFromRequisition(requisition.status, user?.role);
   const canEditThisRequisition = canEditRequisition(requisition.status);
+  const canMarkFilled = requisition.status === RequisitionStatus.APPROVED && !requisition.filledAt;
 
   return (
     <PageWrapper>
@@ -251,6 +264,15 @@ export default function RequisitionDetailPage() {
                 tone: (waitingDays >= 14 ? 'critical' : 'warning') as 'critical' | 'warning',
               }]
             : []),
+          ...(requisition.timeToHireTargetWorkingDays != null
+            ? [{
+                label: 'Time-to-hire target',
+                value: `${requisition.timeToHireTargetWorkingDays} working days`,
+              }]
+            : []),
+          ...(requisition.filledAt
+            ? [{ label: 'Filled', value: formatDate(new Date(requisition.filledAt)) }]
+            : []),
         ]}
       />
 
@@ -283,6 +305,9 @@ export default function RequisitionDetailPage() {
           <SecondaryAction onClick={() => router.push(`/job-postings/new?requisitionId=${requisition.id}`)}>
             Create Job Posting
           </SecondaryAction>
+        )}
+        {canMarkFilled && (
+          <SecondaryAction onClick={handleMarkFilled}>Mark Filled</SecondaryAction>
         )}
       </DecisionBar>
 

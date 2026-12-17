@@ -231,6 +231,22 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         if (item.getParallelApproval() != null) {
             entity.setParallelApproval(Boolean.valueOf(item.getParallelApproval()));
         }
+        // Unconditional, unlike the booleans above: the entity's own field default (45) must be
+        // overridden to null for a record stored before this field existed, so it correctly
+        // buckets as NO_KPI_APPLIED rather than silently inheriting a target it was never given.
+        entity.setTimeToHireTargetWorkingDays(
+                item.getTimeToHireTargetWorkingDays() != null
+                        ? Integer.valueOf(item.getTimeToHireTargetWorkingDays())
+                        : null);
+        if (item.getApprovedAt() != null) {
+            entity.setApprovedAt(TimestampUtils.parseTimestamp(item.getApprovedAt()));
+        }
+        if (item.getFilledAt() != null) {
+            entity.setFilledAt(TimestampUtils.parseTimestamp(item.getFilledAt()));
+        }
+        if (item.getKpiWarningIssuedAt() != null) {
+            entity.setKpiWarningIssuedAt(TimestampUtils.parseTimestamp(item.getKpiWarningIssuedAt()));
+        }
         if (item.getCreatedAt() != null) {
             entity.setCreatedAt(TimestampUtils.parseTimestamp(item.getCreatedAt()));
         }
@@ -309,6 +325,19 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         item.setRequiredCheckTypes(entity.getRequiredCheckTypes());
         item.setEnforceCheckCompletion(Boolean.toString(Boolean.TRUE.equals(entity.getEnforceCheckCompletion())));
         item.setParallelApproval(Boolean.toString(Boolean.TRUE.equals(entity.getParallelApproval())));
+        item.setTimeToHireTargetWorkingDays(
+                entity.getTimeToHireTargetWorkingDays() != null
+                        ? entity.getTimeToHireTargetWorkingDays().toString()
+                        : null);
+        if (entity.getApprovedAt() != null) {
+            item.setApprovedAt(entity.getApprovedAt().format(ISO_FMT));
+        }
+        if (entity.getFilledAt() != null) {
+            item.setFilledAt(entity.getFilledAt().format(ISO_FMT));
+        }
+        if (entity.getKpiWarningIssuedAt() != null) {
+            item.setKpiWarningIssuedAt(entity.getKpiWarningIssuedAt().format(ISO_FMT));
+        }
         if (entity.getCreatedAt() != null) {
             item.setCreatedAt(entity.getCreatedAt().format(ISO_FMT));
         }

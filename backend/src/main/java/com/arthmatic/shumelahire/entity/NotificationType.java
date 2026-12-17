@@ -37,6 +37,7 @@ public enum NotificationType {
     
     // Requisition notifications
     REQUISITION_ESCALATED("Requisition Escalated", "Requisition escalated after waiting too long on executive approval", "🚨", "REQUISITION", "bg-red-100 text-red-800"),
+    REQUISITION_KPI_WARNING("Time-to-Hire Warning", "Requisition is approaching its time-to-hire target", "⏳", "REQUISITION", "bg-yellow-100 text-yellow-800"),
 
     // Pipeline notifications
     PIPELINE_STAGE_CHANGED("Stage Changed", "Application stage has changed", "🔄", "PIPELINE", "bg-purple-100 text-purple-800"),
@@ -123,7 +124,8 @@ public enum NotificationType {
 
     public boolean isUrgent() {
         return this == INTERVIEW_REMINDER || this == OFFER_EXPIRED ||
-               this == SYSTEM_ALERT || this == TASK_DUE || this == REQUISITION_ESCALATED;
+               this == SYSTEM_ALERT || this == TASK_DUE || this == REQUISITION_ESCALATED ||
+               this == REQUISITION_KPI_WARNING;
     }
 
     public boolean requiresAction() {

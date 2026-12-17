@@ -418,6 +418,7 @@ public class ShumelaHireServerlessStack : Stack
             ["SageSync"] = ("rate(5 minutes)", "Run Sage sync schedules that have fallen due", true),
             ["LeaveEscalation"] = ("cron(0 8 ? * MON-FRI *)", "Escalate leave requests waiting on approval", true),
             ["RequisitionEscalation"] = ("cron(0 8 * * ? *)", "Escalate stale pending-executive-approval requisitions into the HC team", true),
+            ["RequisitionKpiWarning"] = ("cron(0 8 * * ? *)", "Warn on requisitions approaching their time-to-hire target", true),
             ["LeaveCarryForward"] = ("cron(0 1 1 1 ? *)", "Annual leave carry-forward processing", true),
             ["CertificationRenewal"] = ("cron(0 6 * * ? *)", "Warn on certifications about to expire", true),
 

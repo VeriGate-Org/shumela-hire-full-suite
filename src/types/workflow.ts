@@ -63,6 +63,14 @@ export interface RequisitionData {
   enforceCheckCompletion?: boolean;
   /** When both HR and Executive approval are required, seek them concurrently — register #49. */
   parallelApproval?: boolean;
+  /** Working days allowed from approval to all positions filled — register #40. Defaults to 45. */
+  timeToHireTargetWorkingDays?: number;
+  /** When this requisition first entered APPROVED — the KPI clock's start. */
+  approvedAt?: string;
+  /** When every position raised from this requisition was marked filled. */
+  filledAt?: string;
+  /** When the day-30 time-to-hire warning last fired, if it has. */
+  kpiWarningIssuedAt?: string;
 }
 
 export interface ApprovalHistoryEntry {
@@ -83,6 +91,31 @@ export interface EligibleApprover {
   id: string;
   name: string;
   role: string;
+}
+
+/** The four buckets of GET /api/requisitions/kpi-summary — register #40. */
+export type TimeToHireKpiBucketName =
+  | 'ON_TRACK'
+  | 'ACTIVE_AND_MISSED'
+  | 'CLOSED_AFTER_MISSING'
+  | 'NO_KPI_APPLIED';
+
+export interface TimeToHireKpiItem {
+  id: string;
+  jobTitle: string;
+  department: string;
+  targetWorkingDays: number;
+  /** Working days from approval to now (still open) or to filling (closed). Null for NO_KPI_APPLIED. */
+  workingDaysElapsed: number | null;
+}
+
+export interface TimeToHireKpiSummary {
+  countsByBucket: Record<TimeToHireKpiBucketName, number>;
+  itemsByBucket: Record<TimeToHireKpiBucketName, TimeToHireKpiItem[]>;
+  totalConsidered: number;
+  /** Requisitions that fit none of the four named buckets — not yet approved, filled within
+   *  target, or rejected after approval. Surfaced rather than hidden; see the backend DTO. */
+  unbucketed: number;
 }
 
 export interface AuditLogEntry {
