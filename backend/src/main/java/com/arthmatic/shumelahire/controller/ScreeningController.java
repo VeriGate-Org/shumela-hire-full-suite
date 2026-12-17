@@ -6,12 +6,15 @@ import com.arthmatic.shumelahire.entity.ScreeningQuestion;
 import com.arthmatic.shumelahire.service.ScreeningService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
@@ -39,6 +42,32 @@ public class ScreeningController {
             logger.error("Error fetching screening questions for job posting {}", jobPostingId, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ErrorResponse("Failed to load screening questions"));
+        }
+    }
+
+    /**
+     * Every candidate's screening answers for this job posting, as a CSV — register #44. Staff
+     * only: unlike the read/answer endpoints above, this is every candidate's answers at once, not
+     * one candidate's own, so APPLICANT/EMPLOYEE are deliberately not in the role list here even
+     * though they are on those (a pre-existing gap on those endpoints — no ownership check ties
+     * the caller to the applicationId requested — left alone as out of scope for this change).
+     */
+    @GetMapping("/questions/job-posting/{jobPostingId}/export")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    public ResponseEntity<String> exportAnswers(@PathVariable String jobPostingId) {
+        try {
+            String csv = screeningService.exportAnswersCsv(jobPostingId);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.add(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=screening-answers-"
+                    + jobPostingId + "-"
+                    + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".csv");
+            headers.add(HttpHeaders.CONTENT_TYPE, "text/csv");
+
+            return new ResponseEntity<>(csv, headers, HttpStatus.OK);
+        } catch (Exception e) {
+            logger.error("Error exporting screening answers for job posting {}", jobPostingId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to export screening answers");
         }
     }
 

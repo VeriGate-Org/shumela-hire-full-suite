@@ -1,8 +1,10 @@
 package com.arthmatic.shumelahire.service;
 
+import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ScreeningAnswer;
 import com.arthmatic.shumelahire.entity.ScreeningQuestion;
 import com.arthmatic.shumelahire.entity.QuestionType;
+import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ScreeningAnswerDataRepository;
 import com.arthmatic.shumelahire.repository.ScreeningQuestionDataRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -11,7 +13,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -24,7 +29,10 @@ public class ScreeningService {
 
     @Autowired
     private ScreeningAnswerDataRepository answerRepository;
-    
+
+    @Autowired
+    private ApplicationDataRepository applicationRepository;
+
     @Autowired
     private AuditLogService auditLogService;
     
@@ -127,6 +135,81 @@ public class ScreeningService {
     
     public List<ScreeningAnswer> getAnswersByApplication(String applicationId) {
         return answerRepository.findByApplicationIdOrderedByQuestionDisplay(applicationId);
+    }
+
+    /**
+     * Every candidate's screening answers for a job posting, as a CSV a recruiter can filter in
+     * Excel — register #44. Columns are the posting's active questions, in display order; rows are
+     * every application to the posting, oldest submitted last (matching the queue's own ordering).
+     *
+     * <p>Deliberately includes answers regardless of {@link ScreeningAnswer#getIsValid()} — a
+     * missing-required or malformed-format answer is exactly the kind of row a recruiter filtering
+     * against mandatory criteria needs to see, not one that should silently vanish.</p>
+     */
+    public String exportAnswersCsv(String jobPostingId) {
+        List<ScreeningQuestion> questions = questionRepository
+                .findActiveQuestionsByJobPostingIdOrderedByDisplay(jobPostingId);
+        List<Application> applications = applicationRepository
+                .findByJobPostingIdOrderBySubmittedAtDesc(jobPostingId);
+        List<ScreeningAnswer> answers = answerRepository.findByJobPostingId(jobPostingId);
+
+        // One answer per (applicationId, questionId) pair; saveAnswer() enforces that uniqueness
+        // already (it looks up an existing answer before writing), so this is a plain overwrite,
+        // not a last-write-wins workaround for a real collision.
+        Map<String, Map<String, ScreeningAnswer>> byApplicationThenQuestion = new HashMap<>();
+        for (ScreeningAnswer answer : answers) {
+            byApplicationThenQuestion
+                    .computeIfAbsent(answer.getApplicationId(), k -> new HashMap<>())
+                    .put(answer.getScreeningQuestion().getId(), answer);
+        }
+
+        StringBuilder csv = new StringBuilder();
+        csv.append("Application ID,Candidate Name,Submitted At");
+        for (ScreeningQuestion question : questions) {
+            csv.append(',').append(csvEscape(question.getQuestionText()));
+        }
+        csv.append('\n');
+
+        DateTimeFormatter submittedFmt = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
+        for (Application application : applications) {
+            csv.append(csvEscape(application.getId())).append(',')
+                    .append(csvEscape(application.getCandidateName())).append(',')
+                    .append(csvEscape(application.getSubmittedAt() != null
+                            ? application.getSubmittedAt().format(submittedFmt) : null));
+
+            Map<String, ScreeningAnswer> forThisApplication =
+                    byApplicationThenQuestion.getOrDefault(application.getId(), Map.of());
+            for (ScreeningQuestion question : questions) {
+                ScreeningAnswer answer = forThisApplication.get(question.getId());
+                csv.append(',').append(csvEscape(answerCellValue(answer)));
+            }
+            csv.append('\n');
+        }
+
+        return csv.toString();
+    }
+
+    /** The file name, if the question is a file upload the candidate answered by uploading one. */
+    private String answerCellValue(ScreeningAnswer answer) {
+        if (answer == null) {
+            return "";
+        }
+        if (answer.hasFileAttachment()) {
+            return answer.getAnswerFileName() != null ? answer.getAnswerFileName() : answer.getAnswerFileUrl();
+        }
+        return answer.getAnswerValue();
+    }
+
+    /**
+     * Always quotes and doubles any embedded quote — unlike the partial escaping elsewhere in this
+     * codebase's other CSV exports, which only quote and never escape an embedded quote. A
+     * candidate's free-text screening answer is exactly the kind of value likely to contain one.
+     */
+    private String csvEscape(String value) {
+        if (value == null) {
+            return "\"\"";
+        }
+        return "\"" + value.replace("\"", "\"\"") + "\"";
     }
     
     public void deleteAnswersByApplication(String applicationId) {

@@ -3,6 +3,7 @@ package com.arthmatic.shumelahire.repository.dynamo;
 import com.arthmatic.shumelahire.entity.ScreeningAnswer;
 import com.arthmatic.shumelahire.entity.ScreeningQuestion;
 import com.arthmatic.shumelahire.repository.ScreeningAnswerDataRepository;
+import com.arthmatic.shumelahire.repository.ScreeningQuestionDataRepository;
 import com.arthmatic.shumelahire.repository.dynamo.items.ScreeningAnswerItem;
 
 import org.springframework.stereotype.Repository;
@@ -15,6 +16,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -35,10 +37,14 @@ public class DynamoScreeningAnswerRepository extends DynamoRepository<ScreeningA
 
     private static final DateTimeFormatter ISO_FMT = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
+    private final ScreeningQuestionDataRepository questionRepository;
+
     public DynamoScreeningAnswerRepository(DynamoDbClient dynamoDbClient,
                                             DynamoDbEnhancedClient enhancedClient,
-                                            String dynamoDbTableName) {
+                                            String dynamoDbTableName,
+                                            ScreeningQuestionDataRepository questionRepository) {
         super(dynamoDbClient, enhancedClient, dynamoDbTableName, ScreeningAnswerItem.class);
+        this.questionRepository = questionRepository;
     }
 
     @Override
@@ -99,13 +105,36 @@ public class DynamoScreeningAnswerRepository extends DynamoRepository<ScreeningA
 
     @Override
     public List<ScreeningAnswer> findValidAnswersByJobPostingId(String jobPostingId) {
-        // No direct GSI for this; scan answers and filter by job posting through question
+        Set<String> questionIds = questionIdsForJobPosting(jobPostingId);
         return findAll().stream()
                 .filter(a -> Boolean.TRUE.equals(a.getIsValid())
                         && a.getScreeningQuestion() != null
-                        && a.getScreeningQuestion().getJobPostingId() != null
-                        && a.getScreeningQuestion().getJobPostingId().equals(jobPostingId))
+                        && questionIds.contains(a.getScreeningQuestion().getId()))
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<ScreeningAnswer> findByJobPostingId(String jobPostingId) {
+        // Register #44's export must show every answer, not only the ones that already passed
+        // format validation — so no isValid filter here, unlike findValidAnswersByJobPostingId.
+        Set<String> questionIds = questionIdsForJobPosting(jobPostingId);
+        return findAll().stream()
+                .filter(a -> a.getScreeningQuestion() != null
+                        && questionIds.contains(a.getScreeningQuestion().getId()))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Resolves to the questions for a job posting rather than filtering on
+     * {@code ScreeningAnswer.getScreeningQuestion().getJobPostingId()} directly: {@code toEntity()}
+     * below only ever hydrates the question side of that relationship as an id-only stub (see its
+     * comment), so {@code jobPostingId} is always null on an answer's question and a filter on it
+     * would silently match nothing — the defect both callers of this helper previously had.
+     */
+    private Set<String> questionIdsForJobPosting(String jobPostingId) {
+        return questionRepository.findByJobPostingId(jobPostingId).stream()
+                .map(ScreeningQuestion::getId)
+                .collect(Collectors.toSet());
     }
 
     @Override
