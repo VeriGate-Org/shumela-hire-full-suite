@@ -45,6 +45,7 @@ public class AgencySubmissionItem {
     private String coverNote;
     private String status;
     private String linkedApplicationId;
+    private String sourcingRequestId;
     private String submittedAt;
     private String reviewedAt;
     private String reviewedBy;
@@ -131,6 +132,9 @@ public class AgencySubmissionItem {
 
     public String getLinkedApplicationId() { return linkedApplicationId; }
     public void setLinkedApplicationId(String linkedApplicationId) { this.linkedApplicationId = linkedApplicationId; }
+
+    public String getSourcingRequestId() { return sourcingRequestId; }
+    public void setSourcingRequestId(String sourcingRequestId) { this.sourcingRequestId = sourcingRequestId; }
 
     public String getSubmittedAt() { return submittedAt; }
     public void setSubmittedAt(String submittedAt) { this.submittedAt = submittedAt; }

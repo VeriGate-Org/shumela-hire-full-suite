@@ -113,6 +113,53 @@ public class ApplicationService {
     }
 
     /**
+     * How long since the last view counts as the same sitting — register #53. Within this window,
+     * the same viewer re-opening the record updates {@code lastViewedAt} but does not add a second
+     * audit entry; a different viewer, or this window elapsing, always does.
+     */
+    private static final long VIEW_AUDIT_DEBOUNCE_MINUTES = 15;
+
+    /**
+     * Records that {@code actorUserId} just opened this application — register #53.
+     *
+     * <p>Two tiers, deliberately different mechanisms: {@code lastViewedAt}/{@code lastViewedByName}
+     * on the entity itself are stamped unconditionally, every call, including a viewer re-opening
+     * their own last-viewed record — "last viewed" means exactly that. The {@code AuditLogService}
+     * entry is debounced (see {@link #VIEW_AUDIT_DEBOUNCE_MINUTES}) so a popular candidate's trail
+     * stays "who has looked at this, and when did attention change hands" rather than five rows for
+     * one recruiter's five re-opens in one sitting.</p>
+     *
+     * <p>Called from the controller after the read has already succeeded, not from
+     * {@link #getApplication}, so a read-only query method does not silently also write. Best
+     * effort throughout: any failure here — including the application having disappeared between
+     * the read and this call — is logged and swallowed, never allowed to turn a successful read
+     * into a 500.</p>
+     */
+    public void recordView(String applicationId, String actorUserId, String actorName) {
+        try {
+            Application application = findApplicationById(applicationId);
+
+            boolean differentViewer = !java.util.Objects.equals(application.getLastViewedByUserId(), actorUserId);
+            boolean windowElapsed = application.getLastViewedAt() == null
+                    || application.getLastViewedAt()
+                            .isBefore(LocalDateTime.now().minusMinutes(VIEW_AUDIT_DEBOUNCE_MINUTES));
+
+            application.setLastViewedAt(LocalDateTime.now());
+            application.setLastViewedByUserId(actorUserId);
+            application.setLastViewedByName(actorName);
+            applicationRepository.save(application);
+
+            if (differentViewer || windowElapsed) {
+                auditLogService.logUserAction(actor(actorUserId), "APPLICATION_VIEWED", "APPLICATION", applicationId,
+                        String.format("Viewed by %s", actorName != null && !actorName.isBlank()
+                                ? actorName : "an unidentified user"));
+            }
+        } catch (Exception e) {
+            logger.error("Could not record view for application {}", applicationId, e);
+        }
+    }
+
+    /**
      * Get applications by applicant
      */
     @Transactional(readOnly = true)

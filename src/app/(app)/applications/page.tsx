@@ -37,6 +37,7 @@ import {
 } from '@heroicons/react/24/outline';
 import AiAssistPanel from '@/components/ai/AiAssistPanel';
 import AiSmartSearch from '@/components/ai/AiSmartSearch';
+import { formatRelativeTime } from '@/components/chrome/notifications';
 import { getEnumLabel } from '@/utils/enumLabels';
 interface Application {
   /**
@@ -62,6 +63,9 @@ interface Application {
   coverLetter?: string;
   screeningNotes?: string;
   interviewFeedback?: string;
+  /** Register #53 — null means nobody on staff has opened this record yet. */
+  lastViewedAt?: string;
+  lastViewedByName?: string;
 }
 
 /*
@@ -608,6 +612,9 @@ export default function ApplicationsPage() {
                     <th className="text-left px-5 py-3 text-[0.5625rem] font-extrabold uppercase tracking-[0.14em] text-muted-foreground">
                       Rating
                     </th>
+                    <th className="text-left px-5 py-3 text-[0.5625rem] font-extrabold uppercase tracking-[0.14em] text-muted-foreground">
+                      Last viewed
+                    </th>
                     <th className="text-right px-5 py-3 text-[0.5625rem] font-extrabold uppercase tracking-[0.14em] text-muted-foreground">
                       Waiting
                     </th>
@@ -669,6 +676,18 @@ export default function ApplicationsPage() {
                               <span className="text-accent-gold">{'★'.repeat(stars)}</span>
                               <span className="text-muted-foreground/40">{'★'.repeat(5 - stars)}</span>
                             </span>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          {app.lastViewedAt ? (
+                            <>
+                              <div className="text-sm text-foreground">{app.lastViewedByName || 'Unknown'}</div>
+                              <div className="text-xs text-muted-foreground">
+                                {formatRelativeTime(new Date(app.lastViewedAt))}
+                              </div>
+                            </>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Not yet viewed</span>
                           )}
                         </td>
                         <td className="px-5 py-3.5 text-right">

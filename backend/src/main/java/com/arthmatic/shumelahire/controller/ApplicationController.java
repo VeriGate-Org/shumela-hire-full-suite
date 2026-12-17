@@ -189,9 +189,20 @@ public class ApplicationController {
      */
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER')")
-    public ResponseEntity<?> getApplication(@PathVariable String id) {
+    public ResponseEntity<?> getApplication(@PathVariable String id, Authentication authentication) {
         try {
             ApplicationResponse response = applicationService.getApplication(id);
+            // After, not instead of, building the response — register #53. recordView's own
+            // internals already swallow every failure; this second try/catch is defence in depth
+            // for the one guarantee this addition must never break — a view-recording problem can
+            // never turn a successful read into a 500 — rather than resting that guarantee on a
+            // single layer.
+            try {
+                applicationService.recordView(id, actorResolver.userId(authentication).orElse(null),
+                        actorResolver.userName(authentication));
+            } catch (Exception viewTrackingFailure) {
+                logger.warn("Could not record view for application {}", id, viewTrackingFailure);
+            }
             return ResponseEntity.ok(response);
         } catch (IllegalArgumentException e) {
             logger.warn("Application not found: {}", id);

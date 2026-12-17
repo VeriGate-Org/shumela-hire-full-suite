@@ -43,4 +43,14 @@ class DocumentTypeTest {
     void idDocumentIsNotSupporting() {
         assertFalse(document(DocumentType.ID_DOCUMENT).isSupporting());
     }
+
+    @Test
+    @DisplayName("Register #54: isQualification is true only for QUALIFICATION, and does not leak into isSupporting")
+    void isQualificationOnlyForQualificationType() {
+        assertTrue(document(DocumentType.QUALIFICATION).isQualification());
+        assertFalse(document(DocumentType.CV).isQualification());
+        assertFalse(document(DocumentType.SUPPORT).isQualification());
+        assertFalse(document(DocumentType.ID_DOCUMENT).isQualification());
+        assertFalse(document(DocumentType.QUALIFICATION).isSupporting());
+    }
 }

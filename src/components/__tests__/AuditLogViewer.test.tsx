@@ -80,6 +80,18 @@ describe('AuditLogViewer', () => {
     expect(screen.getByText(/exceeds the 1000000 executive threshold/)).toBeInTheDocument();
   });
 
+  // Register #53: generalized to read any entity type, for the application view-history panel,
+  // without breaking the one existing requisition caller that only ever passed `requisitionId`.
+  it('reads a different entity type/id when given one, instead of always REQUISITION', async () => {
+    apiFetch.mockResolvedValue(response(200, []));
+
+    render(<AuditLogViewer entityType="APPLICATION" entityId="app-1" />);
+
+    await waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith('/api/audit/entity/APPLICATION/app-1')
+    );
+  });
+
   it('colours the badge by what happened, despite the actions being upper case', async () => {
     apiFetch.mockResolvedValue(response(200, [
       { id: '1', timestamp: '2026-08-24T08:00:00', userId: 'u', userRole: 'HR_MANAGER',
