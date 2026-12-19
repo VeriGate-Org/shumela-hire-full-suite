@@ -3,6 +3,7 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ConsentRequest;
 import com.arthmatic.shumelahire.entity.ConsentRequestStatus;
+import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.entity.PsychometricAssessment;
 import com.arthmatic.shumelahire.entity.PsychometricAssessmentStatus;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
@@ -48,9 +49,15 @@ public class PsychometricAssessmentService {
     @Autowired
     private AuditLogService auditLogService;
 
+    @Autowired
+    private ApplicationLifecycleGuard applicationLifecycleGuard;
+
     public PsychometricAssessment request(String applicationId, String consentRequestId, String actorUserId) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+
+        applicationLifecycleGuard.requireStageWithin(application,
+                PipelineStage.FIRST_INTERVIEW, PipelineStage.BACKGROUND_CHECK, "request a psychometric assessment");
 
         if (consentRequestId != null && !consentRequestId.isBlank()) {
             consentRequestRepository.findById(consentRequestId)

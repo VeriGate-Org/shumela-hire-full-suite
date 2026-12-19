@@ -67,6 +67,9 @@ public class ShortlistingService {
     private AuditLogService auditLogService;
 
     @Autowired
+    private ApplicationLifecycleGuard applicationLifecycleGuard;
+
+    @Autowired
     private DocumentDataRepository documentRepository;
 
     @Autowired
@@ -413,6 +416,14 @@ public class ShortlistingService {
     public ShortlistScore overrideShortlistDecision(String scoreId, boolean include, String reason, String userId) {
         ShortlistScore score = shortlistScoreRepository.findById(scoreId)
             .orElseThrow(() -> new RuntimeException("Score not found: " + scoreId));
+
+        // score.getApplication() is only ever an id-stub on this read path (see hydrateApplicants
+        // below) — re-fetched here rather than trusted directly, the same precaution every other
+        // service in this codebase takes around this exact relation.
+        if (score.getApplication() != null && score.getApplication().getId() != null) {
+            applicationRepository.findById(score.getApplication().getId())
+                    .ifPresent(application -> applicationLifecycleGuard.requireNotTerminal(application, "shortlist"));
+        }
 
         boolean wasShortlisted = Boolean.TRUE.equals(score.getIsShortlisted());
         score.setIsShortlisted(include);

@@ -3,7 +3,6 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.dto.BoardCardResponse;
 import com.arthmatic.shumelahire.dto.PipelineAnalyticsResponse;
 import com.arthmatic.shumelahire.entity.*;
-import com.arthmatic.shumelahire.repository.BackgroundCheckDataRepository;
 import com.arthmatic.shumelahire.repository.PipelineTransitionDataRepository;
 import com.arthmatic.shumelahire.repository.OfferDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
@@ -29,19 +28,13 @@ public class PipelineService {
     private ApplicationDataRepository applicationRepository;
 
     @Autowired
-    private BackgroundCheckDataRepository backgroundCheckRepository;
-
-    @Autowired
     private OfferDataRepository offerRepository;
 
     @Autowired
     private InterviewDataRepository interviewRepository;
 
     @Autowired
-    private ApplicationJobPostingResolver jobPostingResolver;
-
-    @Autowired(required = false)
-    private BackgroundCheckService backgroundCheckService;
+    private ApplicationLifecycleGuard applicationLifecycleGuard;
 
     @Autowired
     private AuditLogService auditLogService;
@@ -74,14 +67,9 @@ public class PipelineService {
 
         PipelineStage currentStage = application.getPipelineStage();
 
-        if (PipelineStage.requiresCompletedChecks(currentStage, targetStage)) {
-            if (backgroundCheckService != null) {
-                backgroundCheckService.enforceBackgroundCheckCompletion(application);
-            } else {
-                enforceBackgroundCheckCompletion(application);
-            }
-        }
-        
+        applicationLifecycleGuard.requireTransitionPreconditions(application, currentStage, targetStage);
+
+
         // Calculate duration in previous stage
         Long durationHours = null;
         if (application.getPipelineStageEnteredAt() != null) {
@@ -479,61 +467,6 @@ public class PipelineService {
         return getPipelineAnalytics(startDate, endDate).getRegressions();
     }
 
-
-    private void enforceBackgroundCheckCompletion(Application application) {
-        // Resolve rather than read the relation directly: on DynamoDB (the serverless/production
-        // backend) toEntity() never hydrates jobPosting, so this method used to return early every
-        // time and the gate never fired on any candidate. See ApplicationJobPostingResolver.
-        JobPosting jobPosting = jobPostingResolver.resolve(application).orElse(null);
-        if (jobPosting == null || !Boolean.TRUE.equals(jobPosting.getEnforceCheckCompletion())) {
-            return;
-        }
-
-        String requiredCheckTypesJson = jobPosting.getRequiredCheckTypes();
-        if (requiredCheckTypesJson == null || requiredCheckTypesJson.isBlank()) {
-            return;
-        }
-
-        List<String> requiredTypes;
-        try {
-            requiredTypes = objectMapper.readValue(requiredCheckTypesJson,
-                    objectMapper.getTypeFactory().constructCollectionType(List.class, String.class));
-        } catch (JsonProcessingException e) {
-            return;
-        }
-
-        if (requiredTypes.isEmpty()) {
-            return;
-        }
-
-        List<BackgroundCheck> checks = backgroundCheckRepository
-                .findByApplicationIdOrderByCreatedAtDesc(application.getId());
-
-        Set<String> completedClearTypes = new HashSet<>();
-        for (BackgroundCheck check : checks) {
-            if (check.getStatus() == BackgroundCheckStatus.COMPLETED
-                    && check.getOverallResult() == BackgroundCheckResult.CLEAR) {
-                try {
-                    List<String> checkTypes = objectMapper.readValue(
-                            check.getCheckTypes() != null ? check.getCheckTypes() : "[]",
-                            objectMapper.getTypeFactory().constructCollectionType(List.class, String.class));
-                    completedClearTypes.addAll(checkTypes);
-                } catch (JsonProcessingException e) {
-                    // skip malformed entries
-                }
-            }
-        }
-
-        List<String> missing = requiredTypes.stream()
-                .filter(t -> !completedClearTypes.contains(t))
-                .toList();
-
-        if (!missing.isEmpty()) {
-            throw new IllegalStateException(
-                    "Cannot progress past Background Check stage. The following required verification checks " +
-                    "are not completed with CLEAR result: " + String.join(", ", missing));
-        }
-    }
 
     public Map<String, Object> getUserActivityStatistics(LocalDateTime startDate, LocalDateTime endDate) {
         List<Object[]> userData = pipelineTransitionRepository.getUserActivityStatistics(startDate, endDate);

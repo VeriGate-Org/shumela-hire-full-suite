@@ -57,6 +57,14 @@ public class ApplicationService {
     @Autowired(required = false)
     private TalentPoolRetentionService talentPoolRetentionService;
 
+    /**
+     * Field-injected (not constructor) so the two existing tests that construct this class
+     * directly don't need updating — neither exercises {@link #updateApplicationStatus}, the only
+     * caller. Always present in production via Spring.
+     */
+    @Autowired
+    private ApplicationLifecycleGuard applicationLifecycleGuard;
+
     /** Optional for the same reason; without it applications are returned as stored. */
     @Autowired(required = false)
     private ApplicationJobDetailsResolver jobDetailsResolver;
@@ -324,8 +332,15 @@ public class ApplicationService {
         }
 
         ApplicationStatus oldStatus = application.getStatus();
+        PipelineStage previousStage = application.getPipelineStage();
         application.setStatus(newStatus);
         alignPipelineStage(application, newStatus);
+
+        // The fix for the dual-write-path gap: this endpoint used to apply the new status (and
+        // drag pipelineStage along with it) without ever checking shortlisting, interview
+        // completion, or background-check clearance — all of which the pipeline board's own move
+        // endpoint already enforces. Same gate, same rules, regardless of which endpoint moved it.
+        applicationLifecycleGuard.requireTransitionPreconditions(application, previousStage, application.getPipelineStage());
 
         // Set additional fields based on status
         switch (newStatus) {

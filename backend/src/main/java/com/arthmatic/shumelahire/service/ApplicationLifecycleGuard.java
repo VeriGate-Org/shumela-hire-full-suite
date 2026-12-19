@@ -1,0 +1,193 @@
+package com.arthmatic.shumelahire.service;
+
+import com.arthmatic.shumelahire.entity.Application;
+import com.arthmatic.shumelahire.entity.BackgroundCheck;
+import com.arthmatic.shumelahire.entity.BackgroundCheckResult;
+import com.arthmatic.shumelahire.entity.BackgroundCheckStatus;
+import com.arthmatic.shumelahire.entity.InterviewStatus;
+import com.arthmatic.shumelahire.entity.JobPosting;
+import com.arthmatic.shumelahire.entity.PipelineStage;
+import com.arthmatic.shumelahire.repository.BackgroundCheckDataRepository;
+import com.arthmatic.shumelahire.repository.InterviewDataRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The single place every stage- or status-sensitive action/transition in this codebase should
+ * check its precondition — built after an audit found the same shape of gap repeated across seven
+ * independent action services, plus a more serious one: a second, equally-reachable write path
+ * for moving an application's stage (the application record page's status buttons) that never
+ * called the background-check completion gate at all, unlike the pipeline board's own move
+ * endpoint. See the approved design — every refusal here is an {@code IllegalStateException},
+ * caught globally as a clean 400, the same convention already used by the consent and ID-number
+ * gates elsewhere in this codebase.
+ */
+@Service
+public class ApplicationLifecycleGuard {
+
+    private static final Set<PipelineStage> INTERVIEW_STAGES = EnumSet.of(
+            PipelineStage.FIRST_INTERVIEW,
+            PipelineStage.TECHNICAL_ASSESSMENT,
+            PipelineStage.SECOND_INTERVIEW,
+            PipelineStage.PANEL_INTERVIEW,
+            PipelineStage.MANAGER_INTERVIEW,
+            PipelineStage.FINAL_INTERVIEW);
+
+    @Autowired
+    private InterviewDataRepository interviewRepository;
+
+    @Autowired
+    private ShortlistingService shortlistingService;
+
+    @Autowired
+    private ApplicationJobPostingResolver jobPostingResolver;
+
+    @Autowired
+    private BackgroundCheckDataRepository backgroundCheckRepository;
+
+    /** Absent exactly when no provider is configured (register #58's {@code @ConditionalOnProperty})
+     *  — see {@link #enforceBackgroundCheckCompletion}, which falls back to the same check this
+     *  codebase already ran standalone before this guard existed. */
+    @Autowired(required = false)
+    private BackgroundCheckService backgroundCheckService;
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    public void requireNotTerminal(Application application, String action) {
+        PipelineStage stage = application.getPipelineStage();
+        if (stage != null && stage.isTerminal()) {
+            throw new IllegalStateException(
+                    "Cannot " + action + " — this application has already reached a terminal stage ("
+                            + stage.getDisplayName() + ").");
+        }
+    }
+
+    public void requireStageWithin(Application application, PipelineStage min, PipelineStage max, String action) {
+        requireNotTerminal(application, action);
+        PipelineStage stage = application.getPipelineStage();
+        if (stage == null || stage.getOrder() < min.getOrder() || stage.getOrder() > max.getOrder()) {
+            throw new IllegalStateException(
+                    "Cannot " + action + " while the application is at "
+                            + (stage != null ? stage.getDisplayName() : "no stage")
+                            + " — this is only available between " + min.getDisplayName()
+                            + " and " + max.getDisplayName() + ".");
+        }
+    }
+
+    /**
+     * The fix for the dual-write-path gap: called identically from both
+     * {@code PipelineService.moveApplicationToStage} and {@code ApplicationService.updateApplicationStatus}
+     * so a stage move is held to the same preconditions regardless of which endpoint made it.
+     * {@code fromStage}/{@code toStage} are taken explicitly rather than read off the (possibly
+     * already-mutated) entity, so callers control exactly what is being compared.
+     */
+    public void requireTransitionPreconditions(Application application, PipelineStage fromStage, PipelineStage toStage) {
+        if (fromStage == null || toStage == null) {
+            return;
+        }
+
+        boolean enteringInterview = INTERVIEW_STAGES.contains(toStage) && !INTERVIEW_STAGES.contains(fromStage);
+        if (enteringInterview && !isShortlisted(application)) {
+            throw new IllegalStateException(
+                    "Cannot move to " + toStage.getDisplayName()
+                            + " — this candidate has not been shortlisted yet.");
+        }
+
+        // Rejecting/withdrawing out of an interview stage must never be blocked by a missing
+        // interview outcome — stopping a process is always allowed, regardless of stage.
+        boolean leavingInterview = INTERVIEW_STAGES.contains(fromStage)
+                && !INTERVIEW_STAGES.contains(toStage) && !toStage.isTerminal();
+        if (leavingInterview && !hasCompletedInterview(application)) {
+            throw new IllegalStateException(
+                    "Cannot move to " + toStage.getDisplayName()
+                            + " — no interview has been completed for this candidate yet.");
+        }
+
+        if (PipelineStage.requiresCompletedChecks(fromStage, toStage)) {
+            enforceBackgroundCheckCompletion(application);
+        }
+    }
+
+    private boolean isShortlisted(Application application) {
+        Map<String, Object> state = shortlistingService.getShortlistStateForApplication(application.getId());
+        return Boolean.TRUE.equals(state.get("shortlisted"));
+    }
+
+    private boolean hasCompletedInterview(Application application) {
+        return interviewRepository.findByApplicationId(application.getId()).stream()
+                .anyMatch(i -> i.getStatus() == InterviewStatus.COMPLETED);
+    }
+
+    /**
+     * Verbatim fallback previously private to {@code PipelineService} — moved here so
+     * {@code ApplicationService}'s write path gets the identical check instead of none at all.
+     */
+    private void enforceBackgroundCheckCompletion(Application application) {
+        if (backgroundCheckService != null) {
+            backgroundCheckService.enforceBackgroundCheckCompletion(application);
+            return;
+        }
+
+        // Resolve rather than read the relation directly: on DynamoDB (the serverless/production
+        // backend) toEntity() never hydrates jobPosting, so this method used to return early every
+        // time and the gate never fired on any candidate. See ApplicationJobPostingResolver.
+        JobPosting jobPosting = jobPostingResolver.resolve(application).orElse(null);
+        if (jobPosting == null || !Boolean.TRUE.equals(jobPosting.getEnforceCheckCompletion())) {
+            return;
+        }
+
+        String requiredCheckTypesJson = jobPosting.getRequiredCheckTypes();
+        if (requiredCheckTypesJson == null || requiredCheckTypesJson.isBlank()) {
+            return;
+        }
+
+        List<String> requiredTypes;
+        try {
+            requiredTypes = objectMapper.readValue(requiredCheckTypesJson,
+                    objectMapper.getTypeFactory().constructCollectionType(List.class, String.class));
+        } catch (JsonProcessingException e) {
+            return;
+        }
+
+        if (requiredTypes.isEmpty()) {
+            return;
+        }
+
+        List<BackgroundCheck> checks = backgroundCheckRepository
+                .findByApplicationIdOrderByCreatedAtDesc(application.getId());
+
+        Set<String> completedClearTypes = new HashSet<>();
+        for (BackgroundCheck check : checks) {
+            if (check.getStatus() == BackgroundCheckStatus.COMPLETED
+                    && check.getOverallResult() == BackgroundCheckResult.CLEAR) {
+                try {
+                    List<String> checkTypes = objectMapper.readValue(
+                            check.getCheckTypes() != null ? check.getCheckTypes() : "[]",
+                            objectMapper.getTypeFactory().constructCollectionType(List.class, String.class));
+                    completedClearTypes.addAll(checkTypes);
+                } catch (JsonProcessingException e) {
+                    // skip malformed entries
+                }
+            }
+        }
+
+        List<String> missing = requiredTypes.stream()
+                .filter(t -> !completedClearTypes.contains(t))
+                .toList();
+
+        if (!missing.isEmpty()) {
+            throw new IllegalStateException(
+                    "Cannot progress past Background Check stage. The following required verification checks " +
+                    "are not completed with CLEAR result: " + String.join(", ", missing));
+        }
+    }
+}
