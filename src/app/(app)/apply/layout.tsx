@@ -8,7 +8,7 @@ export default function ApplyLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-background">
       <IDCCareersHeader />
       <main className="flex-1">{children}</main>
       <IDCCareersFooter />

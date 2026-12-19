@@ -4,8 +4,9 @@ import Link from 'next/link';
 export default function IDCCareersHeader() {
   return (
     <header>
-      {/* Logo bar */}
-      <div className="bg-white border-b border-gray-200">
+      {/* Logo bar. White in both themes: the IDC logo is drawn for a white ground, and dark mode
+          turns every bg-white navy, which put the logo and the Careers label dark on dark. */}
+      <div className="bg-[#FFFFFF] border-b border-gray-200 dark:border-transparent">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <Link href="/jobs" className="flex items-center">
