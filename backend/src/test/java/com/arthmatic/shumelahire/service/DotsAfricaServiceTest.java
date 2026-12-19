@@ -1,6 +1,7 @@
 package com.arthmatic.shumelahire.service;
 
 import com.arthmatic.shumelahire.entity.*;
+import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.BackgroundCheckDataRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -41,6 +42,9 @@ class DotsAfricaServiceTest {
     @Mock
     private ApplicationJobPostingResolver jobPostingResolver;
 
+    @Mock
+    private ApplicantDataRepository applicantRepository;
+
     @InjectMocks
     private DotsAfricaService service;
 
@@ -55,6 +59,17 @@ class DotsAfricaServiceTest {
 
         mockApplication = new Application();
         mockApplication.setId("1");
+
+        // The ID number is never supplied by the caller any more — it is resolved from the
+        // candidate's own stored profile. Every test that initiates a check needs this wired,
+        // same as it needs a job posting with the right required check types configured.
+        Applicant applicantStub = new Applicant();
+        applicantStub.setId("applicant-1");
+        mockApplication.setApplicant(applicantStub);
+        Applicant storedApplicant = new Applicant();
+        storedApplicant.setId("applicant-1");
+        storedApplicant.setIdPassportNumber("9501015800088");
+        lenient().when(applicantRepository.findById("applicant-1")).thenReturn(Optional.of(storedApplicant));
     }
 
     /**
@@ -96,7 +111,7 @@ class DotsAfricaServiceTest {
 
         // When
         BackgroundCheck result = service.initiateCheck(
-                "1", "9501015800088", "John Smith", "john@example.com",
+                "1", "John Smith", "john@example.com",
                 checkTypes, true, "42");
 
         // Then
@@ -144,7 +159,7 @@ class DotsAfricaServiceTest {
         configureRequiredCheckTypes(BackgroundCheckType.ID_VERIFICATION);
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
-                service.initiateCheck("1", "9501015800088", "John Smith", "john@example.com",
+                service.initiateCheck("1", "John Smith", "john@example.com",
                         List.of(BackgroundCheckType.ID_VERIFICATION, BackgroundCheckType.CREDIT_CHECK),
                         true, "42"));
 
@@ -160,9 +175,26 @@ class DotsAfricaServiceTest {
         when(jobPostingResolver.resolve(mockApplication)).thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class, () ->
-                service.initiateCheck("1", "9501015800088", "John Smith", "john@example.com",
+                service.initiateCheck("1", "John Smith", "john@example.com",
                         List.of(BackgroundCheckType.ID_VERIFICATION), true, "42"));
 
+        verify(backgroundCheckRepository, never()).save(any(BackgroundCheck.class));
+    }
+
+    @Test
+    @DisplayName("No ID number on file refuses the check outright — resolved from the candidate's own profile, never typed by the caller")
+    void initiateCheckRefusesWhenNoIdNumberOnFile() {
+        when(applicationRepository.findById("1")).thenReturn(Optional.of(mockApplication));
+        configureRequiredCheckTypes(BackgroundCheckType.ID_VERIFICATION);
+        Applicant storedApplicantWithNoId = new Applicant();
+        storedApplicantWithNoId.setId("applicant-1");
+        when(applicantRepository.findById("applicant-1")).thenReturn(Optional.of(storedApplicantWithNoId));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                service.initiateCheck("1", "John Smith", "john@example.com",
+                        List.of(BackgroundCheckType.ID_VERIFICATION), true, "42"));
+
+        assertTrue(ex.getMessage().contains("No ID number on file"));
         verify(backgroundCheckRepository, never()).save(any(BackgroundCheck.class));
     }
 
@@ -180,7 +212,7 @@ class DotsAfricaServiceTest {
 
         // When
         BackgroundCheck result = service.initiateCheck(
-                "1", "9501015800088", "John Smith", null,
+                "1", "John Smith", null,
                 List.of(BackgroundCheckType.ID_VERIFICATION), false, "42");
 
         // Then
@@ -208,7 +240,7 @@ class DotsAfricaServiceTest {
 
         // When
         BackgroundCheck result = service.initiateCheck(
-                "1", "9501015800088", "John Smith", "john@example.com",
+                "1", "John Smith", "john@example.com",
                 List.of(BackgroundCheckType.ID_VERIFICATION), true, "42");
 
         // Then

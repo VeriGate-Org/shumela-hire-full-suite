@@ -34,6 +34,7 @@ public class VerificationSummaryDTO {
             cs.setCheckTypes(bc.getCheckTypes());
             cs.setStatus(bc.getStatus() != null ? bc.getStatus().name() : null);
             cs.setOverallResult(bc.getOverallResult() != null ? bc.getOverallResult().name() : null);
+            cs.setResultsJson(bc.getResultsJson());
             return cs;
         }).toList();
 
@@ -94,6 +95,7 @@ public class VerificationSummaryDTO {
         private String checkTypes;
         private String status;
         private String overallResult;
+        private String resultsJson;
 
         public String getId() { return id; }
         public void setId(String id) { this.id = id; }
@@ -105,5 +107,7 @@ public class VerificationSummaryDTO {
         public void setStatus(String status) { this.status = status; }
         public String getOverallResult() { return overallResult; }
         public void setOverallResult(String overallResult) { this.overallResult = overallResult; }
+        public String getResultsJson() { return resultsJson; }
+        public void setResultsJson(String resultsJson) { this.resultsJson = resultsJson; }
     }
 }

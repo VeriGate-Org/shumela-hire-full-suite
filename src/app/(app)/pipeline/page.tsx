@@ -59,6 +59,7 @@ import AiCandidateRanking from '@/components/ai/AiCandidateRanking';
 import AiOfferPrediction from '@/components/ai/AiOfferPrediction';
 import BackgroundCheckPanel from '@/components/BackgroundCheckPanel';
 import DelinquentRegisterCheckPanel from '@/components/applications/DelinquentRegisterCheckPanel';
+import PsychometricAssessmentCard from '@/components/applications/PsychometricAssessmentCard';
 import VerificationReportDownload from '@/components/VerificationReportDownload';
 import ScreeningNotesPanel, { ScreeningNotesHandle } from '@/components/ScreeningNotesPanel';
 import ShortlistButton from '@/components/ShortlistButton';
@@ -1787,6 +1788,7 @@ export default function PipelinePage() {
                 readOnly={isHiredStage}
               />
               <DelinquentRegisterCheckPanel applicationId={selectedApplication.id} />
+              <PsychometricAssessmentCard applicationId={selectedApplication.id} readOnly={isHiredStage} />
             </div>
           );
 

@@ -17,8 +17,13 @@ public interface BackgroundCheckService {
     /**
      * Initiate a background check for a candidate.
      *
+     * <p>The candidate's ID/passport number is never supplied by the caller — it is resolved
+     * from the candidate's own stored profile ({@code Applicant.idPassportNumber}) and is never
+     * shown or typed anywhere in the UI. Implementations must refuse (throw
+     * {@code IllegalArgumentException}) when nothing is on file, rather than falling back to any
+     * caller-supplied value.
+     *
      * @param applicationId  the application ID to link the check to
-     * @param candidateIdNumber  South African ID number of the candidate
      * @param candidateName  full name of the candidate
      * @param candidateEmail  email address for consent/notification
      * @param checkTypes  the checks to run — a closed set, register #58
@@ -26,7 +31,7 @@ public interface BackgroundCheckService {
      * @param initiatedBy  the user ID initiating the check
      * @return the created BackgroundCheck entity
      */
-    BackgroundCheck initiateCheck(String applicationId, String candidateIdNumber,
+    BackgroundCheck initiateCheck(String applicationId,
                                   String candidateName, String candidateEmail,
                                   List<BackgroundCheckType> checkTypes, boolean consentObtained,
                                   String initiatedBy);

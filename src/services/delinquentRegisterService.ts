@@ -1,4 +1,4 @@
-import { apiFetch } from '@/lib/api-fetch';
+import { apiFetch, refusalMessage } from '@/lib/api-fetch';
 
 export interface DelinquentRegisterIdDocument {
   id: string;
@@ -26,20 +26,16 @@ export const delinquentRegisterService = {
     return response.json();
   },
 
-  async check(idNumber: string, applicationId?: string): Promise<DelinquentRegisterCheckResult> {
+  /**
+   * No ID number is ever passed in — the backend resolves it from the candidate's own stored
+   * profile and refuses outright (with a message explaining why) when nothing is on file.
+   */
+  async check(applicationId: string): Promise<DelinquentRegisterCheckResult> {
     const response = await apiFetch('/api/delinquent-register/check', {
       method: 'POST',
-      body: JSON.stringify({ idNumber, applicationId }),
+      body: JSON.stringify({ applicationId }),
     });
-    if (!response.ok) throw new Error('Failed to check the delinquent register');
+    if (!response.ok) throw new Error(await refusalMessage(response));
     return response.json();
-  },
-
-  /** The candidate's own ID number already on file, to pre-fill the check — avoids retyping it. */
-  async getApplicantIdNumber(applicationId: string): Promise<string> {
-    const response = await apiFetch(`/api/delinquent-register/applications/${applicationId}/id-number`);
-    if (!response.ok) return '';
-    const body = await response.json();
-    return body.idNumber || '';
   },
 };

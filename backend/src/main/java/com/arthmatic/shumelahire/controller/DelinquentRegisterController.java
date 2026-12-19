@@ -54,31 +54,21 @@ public class DelinquentRegisterController {
     }
 
     /**
-     * The candidate's own ID number already on file, for the check form to pre-fill — register
-     * #17's own "we already have this, don't make the reviewer retype it" follow-up.
+     * No ID number in the request — it is resolved server-side from the candidate's own stored
+     * profile and never shown or typed in the UI. Refuses with a clear reason when nothing is on
+     * file, via {@code DelinquentRegisterService.resolveIdNumber}'s own
+     * {@code IllegalArgumentException}, the same global-handler 400 every other refusal here uses.
      */
-    @GetMapping("/applications/{applicationId}/id-number")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
-    public ResponseEntity<?> applicantIdNumber(@PathVariable String applicationId) {
-        try {
-            String idNumber = delinquentRegisterService.getApplicantIdNumber(applicationId);
-            return ResponseEntity.ok(Map.of("idNumber", idNumber == null ? "" : idNumber));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-        }
-    }
-
     @PostMapping("/check")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
     public ResponseEntity<?> check(Authentication authentication, @RequestBody Map<String, String> request) {
-        String idNumber = request.get("idNumber");
         String applicationId = request.get("applicationId");
-        if (idNumber == null || idNumber.isBlank()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "idNumber is required"));
+        if (applicationId == null || applicationId.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "applicationId is required"));
         }
 
         String actorId = actorResolver.actingUserId(authentication);
-        DelinquentRegisterCheckResult result = delinquentRegisterService.check(idNumber, applicationId, actorId);
+        DelinquentRegisterCheckResult result = delinquentRegisterService.check(applicationId, actorId);
         return ResponseEntity.ok(result);
     }
 }

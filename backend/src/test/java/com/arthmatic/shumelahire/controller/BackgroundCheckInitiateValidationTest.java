@@ -42,7 +42,6 @@ class BackgroundCheckInitiateValidationTest {
 
     private Map<String, Object> request(Object checkTypes) {
         Map<String, Object> body = new java.util.HashMap<>();
-        body.put("candidateIdNumber", "9501015800088");
         body.put("candidateName", "John Smith");
         body.put("candidateEmail", "john@example.com");
         body.put("consentObtained", true);
@@ -54,7 +53,7 @@ class BackgroundCheckInitiateValidationTest {
     @Test
     @DisplayName("A known, valid check type is accepted and reaches the service as an enum")
     void validCheckTypeIsAccepted() {
-        when(backgroundCheckService.initiateCheck(any(), any(), any(), any(), any(), anyBoolean(), any()))
+        when(backgroundCheckService.initiateCheck(any(), any(), any(), any(), anyBoolean(), any()))
                 .thenReturn(new BackgroundCheck());
 
         ResponseEntity<BackgroundCheck> response = controller.initiateCheck(
@@ -64,7 +63,7 @@ class BackgroundCheckInitiateValidationTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<BackgroundCheckType>> captor = ArgumentCaptor.forClass(List.class);
         verify(backgroundCheckService).initiateCheck(
-                anyString(), anyString(), anyString(), anyString(), captor.capture(), anyBoolean(), anyString());
+                anyString(), anyString(), anyString(), captor.capture(), anyBoolean(), anyString());
         assertEquals(List.of(BackgroundCheckType.ID_VERIFICATION, BackgroundCheckType.CRIMINAL_CHECK), captor.getValue());
     }
 
@@ -75,7 +74,7 @@ class BackgroundCheckInitiateValidationTest {
                 "app-1", request(List.of("ID_VERIFICATION", "SOMETHING_MADE_UP")));
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        verify(backgroundCheckService, never()).initiateCheck(any(), any(), any(), any(), any(), anyBoolean(), any());
+        verify(backgroundCheckService, never()).initiateCheck(any(), any(), any(), any(), anyBoolean(), any());
     }
 
     @Test
@@ -85,7 +84,7 @@ class BackgroundCheckInitiateValidationTest {
                 "app-1", request(List.of("id_verification")));
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        verify(backgroundCheckService, never()).initiateCheck(any(), any(), any(), any(), any(), anyBoolean(), any());
+        verify(backgroundCheckService, never()).initiateCheck(any(), any(), any(), any(), anyBoolean(), any());
     }
 
     @Test
@@ -94,6 +93,6 @@ class BackgroundCheckInitiateValidationTest {
         ResponseEntity<BackgroundCheck> response = controller.initiateCheck("app-1", request(List.of()));
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        verify(backgroundCheckService, never()).initiateCheck(any(), any(), any(), any(), any(), anyBoolean(), any());
+        verify(backgroundCheckService, never()).initiateCheck(any(), any(), any(), any(), anyBoolean(), any());
     }
 }

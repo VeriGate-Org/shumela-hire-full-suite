@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { delinquentRegisterService, DelinquentRegisterCheckResult } from '@/services/delinquentRegisterService';
 
 interface DelinquentRegisterCheckPanelProps {
@@ -8,45 +8,29 @@ interface DelinquentRegisterCheckPanelProps {
 }
 
 /**
- * Register #17 — checks a candidate's ID number against IDC's internal fraud/non-delivery
- * register. Pre-fills from {@code Applicant.idPassportNumber}, already captured at profile time,
- * so the reviewer does not have to retype it — still editable, since it is the reviewer's call
- * whether to trust what is on file.
+ * Register #17 — checks a candidate against IDC's internal fraud/non-delivery register. The ID
+ * number is never shown or typed here: it is resolved server-side from the candidate's own
+ * stored profile at the moment the check runs. If nothing is on file, the backend refuses
+ * outright and that refusal is what's shown — there is no fallback manual-entry field.
  *
  * <p>On a match, only the matched entry's own details and the candidate's ID document are shown —
  * never the CV or any other attachment. This is the concrete near-miss IDC described: a CV was
  * nearly sent to a delinquent-register reviewer who should only ever see the ID.
  */
 export default function DelinquentRegisterCheckPanel({ applicationId }: DelinquentRegisterCheckPanelProps) {
-  const [idNumber, setIdNumber] = useState('');
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<DelinquentRegisterCheckResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    delinquentRegisterService.getApplicantIdNumber(String(applicationId)).then((stored) => {
-      // Guard against a slow fetch landing after the reviewer has already started typing —
-      // their input wins, the pre-fill never overwrites it.
-      if (!cancelled && stored) {
-        setIdNumber((current) => (current ? current : stored));
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [applicationId]);
-
   const handleCheck = async () => {
-    if (!idNumber.trim()) return;
     setChecking(true);
     setError(null);
     setResult(null);
     try {
-      const outcome = await delinquentRegisterService.check(idNumber.trim(), String(applicationId));
+      const outcome = await delinquentRegisterService.check(String(applicationId));
       setResult(outcome);
-    } catch {
-      setError('Could not run the delinquent-register check.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not run the delinquent-register check.');
     } finally {
       setChecking(false);
     }
@@ -59,25 +43,13 @@ export default function DelinquentRegisterCheckPanel({ applicationId }: Delinque
         IDC&apos;s internal fraud / non-delivery register — not a national register.
       </p>
 
-      <div className="mt-3 flex gap-2">
-        <input
-          type="text"
-          value={idNumber}
-          onChange={(e) => setIdNumber(e.target.value)}
-          placeholder="Candidate ID number"
-          className="flex-1 rounded-control border border-border px-3 py-1.5 text-sm"
-        />
-        <button
-          onClick={() => void handleCheck()}
-          disabled={checking || !idNumber.trim()}
-          className="rounded-control bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
-        >
-          {checking ? 'Checking…' : 'Check'}
-        </button>
-      </div>
-      <p className="mt-1 text-[0.6875rem] text-muted-foreground">
-        Pre-filled from the candidate&apos;s profile when on file — editable before checking.
-      </p>
+      <button
+        onClick={() => void handleCheck()}
+        disabled={checking}
+        className="mt-3 rounded-control bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+      >
+        {checking ? 'Checking…' : 'Run check'}
+      </button>
 
       {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
 

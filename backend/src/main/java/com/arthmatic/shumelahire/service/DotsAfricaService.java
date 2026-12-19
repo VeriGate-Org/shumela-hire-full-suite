@@ -48,6 +48,9 @@ public class DotsAfricaService implements BackgroundCheckService {
     private ApplicationDataRepository applicationRepository;
 
     @Autowired
+    private com.arthmatic.shumelahire.repository.ApplicantDataRepository applicantRepository;
+
+    @Autowired
     private ApplicationJobPostingResolver jobPostingResolver;
 
     @Autowired
@@ -129,10 +132,30 @@ public class DotsAfricaService implements BackgroundCheckService {
         }
     }
 
+    /**
+     * The candidate's own ID/passport number, resolved from their stored profile
+     * ({@code Applicant.idPassportNumber}) rather than ever being typed or shown in the UI.
+     * Refuses outright when nothing is on file — the same rule, and the same reasoning, as
+     * {@code DelinquentRegisterService}'s own resolution for the other check type.
+     */
+    private String resolveCandidateIdNumber(Application application) {
+        String idNumber = application.getApplicant() == null || application.getApplicant().getId() == null
+                ? null
+                : applicantRepository.findById(application.getApplicant().getId())
+                        .map(Applicant::getIdPassportNumber)
+                        .orElse(null);
+        if (idNumber == null || idNumber.isBlank()) {
+            throw new IllegalArgumentException(
+                    "No ID number on file for this candidate — ask them to update their profile "
+                            + "before a check can be run.");
+        }
+        return idNumber;
+    }
+
     // ── Interface implementation ──────────────────────
 
     @Override
-    public BackgroundCheck initiateCheck(String applicationId, String candidateIdNumber,
+    public BackgroundCheck initiateCheck(String applicationId,
                                           String candidateName, String candidateEmail,
                                           List<BackgroundCheckType> checkTypes, boolean consentObtained,
                                           String initiatedBy) {
@@ -143,6 +166,11 @@ public class DotsAfricaService implements BackgroundCheckService {
         // provider's full 12-type catalogue was being offered regardless, so a recruiter could
         // commission (and be billed for) a check nobody had approved for this role.
         rejectUnconfiguredCheckTypes(application, checkTypes);
+
+        // Never supplied by the caller — resolved from the candidate's own stored profile and
+        // never shown or typed anywhere in the UI. No ID number on file means no check can run,
+        // full stop; there is no fallback manual-entry path.
+        String candidateIdNumber = resolveCandidateIdNumber(application);
 
         // Create internal background check record
         BackgroundCheck check = new BackgroundCheck();

@@ -69,7 +69,6 @@ public class BackgroundCheckController {
             @PathVariable String applicationId,
             @RequestBody Map<String, Object> request) {
 
-        String candidateIdNumber = (String) request.get("candidateIdNumber");
         String candidateName = (String) request.get("candidateName");
         String candidateEmail = (String) request.get("candidateEmail");
         Boolean consentObtained = (Boolean) request.getOrDefault("consentObtained", false);
@@ -78,9 +77,6 @@ public class BackgroundCheckController {
         @SuppressWarnings("unchecked")
         List<String> rawCheckTypes = (List<String>) request.get("checkTypes");
 
-        if (candidateIdNumber == null || candidateIdNumber.isBlank()) {
-            return ResponseEntity.badRequest().build();
-        }
         if (rawCheckTypes == null || rawCheckTypes.isEmpty()) {
             return ResponseEntity.badRequest().build();
         }
@@ -95,8 +91,11 @@ public class BackgroundCheckController {
             return ResponseEntity.badRequest().build();
         }
 
+        // No candidateIdNumber here — the service resolves it from the candidate's own stored
+        // profile and refuses outright (IllegalArgumentException, caught by the global handler as
+        // a 400) when nothing is on file.
         BackgroundCheck check = backgroundCheckService.initiateCheck(
-                applicationId, candidateIdNumber, candidateName, candidateEmail,
+                applicationId, candidateName, candidateEmail,
                 checkTypes, consentObtained, initiatedBy);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(check);
