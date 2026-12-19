@@ -84,4 +84,62 @@ describe('BackgroundCheckPanel — register #58 follow-up', () => {
     expect(screen.queryByText('ID Verification')).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText(/9501015800088/i)).not.toBeInTheDocument();
   });
+
+  it('has no ID number field anywhere — the backend resolves it, never the reviewer', async () => {
+    mockFetches(['ID_VERIFICATION']);
+    const user = userEvent.setup();
+
+    renderPanel();
+    await user.click(await screen.findByRole('button', { name: /new check/i }));
+    await screen.findByText('ID Verification');
+
+    expect(screen.queryByPlaceholderText(/id number/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/id number/i)).not.toBeInTheDocument();
+  });
+
+  it('starts with nothing checked — staff choose what to run, nothing is pre-selected', async () => {
+    mockFetches(['ID_VERIFICATION', 'CRIMINAL_CHECK']);
+    const user = userEvent.setup();
+
+    renderPanel();
+    await user.click(await screen.findByRole('button', { name: /new check/i }));
+    await screen.findByText('ID Verification');
+
+    const checkboxes = screen.getAllByRole('checkbox');
+    expect(checkboxes.length).toBeGreaterThan(0);
+    for (const checkbox of checkboxes) {
+      expect(checkbox).not.toBeChecked();
+    }
+  });
+
+  it('sends no candidateIdNumber when initiating — the backend resolves it itself', async () => {
+    mockFetches(['ID_VERIFICATION']);
+    const user = userEvent.setup();
+
+    renderPanel();
+    await user.click(await screen.findByRole('button', { name: /new check/i }));
+    await user.click(await screen.findByText('ID Verification'));
+    await user.click(screen.getByText(/popia-compliant consent/i));
+    apiFetch.mockResolvedValueOnce(response(201, {}));
+    await user.click(screen.getByRole('button', { name: /initiate checks/i }));
+
+    const initiateCall = apiFetch.mock.calls.find(([url]) => String(url).includes('/initiate'));
+    expect(initiateCall).toBeDefined();
+    const sentBody = JSON.parse(initiateCall![1].body);
+    expect(sentBody.candidateIdNumber).toBeUndefined();
+  });
+
+  it('surfaces a refusal (e.g. no ID number on file) rather than failing silently', async () => {
+    mockFetches(['ID_VERIFICATION']);
+    const user = userEvent.setup();
+
+    renderPanel();
+    await user.click(await screen.findByRole('button', { name: /new check/i }));
+    await user.click(await screen.findByText('ID Verification'));
+    await user.click(screen.getByText(/popia-compliant consent/i));
+    apiFetch.mockResolvedValueOnce(response(400, { error: 'No ID number on file for this candidate.' }));
+    await user.click(screen.getByRole('button', { name: /initiate checks/i }));
+
+    expect(await screen.findByText('refused')).toBeInTheDocument();
+  });
 });

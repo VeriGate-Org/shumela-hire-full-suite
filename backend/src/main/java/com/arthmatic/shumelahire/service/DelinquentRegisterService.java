@@ -79,13 +79,17 @@ public class DelinquentRegisterService {
     }
 
     /**
-     * Checks a candidate's ID number against the register. Audits either outcome — a clear result
-     * is as auditable an event as a flagged one, since it is still evidence the check was run.
+     * Checks a candidate against the register. The ID number is never supplied by the caller —
+     * it is resolved from the candidate's own stored profile ({@code Applicant.idPassportNumber})
+     * and never shown or typed anywhere in the UI. Audits either outcome — a clear result is as
+     * auditable an event as a flagged one, since it is still evidence the check was run.
      *
      * <p>On a match, the response carries the candidate's ID document only, never the CV or any
      * other attachment — the concrete near-miss IDC described this item exists to prevent.
      */
-    public DelinquentRegisterCheckResult check(String idNumber, String applicationId, String actorUserId) {
+    public DelinquentRegisterCheckResult check(String applicationId, String actorUserId) {
+        String idNumber = resolveIdNumber(applicationId);
+
         Optional<DelinquentRegisterEntry> match = registerRepository.findByIdNumber(idNumber);
 
         DelinquentRegisterCheckResult result;
@@ -104,23 +108,25 @@ public class DelinquentRegisterService {
     }
 
     /**
-     * The candidate's own ID/passport number already on file, so the reviewer does not have to
-     * retype it — {@code Applicant.idPassportNumber} is captured at profile/registration time.
-     * Deliberately a narrow, dedicated lookup rather than adding this to {@code ApplicationResponse}
-     * generally: that DTO is read far more broadly than this one check panel, and
-     * {@code ApplicantResponse} masks this same field everywhere else it is shown — this endpoint
-     * is scoped to exactly the roles that may already run a delinquent-register check, not every
-     * caller of the application/applicant APIs.
+     * The candidate's own ID/passport number, resolved from their stored profile
+     * ({@code Applicant.idPassportNumber}, captured at registration time) rather than ever being
+     * typed or shown in the UI. Refuses outright when nothing is on file — there is no fallback
+     * manual-entry path, by design: an unmasked ID number must never be a thing staff see or type.
      */
-    public String getApplicantIdNumber(String applicationId) {
+    private String resolveIdNumber(String applicationId) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
-        if (application.getApplicant() == null || application.getApplicant().getId() == null) {
-            return null;
+        String idNumber = application.getApplicant() == null || application.getApplicant().getId() == null
+                ? null
+                : applicantRepository.findById(application.getApplicant().getId())
+                        .map(Applicant::getIdPassportNumber)
+                        .orElse(null);
+        if (idNumber == null || idNumber.isBlank()) {
+            throw new IllegalArgumentException(
+                    "No ID number on file for this candidate — ask them to update their profile "
+                            + "before a check can be run.");
         }
-        return applicantRepository.findById(application.getApplicant().getId())
-                .map(Applicant::getIdPassportNumber)
-                .orElse(null);
+        return idNumber;
     }
 
     private DocumentResponse findIdDocument(String applicationId) {

@@ -79,7 +79,6 @@ export default function BackgroundCheckPanel({
   const [submitting, setSubmitting] = useState(false);
   const [showInitForm, setShowInitForm] = useState(false);
   const [selectedCheckTypes, setSelectedCheckTypes] = useState<string[]>([]);
-  const [candidateIdNumber, setCandidateIdNumber] = useState('');
   const [consentObtained, setConsentObtained] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requiredCheckTypes, setRequiredCheckTypes] = useState<string[]>([]);
@@ -117,13 +116,9 @@ export default function BackgroundCheckPanel({
       if (data.requiredCheckTypes) {
         try {
           const parsed = JSON.parse(data.requiredCheckTypes);
-          if (Array.isArray(parsed)) {
-            setRequiredCheckTypes(parsed);
-            setSelectedCheckTypes(prev => {
-              if (prev.length === 0) return parsed;
-              return prev;
-            });
-          }
+          // Only the configured types are offered at all (see configurableCheckTypes below) —
+          // none of them are pre-selected. Staff decide which of the available checks to run.
+          if (Array.isArray(parsed)) setRequiredCheckTypes(parsed);
         } catch { /* ignore parse errors */ }
       }
     } catch {
@@ -136,10 +131,6 @@ export default function BackgroundCheckPanel({
   }, [loadChecks, loadCheckTypes, loadRequiredCheckTypes]);
 
   const handleInitiate = async () => {
-    if (!candidateIdNumber.trim()) {
-      setError('Candidate ID number is required');
-      return;
-    }
     if (selectedCheckTypes.length === 0) {
       setError('Select at least one check type');
       return;
@@ -153,10 +144,11 @@ export default function BackgroundCheckPanel({
     setError(null);
 
     try {
-      await apiFetch(`/api/background-checks/applications/${applicationId}/initiate`, {
+      // No candidateIdNumber here — the backend resolves it from the candidate's own stored
+      // profile and refuses outright (surfaced below via refusalMessage) when nothing is on file.
+      const response = await apiFetch(`/api/background-checks/applications/${applicationId}/initiate`, {
         method: 'POST',
         body: JSON.stringify({
-          candidateIdNumber,
           candidateName,
           candidateEmail,
           checkTypes: selectedCheckTypes,
@@ -164,10 +156,12 @@ export default function BackgroundCheckPanel({
           initiatedBy: 1, // Current user — replaced by auth context in production
         }),
       });
+      if (!response.ok) {
+        throw new Error(await refusalMessage(response));
+      }
 
       setShowInitForm(false);
       setSelectedCheckTypes([]);
-      setCandidateIdNumber('');
       setConsentObtained(false);
       await loadChecks();
       onChecksUpdated?.();
@@ -358,21 +352,6 @@ export default function BackgroundCheckPanel({
             </div>
           ) : (
             <>
-              {/* ID Number */}
-              <div className="mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  SA ID Number <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={candidateIdNumber}
-                  onChange={e => setCandidateIdNumber(e.target.value)}
-                  placeholder="e.g. 9501015800088"
-                  maxLength={13}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-gold-500 focus:border-gold-500"
-                />
-              </div>
-
               {/* Check Types — restricted to what this role's requisition configured */}
               <div className="mb-4">
                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -557,7 +536,6 @@ export default function BackgroundCheckPanel({
                     {check.completedAt && (
                       <span>Completed {new Date(check.completedAt).toLocaleDateString('en-ZA')}</span>
                     )}
-                    <span className="font-mono">{check.candidateIdNumber}</span>
                   </div>
 
                   {/* Error Message */}
