@@ -11,8 +11,8 @@ import { JobBoardType, getBoardDisplayName } from '@/types/jobBoard';
  * kind of thing that quietly fails to load in a room with bad wifi.
  *
  * Trademark note. These are third-party marks used nominatively, to identify
- * the channel a posting went to. That is the same use as the Dots Africa mark
- * in BackgroundCheckPanel, and it is why this component is only ever placed
+ * the channel a posting went to. That is the same use as the Dots Africa credit
+ * on VerificationStatusSummary's background-check card, and it is why this component is only ever placed
  * next to a function — "Publish to", a posting row, a sourcing channel — and
  * never beside the ShumelaHire or Arthmatic mark, and never under a heading
  * like "Partners". Placed that way it identifies; placed the other way it

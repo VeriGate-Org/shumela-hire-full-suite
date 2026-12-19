@@ -18,6 +18,8 @@ interface StatusCardProps {
   icon: React.ReactNode;
   title: string;
   subtitle?: string;
+  /** A small third line under the subtitle — e.g. a provider/compliance credit line. */
+  meta?: string;
   badge?: { label: string; tone: BadgeTone };
   rows: StatusCardRow[];
   /** A short line surfacing the latest event (e.g. a webhook), shown under the rows. */
@@ -63,7 +65,7 @@ function Dot({ state }: { state: StatusRowState }) {
  * footer surfacing the latest event. Matches the approved design
  * (verification-redesign-plan artifact).
  */
-export default function StatusCard({ icon, title, subtitle, badge, rows, footer, action, emptyState }: StatusCardProps) {
+export default function StatusCard({ icon, title, subtitle, meta, badge, rows, footer, action, emptyState }: StatusCardProps) {
   return (
     <div className="enterprise-card p-4">
       <div className="flex items-center gap-3">
@@ -73,6 +75,7 @@ export default function StatusCard({ icon, title, subtitle, badge, rows, footer,
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-extrabold tracking-[-0.01em] text-foreground">{title}</p>
           {subtitle && <p className="truncate text-xs text-muted-foreground">{subtitle}</p>}
+          {meta && <p className="truncate text-[0.65rem] text-muted-foreground opacity-80">{meta}</p>}
         </div>
         {badge && (
           <span className={`flex-shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${BADGE_CLASSES[badge.tone]}`}>

@@ -42,6 +42,29 @@ export const verificationReportService = {
     return Array.isArray(data) ? data : [];
   },
 
+  /**
+   * One request, every required type bundled in — there is no per-type selection step any more.
+   * `checkTypes` comes straight from the role's own `requiredCheckTypes`, not a hand-picked subset.
+   */
+  async initiateChecks(
+    applicationId: string | number,
+    body: { candidateName?: string; candidateEmail?: string; checkTypes: string[] },
+  ): Promise<void> {
+    const response = await apiFetch(`/api/background-checks/applications/${applicationId}/initiate`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) throw new ApiError(await refusalMessage(response), response.status);
+  },
+
+  async cancelCheck(referenceId: string, reason?: string): Promise<void> {
+    const response = await apiFetch(`/api/background-checks/${referenceId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: reason ?? 'Cancelled by user' }),
+    });
+    if (!response.ok) throw new ApiError(await refusalMessage(response), response.status);
+  },
+
   async downloadReport(referenceId: string): Promise<void> {
     const response = await apiFetch(`/api/background-checks/${referenceId}/report`, {
       headers: { Accept: 'application/pdf' },

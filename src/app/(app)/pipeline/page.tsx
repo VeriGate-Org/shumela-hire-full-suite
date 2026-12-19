@@ -57,7 +57,6 @@ import AiCandidatePanel from '@/components/ai/AiCandidatePanel';
 import AiAssistPanel from '@/components/ai/AiAssistPanel';
 import AiCandidateRanking from '@/components/ai/AiCandidateRanking';
 import AiOfferPrediction from '@/components/ai/AiOfferPrediction';
-import BackgroundCheckPanel from '@/components/BackgroundCheckPanel';
 import DelinquentRegisterCheckPanel from '@/components/applications/DelinquentRegisterCheckPanel';
 import PsychometricAssessmentCard from '@/components/applications/PsychometricAssessmentCard';
 import VerificationReportDownload from '@/components/VerificationReportDownload';
@@ -1603,8 +1602,8 @@ export default function PipelinePage() {
           const showAiPanels = !isChecksStage && !isHiredStage;
           // Applied and Screening are where a recruiter forms a view, so they get the two things
           // that were missing there: somewhere to record it, and sight of any verification already
-          // on file. The full BackgroundCheckPanel stays with Checks — commissioning a paid check
-          // is a different act from reading one.
+          // on file. The commissioning card (VerificationStatusSummary) stays with Checks —
+          // commissioning a paid check is a different act from reading one.
           const isEarlyStage = ['applied', 'screening'].includes(currentGroupId);
 
           // What this stage has to say, from the same derivation the card uses. The two used to
@@ -1777,16 +1776,15 @@ export default function PipelinePage() {
 
           const verificationBlock = (
             <div className="space-y-4">
-              {summary && <VerificationStatusSummary summary={summary} />}
-              <BackgroundCheckPanel
-                applicationId={selectedApplication.id}
-                candidateName={candidateName}
-                candidateEmail={selectedApplication.candidate.email}
-                jobPostingId={selectedApplication.job?.id}
-                onClose={() => {}}
-                onChecksUpdated={() => loadVerificationSummaries(applications)}
-                readOnly={isHiredStage}
-              />
+              {summary && (
+                <VerificationStatusSummary
+                  summary={summary}
+                  candidateName={candidateName}
+                  candidateEmail={selectedApplication.candidate.email}
+                  onChecksUpdated={() => loadVerificationSummaries(applications)}
+                  readOnly={isHiredStage}
+                />
+              )}
               <DelinquentRegisterCheckPanel applicationId={selectedApplication.id} />
               <PsychometricAssessmentCard applicationId={selectedApplication.id} readOnly={isHiredStage} />
             </div>

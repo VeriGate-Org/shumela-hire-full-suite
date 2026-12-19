@@ -4,6 +4,7 @@ import com.arthmatic.shumelahire.entity.*;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.BackgroundCheckDataRepository;
+import com.arthmatic.shumelahire.repository.ConsentRequestDataRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +46,9 @@ class DotsAfricaServiceTest {
     @Mock
     private ApplicantDataRepository applicantRepository;
 
+    @Mock
+    private ConsentRequestDataRepository consentRequestRepository;
+
     @InjectMocks
     private DotsAfricaService service;
 
@@ -70,6 +74,19 @@ class DotsAfricaServiceTest {
         storedApplicant.setId("applicant-1");
         storedApplicant.setIdPassportNumber("9501015800088");
         lenient().when(applicantRepository.findById("applicant-1")).thenReturn(Optional.of(storedApplicant));
+
+        // Consent is signed by default — every existing initiate test is exercising the happy
+        // path past that gate; the refusal itself gets its own dedicated tests below.
+        lenient().when(consentRequestRepository.findByApplicationIdOrderByCreatedAtDesc("1"))
+                .thenReturn(List.of(signedBackgroundCheckConsent()));
+    }
+
+    private ConsentRequest signedBackgroundCheckConsent() {
+        ConsentRequest consent = new ConsentRequest();
+        consent.setId("consent-1");
+        consent.setConsentType(ConsentType.DOTS_BACKGROUND_CHECK);
+        consent.setStatus(ConsentRequestStatus.SIGNED);
+        return consent;
     }
 
     /**
@@ -112,7 +129,7 @@ class DotsAfricaServiceTest {
         // When
         BackgroundCheck result = service.initiateCheck(
                 "1", "John Smith", "john@example.com",
-                checkTypes, true, "42");
+                checkTypes, "42");
 
         // Then
         assertNotNull(result);
@@ -161,7 +178,7 @@ class DotsAfricaServiceTest {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
                 service.initiateCheck("1", "John Smith", "john@example.com",
                         List.of(BackgroundCheckType.ID_VERIFICATION, BackgroundCheckType.CREDIT_CHECK),
-                        true, "42"));
+                        "42"));
 
         assertTrue(ex.getMessage().contains("CREDIT_CHECK"));
         verify(backgroundCheckRepository, never()).save(any(BackgroundCheck.class));
@@ -176,7 +193,7 @@ class DotsAfricaServiceTest {
 
         assertThrows(IllegalArgumentException.class, () ->
                 service.initiateCheck("1", "John Smith", "john@example.com",
-                        List.of(BackgroundCheckType.ID_VERIFICATION), true, "42"));
+                        List.of(BackgroundCheckType.ID_VERIFICATION), "42"));
 
         verify(backgroundCheckRepository, never()).save(any(BackgroundCheck.class));
     }
@@ -192,35 +209,64 @@ class DotsAfricaServiceTest {
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
                 service.initiateCheck("1", "John Smith", "john@example.com",
-                        List.of(BackgroundCheckType.ID_VERIFICATION), true, "42"));
+                        List.of(BackgroundCheckType.ID_VERIFICATION), "42"));
 
         assertTrue(ex.getMessage().contains("No ID number on file"));
         verify(backgroundCheckRepository, never()).save(any(BackgroundCheck.class));
     }
 
     @Test
-    void testInitiateCheckWithoutConsent() {
-        // Given
+    @DisplayName("No background-check consent on record refuses the check outright — there is no caller-asserted consent flag any more")
+    void initiateCheckRefusesWhenConsentNotSigned() {
         when(applicationRepository.findById("1")).thenReturn(Optional.of(mockApplication));
+        when(consentRequestRepository.findByApplicationIdOrderByCreatedAtDesc("1")).thenReturn(List.of());
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
+                service.initiateCheck("1", "John Smith", "john@example.com",
+                        List.of(BackgroundCheckType.ID_VERIFICATION), "42"));
+
+        assertTrue(ex.getMessage().contains("consent"));
+        verify(backgroundCheckRepository, never()).save(any(BackgroundCheck.class));
+        verify(restTemplate, never()).exchange(anyString(), eq(HttpMethod.POST), any(), eq(Map.class));
+    }
+
+    @Test
+    @DisplayName("A consent request that was only sent, not yet signed, still refuses the check")
+    void initiateCheckRefusesWhenConsentOnlySent() {
+        when(applicationRepository.findById("1")).thenReturn(Optional.of(mockApplication));
+        ConsentRequest sent = new ConsentRequest();
+        sent.setConsentType(ConsentType.DOTS_BACKGROUND_CHECK);
+        sent.setStatus(ConsentRequestStatus.SENT);
+        when(consentRequestRepository.findByApplicationIdOrderByCreatedAtDesc("1")).thenReturn(List.of(sent));
+
+        assertThrows(IllegalStateException.class, () ->
+                service.initiateCheck("1", "John Smith", "john@example.com",
+                        List.of(BackgroundCheckType.ID_VERIFICATION), "42"));
+
+        verify(backgroundCheckRepository, never()).save(any(BackgroundCheck.class));
+    }
+
+    @Test
+    @DisplayName("A manually-completed consent record satisfies the gate too, not only an e-signed one")
+    void initiateCheckSucceedsWithManuallyCompletedConsent() {
+        when(applicationRepository.findById("1")).thenReturn(Optional.of(mockApplication));
+        configureRequiredCheckTypes(BackgroundCheckType.ID_VERIFICATION);
+        ConsentRequest manual = new ConsentRequest();
+        manual.setConsentType(ConsentType.DOTS_BACKGROUND_CHECK);
+        manual.setStatus(ConsentRequestStatus.MANUALLY_COMPLETED);
+        when(consentRequestRepository.findByApplicationIdOrderByCreatedAtDesc("1")).thenReturn(List.of(manual));
         when(backgroundCheckRepository.save(any(BackgroundCheck.class))).thenAnswer(inv -> {
             BackgroundCheck bc = inv.getArgument(0);
-            bc.setId("101");
+            bc.setId("103");
             return bc;
         });
 
-        configureRequiredCheckTypes(BackgroundCheckType.ID_VERIFICATION);
-
-        // When
         BackgroundCheck result = service.initiateCheck(
-                "1", "John Smith", null,
-                List.of(BackgroundCheckType.ID_VERIFICATION), false, "42");
+                "1", "John Smith", "john@example.com",
+                List.of(BackgroundCheckType.ID_VERIFICATION), "42");
 
-        // Then
-        assertEquals(BackgroundCheckStatus.PENDING_CONSENT, result.getStatus());
-        assertFalse(result.getConsentObtained());
-
-        // Should NOT call Dots Africa API without consent
-        verify(restTemplate, never()).exchange(anyString(), eq(HttpMethod.POST), any(), eq(Map.class));
+        assertNotNull(result);
+        verify(backgroundCheckRepository).save(any(BackgroundCheck.class));
     }
 
     @Test
@@ -241,7 +287,7 @@ class DotsAfricaServiceTest {
         // When
         BackgroundCheck result = service.initiateCheck(
                 "1", "John Smith", "john@example.com",
-                List.of(BackgroundCheckType.ID_VERIFICATION), true, "42");
+                List.of(BackgroundCheckType.ID_VERIFICATION), "42");
 
         // Then
         assertEquals(BackgroundCheckStatus.FAILED, result.getStatus());

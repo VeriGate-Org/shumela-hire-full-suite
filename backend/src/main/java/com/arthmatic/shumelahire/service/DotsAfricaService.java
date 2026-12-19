@@ -4,6 +4,7 @@ import com.arthmatic.shumelahire.dto.VerificationSummaryDTO;
 import com.arthmatic.shumelahire.entity.*;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.BackgroundCheckDataRepository;
+import com.arthmatic.shumelahire.repository.ConsentRequestDataRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -49,6 +50,9 @@ public class DotsAfricaService implements BackgroundCheckService {
 
     @Autowired
     private com.arthmatic.shumelahire.repository.ApplicantDataRepository applicantRepository;
+
+    @Autowired
+    private ConsentRequestDataRepository consentRequestRepository;
 
     @Autowired
     private ApplicationJobPostingResolver jobPostingResolver;
@@ -152,15 +156,40 @@ public class DotsAfricaService implements BackgroundCheckService {
         return idNumber;
     }
 
+    /**
+     * The candidate's background-check consent must be a real, signed {@link ConsentRequest} —
+     * not a caller-asserted boolean. The old UI's "I confirm written POPIA-compliant consent has
+     * been obtained" checkbox recorded nothing beyond an in-memory tick; this reuses the same
+     * e-signature consent machinery already proven for the psychometric assessment, against the
+     * {@code DOTS_BACKGROUND_CHECK} consent type that was sitting unused in {@link ConsentType}.
+     */
+    private void requireSignedBackgroundCheckConsent(Application application) {
+        boolean signed = consentRequestRepository
+                .findByApplicationIdOrderByCreatedAtDesc(application.getId())
+                .stream()
+                .filter(c -> c.getConsentType() == ConsentType.DOTS_BACKGROUND_CHECK)
+                .findFirst()
+                .map(c -> c.getStatus() == ConsentRequestStatus.SIGNED
+                        || c.getStatus() == ConsentRequestStatus.MANUALLY_COMPLETED)
+                .orElse(false);
+        if (!signed) {
+            throw new IllegalStateException(
+                    "Cannot initiate a background check — the candidate's background-check consent "
+                            + "has not been signed yet.");
+        }
+    }
+
     // ── Interface implementation ──────────────────────
 
     @Override
     public BackgroundCheck initiateCheck(String applicationId,
                                           String candidateName, String candidateEmail,
-                                          List<BackgroundCheckType> checkTypes, boolean consentObtained,
+                                          List<BackgroundCheckType> checkTypes,
                                           String initiatedBy) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new RuntimeException("Application not found: " + applicationId));
+
+        requireSignedBackgroundCheckConsent(application);
 
         // A check may only ever be run for a type the requisition actually configured — the
         // provider's full 12-type catalogue was being offered regardless, so a recruiter could
@@ -178,10 +207,11 @@ public class DotsAfricaService implements BackgroundCheckService {
         check.setCandidateIdNumber(candidateIdNumber);
         check.setCandidateName(candidateName);
         check.setCandidateEmail(candidateEmail);
-        check.setConsentObtained(consentObtained);
+        check.setConsentObtained(true);
+        check.setConsentObtainedAt(LocalDateTime.now());
         check.setInitiatedBy(initiatedBy);
         check.setProvider("dots-africa");
-        check.setStatus(consentObtained ? BackgroundCheckStatus.INITIATED : BackgroundCheckStatus.PENDING_CONSENT);
+        check.setStatus(BackgroundCheckStatus.INITIATED);
 
         // Serialize check types
         try {
@@ -194,55 +224,53 @@ public class DotsAfricaService implements BackgroundCheckService {
         String referenceId = "DA-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         check.setReferenceId(referenceId);
 
-        // Submit to Dots Africa API
-        if (consentObtained) {
-            try {
-                HttpHeaders headers = buildHeaders();
+        // Submit to Dots Africa API — consent is already a settled, signed fact by this point.
+        try {
+            HttpHeaders headers = buildHeaders();
 
-                Map<String, Object> payload = new LinkedHashMap<>();
-                payload.put("referenceId", referenceId);
-                payload.put("clientId", clientId);
-                payload.put("candidate", Map.of(
-                        "idNumber", candidateIdNumber,
-                        "fullName", candidateName,
-                        "email", candidateEmail != null ? candidateEmail : ""
-                ));
-                payload.put("checks", checkTypes);
-                payload.put("consentObtained", true);
-                payload.put("consentDate", LocalDateTime.now().toString());
-                payload.put("callbackUrl", baseUrl.replace("api.dotsafrica.com/v1", "")
-                        + "/api/background-checks/webhook");
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("referenceId", referenceId);
+            payload.put("clientId", clientId);
+            payload.put("candidate", Map.of(
+                    "idNumber", candidateIdNumber,
+                    "fullName", candidateName,
+                    "email", candidateEmail != null ? candidateEmail : ""
+            ));
+            payload.put("checks", checkTypes);
+            payload.put("consentObtained", true);
+            payload.put("consentDate", LocalDateTime.now().toString());
+            payload.put("callbackUrl", baseUrl.replace("api.dotsafrica.com/v1", "")
+                    + "/api/background-checks/webhook");
 
-                HttpEntity<Map<String, Object>> request = new HttpEntity<>(payload, headers);
+            HttpEntity<Map<String, Object>> request = new HttpEntity<>(payload, headers);
 
-                ResponseEntity<Map> response = restTemplate.exchange(
-                        baseUrl + "/screenings",
-                        HttpMethod.POST,
-                        request,
-                        Map.class
-                );
+            ResponseEntity<Map> response = restTemplate.exchange(
+                    baseUrl + "/screenings",
+                    HttpMethod.POST,
+                    request,
+                    Map.class
+            );
 
-                Map<String, Object> body = response.getBody();
-                if (body != null) {
-                    String screeningId = (String) body.get("screeningId");
-                    check.setExternalScreeningId(screeningId);
+            Map<String, Object> body = response.getBody();
+            if (body != null) {
+                String screeningId = (String) body.get("screeningId");
+                check.setExternalScreeningId(screeningId);
 
-                    String status = (String) body.get("status");
-                    if ("IN_PROGRESS".equals(status)) {
-                        check.setStatus(BackgroundCheckStatus.IN_PROGRESS);
-                    }
+                String status = (String) body.get("status");
+                if ("IN_PROGRESS".equals(status)) {
+                    check.setStatus(BackgroundCheckStatus.IN_PROGRESS);
                 }
-
-                check.setSubmittedAt(LocalDateTime.now());
-                logger.info("Initiated Dots Africa screening {} for application {} — checks: {}",
-                        referenceId, applicationId, checkTypes);
-
-            } catch (Exception e) {
-                check.setStatus(BackgroundCheckStatus.FAILED);
-                check.setErrorMessage(e.getMessage());
-                logger.error("Failed to initiate Dots Africa screening for application {}: {}",
-                        applicationId, e.getMessage());
             }
+
+            check.setSubmittedAt(LocalDateTime.now());
+            logger.info("Initiated Dots Africa screening {} for application {} — checks: {}",
+                    referenceId, applicationId, checkTypes);
+
+        } catch (Exception e) {
+            check.setStatus(BackgroundCheckStatus.FAILED);
+            check.setErrorMessage(e.getMessage());
+            logger.error("Failed to initiate Dots Africa screening for application {}: {}",
+                    applicationId, e.getMessage());
         }
 
         BackgroundCheck saved = backgroundCheckRepository.save(check);
