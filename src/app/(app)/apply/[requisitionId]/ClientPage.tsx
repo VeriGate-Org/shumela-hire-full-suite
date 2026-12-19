@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import PublicApplicationForm from '@/components/jobs/PublicApplicationForm';
+import PublicApplicationForm, { profileToForm, type FormState } from '@/components/jobs/PublicApplicationForm';
+import { getMyApplicant } from '@/services/candidateService';
 
 export default function PublicApplyPage() {
   // Static export: every /apply/<requisitionId> URL is served the same
@@ -15,7 +16,8 @@ export default function PublicApplyPage() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, user } = useAuth();
+  const isApplicant = user?.role === 'APPLICANT';
   const requisitionId = useMemo(() => {
     const parts = pathname.split('/').filter(Boolean);
     // ['apply', '<requisitionId>']
@@ -40,13 +42,49 @@ export default function PublicApplyPage() {
   // forwards a signed-in candidate to the signed-in application flow.
   const returnTo = forwardedQuery ? `/apply/${requisitionId}?${forwardedQuery}` : `/apply/${requisitionId}`;
 
+  // A signed-in applicant gets the same form as a guest, pre-filled from their profile. Staff and
+  // employees keep the internal application flow.
+  const [profile, setProfile] = useState<{ initial: Partial<FormState>; name: string } | null>(null);
+  const [profileFailed, setProfileFailed] = useState(false);
+
   useEffect(() => {
     if (isLoading || !isAuthenticated) return;
+    if (isApplicant) {
+      let cancelled = false;
+      getMyApplicant()
+        .then(applicant => {
+          if (cancelled) return;
+          const initial = profileToForm(applicant);
+          const name = [initial.firstName, initial.lastName].filter(Boolean).join(' ') || user?.name || '';
+          setProfile({ initial, name });
+        })
+        .catch(() => {
+          // An unreadable profile only costs the pre-fill; the form still works.
+          if (!cancelled) setProfileFailed(true);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
 
-    // Authenticated — redirect to the internal application flow
     const query = forwardedQuery ? `${forwardedQuery}&source=external` : 'source=external';
     router.replace(`/internal/apply/${requisitionId}?${query}`);
-  }, [isAuthenticated, isLoading, requisitionId, forwardedQuery, router]);
+  }, [isAuthenticated, isLoading, isApplicant, requisitionId, forwardedQuery, router, user?.name]);
+
+  if (!isLoading && isAuthenticated && isApplicant && (profile || profileFailed) && user?.email) {
+    return (
+      <PublicApplicationForm
+        jobId={searchParams.get('jobId') || requisitionId}
+        jobTitle={searchParams.get('title') || undefined}
+        returnTo={returnTo}
+        signedIn={{
+          name: profile?.name || user.name || user.email,
+          email: user.email,
+          initial: profile?.initial,
+        }}
+      />
+    );
+  }
 
   // Not signed in: apply right here, no account needed (the TalentLink-style public form).
   // Registering is offered on the form, never required.

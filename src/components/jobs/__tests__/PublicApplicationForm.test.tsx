@@ -9,7 +9,7 @@
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import PublicApplicationForm, { toPayload, validate, I_AGREE } from '@/components/jobs/PublicApplicationForm';
+import PublicApplicationForm, { profileToForm, toPayload, validate, I_AGREE } from '@/components/jobs/PublicApplicationForm';
 
 const mockApiFetch = jest.fn();
 
@@ -199,6 +199,92 @@ describe('PublicApplicationForm', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('You have already applied for this position');
   }, 30_000);
+});
+
+describe('PublicApplicationForm for a signed-in applicant', () => {
+  const PROFILE = {
+    name: 'Thandi',
+    surname: 'Molefe',
+    email: 'thandi@example.com',
+    phone: '+27 82 000 0000',
+    citizenshipStatus: 'South African or permanent resident',
+    idPassportNumber: '9001015009087',
+    race: 'African',
+    gender: 'Female',
+    disabilityStatus: 'No',
+    nationality: 'South Africa',
+    highestQualification: 'Bachelors Degree',
+    yearsInCurrentRole: '2 - 4 years',
+  };
+
+  function renderSignedIn(profile: Record<string, unknown> = PROFILE) {
+    return render(
+      <PublicApplicationForm
+        jobId={JOB_ID}
+        jobTitle="Communications Specialist"
+        returnTo={RETURN_TO}
+        signedIn={{ name: 'Thandi Molefe', email: 'thandi@example.com', initial: profileToForm(profile) }}
+      />,
+    );
+  }
+
+  it('starts from the profile, locks the email and still gates Submit on what is missing', () => {
+    renderSignedIn();
+
+    expect(screen.getByText('Applying as')).toBeInTheDocument();
+    expect(screen.queryByText('No account needed')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('First name')).toHaveValue('Thandi');
+    expect(screen.getByLabelText('Phone (Mobile)')).toHaveValue('82 000 0000');
+    expect(screen.getByLabelText('Email address')).toHaveAttribute('readonly');
+    expect(screen.getByLabelText('Nationality')).toHaveValue('South Africa');
+    // Still missing: how they heard of the role, the CV, and the privacy consent.
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(screen.getByText(/Complete 3 more required fields/)).toBeInTheDocument();
+  });
+
+  it('posts to the signed-in endpoint and shows the reference number', async () => {
+    const user = userEvent.setup({ delay: null });
+    mockApiFetch.mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ applicationId: 'app-1', referenceNumber: 'APP-2026-7F3K9QX2', hasAccount: true }),
+    });
+    renderSignedIn();
+
+    await user.selectOptions(screen.getByLabelText('How did you hear about us?'), 'LinkedIn');
+    await user.upload(screen.getByLabelText('Attached CV'), new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' }));
+    await user.selectOptions(screen.getByLabelText(/you confirm that you have read/), I_AGREE);
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(1));
+    expect(mockApiFetch.mock.calls[0][0]).toBe('/api/applications/form');
+    expect(await screen.findByText('APP-2026-7F3K9QX2')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View my applications' })).toHaveAttribute('href', '/candidate/applications');
+    expect(screen.queryByRole('link', { name: /create an account/i })).not.toBeInTheDocument();
+  }, 30_000);
+});
+
+describe('profileToForm', () => {
+  it('splits stored phone numbers back into dial code and number', () => {
+    expect(profileToForm({ phone: '+44 20 7946 0000' })).toMatchObject({ mobileCode: '+44', mobileNumber: '20 7946 0000' });
+    expect(profileToForm({ phone: '0820000000' })).toMatchObject({ mobileCode: '+27', mobileNumber: '0820000000' });
+  });
+
+  it('maps citizenship back to the questionnaire answers', () => {
+    expect(profileToForm({ citizenshipStatus: 'Work permit' })).toMatchObject({
+      saCitizenOrPermanentResident: 'No',
+      workPermit: 'Yes',
+    });
+    expect(profileToForm({ citizenshipStatus: 'South African or permanent resident' })).toMatchObject({
+      saCitizenOrPermanentResident: 'Yes',
+      workPermit: '',
+    });
+  });
+
+  it('leaves an answer blank rather than guess when the stored value is not one of the options', () => {
+    expect(profileToForm({ gender: 'F', race: 'Unknown' })).toMatchObject({ gender: '', ethnicity: '' });
+    expect(profileToForm(null)).toEqual({});
+  });
 });
 
 describe('validate / toPayload', () => {

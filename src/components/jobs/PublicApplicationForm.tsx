@@ -39,6 +39,12 @@ export interface PublicApplicationFormProps {
   jobTitle?: string;
   /** Where "Create an account" and "Sign in" return to afterwards. */
   returnTo: string;
+  /**
+   * Set when a signed-in applicant is applying. The form is pre-filled from their profile, the
+   * email is the account's, it posts to the signed-in endpoint, and their answers update their
+   * profile. Absent for a guest.
+   */
+  signedIn?: { name: string; email: string; initial?: Partial<FormState> };
 }
 
 export interface FormState {
@@ -195,6 +201,65 @@ export function toPayload(form: FormState, jobId: string) {
   };
 }
 
+/** Splits a stored "+27 82 000 0000" back into the dial code and the rest. */
+function splitPhone(value?: string | null): { code: string; number: string } {
+  const v = (value ?? '').trim();
+  if (!v) return { code: '+27', number: '' };
+  if (!v.startsWith('+')) return { code: '+27', number: v };
+  const compact = v.replace(/\s+/g, '');
+  const match = [...DIAL_CODES]
+    .map(d => d.code)
+    .sort((a, b) => b.length - a.length)
+    .find(code => compact.startsWith(code));
+  if (!match) return { code: '+27', number: v };
+  let rest = v.slice(1);
+  for (const digit of match.slice(1)) {
+    rest = rest.replace(/^\s*/, '');
+    if (rest.startsWith(digit)) rest = rest.slice(1);
+  }
+  return { code: match, number: rest.trim() };
+}
+
+const pick = (value: unknown, options: ReadonlyArray<string>) =>
+  typeof value === 'string' && options.includes(value) ? value : '';
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+
+/**
+ * The form's starting answers for a signed-in applicant, from GET /api/applicants/me. A stored
+ * answer outside the form's list (an older profile's wording) is left blank rather than guessed.
+ */
+export function profileToForm(profile: Record<string, unknown> | null | undefined): Partial<FormState> {
+  if (!profile) return {};
+  const mobile = splitPhone(text(profile.phone));
+  const home = splitPhone(text(profile.homePhone));
+  const citizenship = text(profile.citizenshipStatus).toLowerCase();
+  const isSaOrPr = citizenship.startsWith('south african') || citizenship.startsWith('permanent');
+  const isForeign = citizenship === 'work permit' || citizenship.startsWith('foreign') || citizenship.startsWith('no work');
+  const workPermit = pick(profile.workPermitStatus, YES_NO) || (citizenship === 'work permit' ? 'Yes' : '');
+  return {
+    firstName: text(profile.name),
+    lastName: text(profile.surname),
+    email: text(profile.email),
+    alternativeEmail: text(profile.alternativeEmail),
+    mobileCode: mobile.code,
+    mobileNumber: mobile.number,
+    homeCode: home.code,
+    homeNumber: home.number,
+    saCitizenOrPermanentResident: isSaOrPr ? 'Yes' : isForeign ? 'No' : '',
+    workPermit: isForeign ? workPermit : '',
+    idPassportNumber: text(profile.idPassportNumber),
+    ethnicity: pick(profile.race, ETHNICITY_OPTIONS),
+    gender: pick(profile.gender, GENDER_OPTIONS),
+    disability: pick(profile.disabilityStatus, YES_NO),
+    disabilityDetails: text(profile.disabilityDetails),
+    nationality: pick(profile.nationality, NATIONALITY_OPTIONS),
+    highestQualification: pick(profile.highestQualification, QUALIFICATION_OPTIONS),
+    qualificationName: text(profile.qualificationName),
+    currentJobTitle: text(profile.currentJobTitle),
+    yearsInCurrentRole: pick(profile.yearsInCurrentRole, YEARS_IN_ROLE_OPTIONS),
+  };
+}
+
 // ── Presentational pieces ─────────────────────────────────────────────────
 
 const CONTROL =
@@ -226,10 +291,11 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 function TextInput({
-  id, label, value, onChange, onBlur, error, required, hint, type = 'text', autoComplete, maxLength,
+  id, label, value, onChange, onBlur, error, required, hint, type = 'text', autoComplete, maxLength, readOnly,
 }: {
   id: keyof FormState; label: string; value: string; onChange: (v: string) => void; onBlur?: () => void;
   error?: string; required?: boolean; hint?: string; type?: string; autoComplete?: string; maxLength?: number;
+  readOnly?: boolean;
 }) {
   return (
     <div>
@@ -241,11 +307,12 @@ function TextInput({
         value={value}
         autoComplete={autoComplete}
         maxLength={maxLength}
+        readOnly={readOnly}
         onChange={e => onChange(e.target.value)}
         onBlur={onBlur}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        className={controlClass(error)}
+        className={`${controlClass(error)} ${readOnly ? 'cursor-not-allowed text-[#475569]' : ''}`}
       />
       {hint && !error && <p id={`${id}-hint`} className="mt-1 text-xs text-[#64748B]">{hint}</p>}
       <FieldError id={`${id}-error`} message={error} />
@@ -343,8 +410,10 @@ const SECTIONS = [
 
 // ── The form ──────────────────────────────────────────────────────────────
 
-export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: PublicApplicationFormProps) {
-  const [form, setForm] = useState<FormState>(EMPTY);
+export default function PublicApplicationForm({ jobId, jobTitle, returnTo, signedIn }: PublicApplicationFormProps) {
+  const [form, setForm] = useState<FormState>(() =>
+    signedIn ? { ...EMPTY, ...signedIn.initial, email: signedIn.email, privacyConsent: '' } : EMPTY,
+  );
   const [cv, setCv] = useState<File | null>(null);
   const [qualifications, setQualifications] = useState<File[]>([]);
   const [dragging, setDragging] = useState<'cv' | 'qualifications' | null>(null);
@@ -352,7 +421,7 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
   const [touched, setTouched] = useState<Set<ErrorKey>>(new Set());
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState<{ hasAccount: boolean } | null>(null);
+  const [submitted, setSubmitted] = useState<{ hasAccount: boolean; referenceNumber?: string } | null>(null);
   const [title, setTitle] = useState(jobTitle ?? '');
   const fileInput = useRef<HTMLInputElement>(null);
   const qualificationInput = useRef<HTMLInputElement>(null);
@@ -436,7 +505,10 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
 
     setSubmitting(true);
     try {
-      const res = await apiFetch('/api/public/applications', { method: 'POST', body });
+      const res = await apiFetch(signedIn ? '/api/applications/form' : '/api/public/applications', {
+        method: 'POST',
+        body,
+      });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
         setServerError(
@@ -448,7 +520,7 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
         requestAnimationFrame(() => errorSummary.current?.focus());
         return;
       }
-      setSubmitted({ hasAccount: Boolean(data?.hasAccount) });
+      setSubmitted({ hasAccount: Boolean(data?.hasAccount), referenceNumber: data?.referenceNumber });
       window.scrollTo({ top: 0 });
     } catch {
       setServerError('We could not reach the server. Check your connection and try again.');
@@ -475,7 +547,23 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
             We have received your application{title ? ` for ${title}` : ''}. Our recruitment team will be in touch
             at {form.email.trim()} if your application is taken further.
           </p>
-          {submitted.hasAccount ? (
+          {submitted.referenceNumber && (
+            <p className="mt-4 text-sm text-[#475569]">
+              Your reference number is{' '}
+              <span className="font-mono text-base font-semibold tracking-wide text-[#0F172A]">
+                {submitted.referenceNumber}
+              </span>
+              . Please quote it if you contact us about this application.
+            </p>
+          )}
+          {signedIn ? (
+            <Link
+              href="/candidate/applications"
+              className="mt-6 inline-flex items-center gap-2 rounded-[2px] bg-[#F1C54B] px-5 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F1C54B]/90"
+            >
+              View my applications
+            </Link>
+          ) : submitted.hasAccount ? (
             <p className="mt-6 text-sm text-[#475569]">
               This email already has an account.{' '}
               <Link href="/login" className="font-semibold text-[#05527E] underline-offset-4 hover:underline">
@@ -498,7 +586,10 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
               </Link>
             </div>
           )}
-          <Link href="/jobs" className="mt-8 inline-block text-sm font-medium text-[#05527E] hover:underline">
+          <Link
+            href={signedIn ? '/candidate/jobs' : '/jobs'}
+            className="mt-8 block text-sm font-medium text-[#05527E] hover:underline"
+          >
             Browse more positions
           </Link>
         </div>
@@ -524,29 +615,44 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
       <div className="mx-auto w-full max-w-3xl">
         {heading}
 
-        {/* Account is optional */}
-        <div className="mb-2 rounded-[2px] border-t-2 border-[#0F172A] bg-white px-6 py-5 shadow-sm sm:px-10">
-          <p className="text-xs uppercase tracking-[0.08em] text-[#475569]">No account needed</p>
-          <p className="mt-2 text-sm text-[#334155]">
-            You can apply below without registering. Create an account if you would like to track this and
-            future applications.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Link
-              href={registerHref}
-              className="inline-flex items-center gap-2 rounded-[2px] border-2 border-[#F1C54B] px-4 py-2 text-sm font-semibold text-[#B7791F] hover:bg-[#F1C54B]/10"
-            >
-              <UserPlusIcon className="h-4 w-4" aria-hidden="true" />
-              Create an account
-            </Link>
-            <Link
-              href={loginHref}
-              className="inline-flex items-center rounded-[2px] px-2 py-2 text-sm font-medium text-[#05527E] hover:underline"
-            >
-              Already registered? Sign in
-            </Link>
+        {signedIn ? (
+          <div className="mb-2 rounded-[2px] border-t-2 border-[#0F172A] bg-white px-6 py-5 shadow-sm sm:px-10">
+            <p className="text-xs uppercase tracking-[0.08em] text-[#475569]">Applying as</p>
+            <p className="mt-1 text-sm font-semibold text-[#0F172A]">
+              {signedIn.name} <span className="font-normal text-[#475569]">· {signedIn.email}</span>
+            </p>
+            <p className="mt-2 text-sm text-[#334155]">
+              We have filled in what your profile already holds. Check it, complete anything missing, and your
+              answers will also update your profile.
+            </p>
           </div>
-        </div>
+        ) : (
+          <>
+        {/* Account is optional */}
+            <div className="mb-2 rounded-[2px] border-t-2 border-[#0F172A] bg-white px-6 py-5 shadow-sm sm:px-10">
+              <p className="text-xs uppercase tracking-[0.08em] text-[#475569]">No account needed</p>
+              <p className="mt-2 text-sm text-[#334155]">
+                You can apply below without registering. Create an account if you would like to track this and
+                future applications.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <Link
+                  href={registerHref}
+                  className="inline-flex items-center gap-2 rounded-[2px] border-2 border-[#F1C54B] px-4 py-2 text-sm font-semibold text-[#B7791F] hover:bg-[#F1C54B]/10"
+                >
+                  <UserPlusIcon className="h-4 w-4" aria-hidden="true" />
+                  Create an account
+                </Link>
+                <Link
+                  href={loginHref}
+                  className="inline-flex items-center rounded-[2px] px-2 py-2 text-sm font-medium text-[#05527E] hover:underline"
+                >
+                  Already registered? Sign in
+                </Link>
+              </div>
+            </div>
+          </>
+        )}
 
         <form onSubmit={handleSubmit} noValidate className="shadow-lg">
           {serverError && (
@@ -573,7 +679,9 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
             <TextInput id="lastName" label="Last name" required value={form.lastName} onChange={set('lastName')} onBlur={touch('lastName')}
               error={shown.lastName} autoComplete="family-name" maxLength={100} />
             <TextInput id="email" label="Email address" type="email" required value={form.email} onChange={set('email')} onBlur={touch('email')}
-              error={shown.email} autoComplete="email" hint="Please use email format: name@example.com" maxLength={254} />
+              readOnly={Boolean(signedIn)}
+              error={shown.email} autoComplete="email" maxLength={254}
+              hint={signedIn ? 'Your account email. Applications and updates are sent here.' : 'Please use email format: name@example.com'} />
             <TextInput id="alternativeEmail" label="Alternative email" type="email" value={form.alternativeEmail}
               onChange={set('alternativeEmail')} onBlur={touch('alternativeEmail')} error={shown.alternativeEmail}
               hint="Please use email format: name@example.com" maxLength={254} />

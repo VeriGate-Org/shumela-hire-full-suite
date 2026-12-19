@@ -23,6 +23,15 @@ public class ApplicationResponse {
     private String coverLetter;
     private String applicationSource;
     private String referralSource;
+    /** What the candidate is shown instead of the id, e.g. APP-2026-7F3K9QX2. */
+    private String referenceNumber;
+    // The job, as far as the candidate needs it — filled in from the posting/advert.
+    private String location;
+    private String employmentType;
+    private String jobDescription;
+    private String requirements;
+    private String benefits;
+    private java.time.LocalDate closingDate;
     private LocalDateTime submittedAt;
     private LocalDateTime withdrawnAt;
     private String withdrawalReason;
@@ -73,6 +82,8 @@ public class ApplicationResponse {
         this.coverLetter = application.getCoverLetter();
         this.applicationSource = application.getApplicationSource();
         this.referralSource = application.getReferralSource();
+        this.referenceNumber = com.arthmatic.shumelahire.service.ApplicationReference.of(application.getId(),
+                application.getSubmittedAt() != null ? application.getSubmittedAt() : application.getCreatedAt());
         this.submittedAt = application.getSubmittedAt();
         this.withdrawnAt = application.getWithdrawnAt();
         this.withdrawalReason = application.getWithdrawalReason();
@@ -351,4 +362,19 @@ public class ApplicationResponse {
 
     public String getReferralSource() { return referralSource; }
     public void setReferralSource(String referralSource) { this.referralSource = referralSource; }
+
+    public String getReferenceNumber() { return referenceNumber; }
+    public void setReferenceNumber(String referenceNumber) { this.referenceNumber = referenceNumber; }
+    public String getLocation() { return location; }
+    public void setLocation(String location) { this.location = location; }
+    public String getEmploymentType() { return employmentType; }
+    public void setEmploymentType(String employmentType) { this.employmentType = employmentType; }
+    public String getJobDescription() { return jobDescription; }
+    public void setJobDescription(String jobDescription) { this.jobDescription = jobDescription; }
+    public String getRequirements() { return requirements; }
+    public void setRequirements(String requirements) { this.requirements = requirements; }
+    public String getBenefits() { return benefits; }
+    public void setBenefits(String benefits) { this.benefits = benefits; }
+    public java.time.LocalDate getClosingDate() { return closingDate; }
+    public void setClosingDate(java.time.LocalDate closingDate) { this.closingDate = closingDate; }
 }

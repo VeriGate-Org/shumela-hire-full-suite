@@ -52,28 +52,11 @@ public class PublicApplicationController {
                                    @RequestPart(value = "cv", required = false) MultipartFile cv,
                                    @RequestPart(value = "qualifications", required = false)
                                    List<MultipartFile> qualifications) {
-        // Validated here rather than with @Valid so every problem comes back in one readable
-        // message instead of Spring's generic 400 for a multipart part.
-        Set<ConstraintViolation<PublicApplicationRequest>> violations = validator.validate(request);
-        if (!violations.isEmpty()) {
-            List<String> messages = violations.stream()
-                    .sorted(Comparator.comparing(v -> v.getPropertyPath().toString()))
-                    .map(ConstraintViolation::getMessage)
-                    .distinct()
-                    .toList();
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("message", String.join(" ", messages));
-            body.put("errors", messages);
-            return ResponseEntity.badRequest().body(body);
-        }
+        ResponseEntity<?> invalid = validationProblem(validator, request);
+        if (invalid != null) return invalid;
 
         try {
-            Result result = publicApplicationService.apply(request, cv, qualifications);
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("applicationId", result.applicationId());
-            body.put("jobTitle", result.jobTitle());
-            body.put("hasAccount", result.hasAccount());
-            return ResponseEntity.status(HttpStatus.CREATED).body(body);
+            return created(publicApplicationService.apply(request, cv, qualifications));
         } catch (DuplicateApplicationException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(e.getMessage()));
         } catch (JobNotOpenException e) {
@@ -85,5 +68,32 @@ public class PublicApplicationController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ErrorResponse("We could not submit your application. Please try again."));
         }
+    }
+
+    /**
+     * Every rule the form breaks, in one readable message — rather than Spring's generic 400 for a
+     * multipart part. Null when the form is valid. Shared with the signed-in form endpoint.
+     */
+    static ResponseEntity<?> validationProblem(Validator validator, PublicApplicationRequest request) {
+        Set<ConstraintViolation<PublicApplicationRequest>> violations = validator.validate(request);
+        if (violations.isEmpty()) return null;
+        List<String> messages = violations.stream()
+                .sorted(Comparator.comparing(v -> v.getPropertyPath().toString()))
+                .map(ConstraintViolation::getMessage)
+                .distinct()
+                .toList();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("message", String.join(" ", messages));
+        body.put("errors", messages);
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    static ResponseEntity<?> created(Result result) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("applicationId", result.applicationId());
+        body.put("referenceNumber", result.referenceNumber());
+        body.put("jobTitle", result.jobTitle());
+        body.put("hasAccount", result.hasAccount());
+        return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 }

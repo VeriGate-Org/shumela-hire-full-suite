@@ -113,7 +113,12 @@ async function stubApi(
       });
       return json(
         route,
-        opts.submitBody ?? { id: 'APP-2026-1180', status: 'SUBMITTED', statusDisplayName: 'Submitted' },
+        opts.submitBody ?? {
+          id: 'c4f1a2b3-1180-4e5f-9a8b-7c6d5e4f3a2b',
+          referenceNumber: 'APP-2026-7F3K9QX2',
+          status: 'SUBMITTED',
+          statusDisplayName: 'Submitted',
+        },
         opts.submitStatus ?? 201,
       );
     }
@@ -174,12 +179,14 @@ test.describe('Internal application — the page shows the move', () => {
     await expect(page.getByText('Applying for')).toBeVisible();
   });
 
-  test('the requisition is named and the job facts render', async ({ page }) => {
+  test('the job facts render, and the requisition id is not shown to the applicant', async ({ page }) => {
     await signIn(page);
     await stubApi(page);
     await page.goto(applyUrl());
 
-    await expect(page.getByText(new RegExp(`Requisition ${REQUISITION_ID}`, 'i'))).toBeVisible();
+    // The requisition id is an internal key: it means nothing to the person applying.
+    await expect(facts(page).getByText('Employment type')).toBeVisible();
+    await expect(page.getByText(REQUISITION_ID)).toHaveCount(0);
     await expect(facts(page).getByText('Employment type')).toBeVisible();
     await expect(facts(page).getByText('Full-time', { exact: true })).toBeVisible();
     await expect(facts(page).getByText('Salary band')).toBeVisible();
@@ -357,7 +364,9 @@ test.describe('Internal application — the submitted state', () => {
     await expect(page.getByRole('heading', { name: /your application is in/i, level: 1 })).toBeVisible();
     await expect(page.getByText(/Submitted for/)).toBeVisible();
     await expect(facts(page).getByText('Reference')).toBeVisible();
-    await expect(facts(page).getByText('APP-2026-1180')).toBeVisible();
+    await expect(facts(page).getByText('APP-2026-7F3K9QX2')).toBeVisible();
+    // The readable reference, never the record's id.
+    await expect(page.getByText('c4f1a2b3-1180-4e5f-9a8b-7c6d5e4f3a2b')).toHaveCount(0);
     await expect(facts(page).getByText('Available from')).toBeVisible();
     await expect(facts(page).getByText(/2 Nov 2026/)).toBeVisible();
     await expect(facts(page).getByText('Status')).toBeVisible();

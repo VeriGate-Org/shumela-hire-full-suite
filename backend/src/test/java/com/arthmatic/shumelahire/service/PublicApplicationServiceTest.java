@@ -241,6 +241,45 @@ class PublicApplicationServiceTest {
     }
 
     @Test
+    void signedInApplicantsAnswersUpdateTheirOwnProfile() throws Exception {
+        Applicant me = new Applicant();
+        me.setId("applicant-7");
+        me.setUserId("user-7");
+        me.setEmail("thandi@example.com");
+        me.setName("Old");
+        me.setIdPassportNumber("OLD-ID");
+        me.setPhone("+27 11 111 1111");
+        when(applicantRepository.findById("applicant-7")).thenReturn(Optional.of(me));
+        when(applicationRepository.existsByApplicantIdAndJobPostingId("applicant-7", JOB_ID)).thenReturn(false);
+        when(storageService.store(any(), anyString())).thenReturn("key");
+
+        PublicApplicationService.Result result = service.applyAsApplicant("applicant-7", request, cv, List.of());
+
+        assertThat(result.hasAccount()).isTrue();
+        assertThat(result.referenceNumber()).startsWith("APP-");
+        assertThat(me.getName()).isEqualTo("Thandi");
+        assertThat(me.getIdPassportNumber()).isEqualTo("9001015009087");
+        assertThat(me.getPhone()).isEqualTo("+27 82 000 0000");
+        assertThat(me.getNationality()).isEqualTo("South Africa");
+        assertThat(me.getEmail()).isEqualTo("thandi@example.com");
+        ArgumentCaptor<ApplicationCreateRequest> create = ArgumentCaptor.forClass(ApplicationCreateRequest.class);
+        verify(applicationService).submitApplication(create.capture());
+        assertThat(create.getValue().getApplicantId()).isEqualTo("applicant-7");
+        assertThat(create.getValue().getJobTitle()).isEqualTo("Communications Specialist");
+    }
+
+    @Test
+    void signedInApplicantCannotApplyTwiceForTheSameJob() {
+        Applicant me = new Applicant();
+        me.setId("applicant-7");
+        when(applicantRepository.findById("applicant-7")).thenReturn(Optional.of(me));
+        when(applicationRepository.existsByApplicantIdAndJobPostingId("applicant-7", JOB_ID)).thenReturn(true);
+
+        assertThrows(DuplicateApplicationException.class,
+                () -> service.applyAsApplicant("applicant-7", request, cv, List.of()));
+    }
+
+    @Test
     void foreignNationalWithPermitIsRecordedAsWorkPermit() {
         request.setSaCitizenOrPermanentResident("No");
         request.setWorkPermit("Yes");

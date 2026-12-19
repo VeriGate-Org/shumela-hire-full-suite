@@ -493,6 +493,33 @@
     color: var(--band-foreground);
   }
 
+  /* A search box or filter sitting on the plate. Left unstyled, an input or select takes the
+     band's light text onto the browser's white field — typed text, the placeholder and the
+     chosen filter value all vanish until the list is opened (reported on My Applications).
+     The field is painted in the band's own fill instead, and the open list, which the browser
+     draws on white, is given dark text. */
+  .band-actions .band-control {
+    background-color: var(--band-fill);
+    border: 1px solid var(--band-line);
+    color: var(--band-foreground);
+  }
+
+  .band-actions .band-control::placeholder {
+    color: var(--band-muted);
+    opacity: 1;
+  }
+
+  .band-actions .band-control:focus {
+    outline: none;
+    border-color: var(--band-accent);
+    box-shadow: 0 0 0 2px var(--band-accent-line);
+  }
+
+  .band-actions select.band-control option {
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+
   .btn-secondary {
     background-color: var(--secondary);
     color: var(--secondary-foreground);

@@ -57,6 +57,14 @@ public class ApplicationService {
     @Autowired(required = false)
     private TalentPoolRetentionService talentPoolRetentionService;
 
+    /** Optional for the same reason; without it applications are returned as stored. */
+    @Autowired(required = false)
+    private ApplicationJobDetailsResolver jobDetailsResolver;
+
+    void setJobDetailsResolver(ApplicationJobDetailsResolver jobDetailsResolver) {
+        this.jobDetailsResolver = jobDetailsResolver;
+    }
+
 
     /**
      * Submit a new job application
@@ -79,6 +87,13 @@ public class ApplicationService {
         application.setJobPostingId(request.getJobAdId()); // Map jobAdId to jobPostingId
         application.setJobTitle(request.getJobTitle());
         application.setDepartment(request.getDepartment());
+        // The signed-in apply page posts only the job id. Record what the job is, so every list
+        // that reads the application (the candidate's, the recruiter's) can name it.
+        if (jobDetailsResolver != null && (isBlank(request.getJobTitle()) || isBlank(request.getDepartment()))) {
+            ApplicationJobDetailsResolver.JobDetails job = jobDetailsResolver.resolve(request.getJobAdId());
+            if (isBlank(application.getJobTitle())) application.setJobTitle(job.title());
+            if (isBlank(application.getDepartment())) application.setDepartment(job.department());
+        }
         application.setCoverLetter(request.getCoverLetter());
         application.setApplicationSource(request.getApplicationSource());
         application.setStatus(ApplicationStatus.SUBMITTED);
@@ -111,7 +126,7 @@ public class ApplicationService {
      */
     @Transactional(readOnly = true)
     public ApplicationResponse getApplication(String id) {
-        return toResponse(findApplicationById(id));
+        return withJobDetails(List.of(toResponse(findApplicationById(id)))).get(0);
     }
 
     /**
@@ -168,9 +183,38 @@ public class ApplicationService {
     public List<ApplicationResponse> getApplicationsByApplicant(String applicantId) {
         List<Application> applications = applicationRepository.findByApplicantIdOrderBySubmittedAtDesc(applicantId);
         hydrateApplicants(applications);
-        return applications.stream()
+        return withJobDetails(applications.stream()
                 .map(ApplicationResponse::fromEntity)
-                .collect(Collectors.toList());
+                .collect(Collectors.toList()));
+    }
+
+    /**
+     * Fills in the job each application is for — title, department, location, type and
+     * description — from its posting or advert. Applications filed by the signed-in form before
+     * the title was stored carry none of it, which left the candidate's list naming no jobs.
+     * One lookup per distinct job, not per application.
+     */
+    List<ApplicationResponse> withJobDetails(List<ApplicationResponse> responses) {
+        if (jobDetailsResolver == null || responses.isEmpty()) return responses;
+        Map<String, ApplicationJobDetailsResolver.JobDetails> cache = new HashMap<>();
+        for (ApplicationResponse response : responses) {
+            String jobId = response.getJobAdId();
+            if (jobId == null) continue;
+            ApplicationJobDetailsResolver.JobDetails job = cache.computeIfAbsent(jobId, jobDetailsResolver::resolve);
+            if (isBlank(response.getJobTitle())) response.setJobTitle(job.title());
+            if (isBlank(response.getDepartment())) response.setDepartment(job.department());
+            response.setLocation(job.location());
+            response.setEmploymentType(job.employmentType());
+            response.setJobDescription(job.description());
+            response.setRequirements(job.requirements());
+            response.setBenefits(job.benefits());
+            response.setClosingDate(job.closingDate());
+        }
+        return responses;
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     /**

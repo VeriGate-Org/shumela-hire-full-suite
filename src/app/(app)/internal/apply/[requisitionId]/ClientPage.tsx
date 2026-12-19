@@ -59,6 +59,8 @@ interface EmployeeSummary {
 /** Shape of the created application, as far as the confirmation needs it. */
 interface SubmittedApplication {
   id?: string;
+  /** APP-2026-7F3K9QX2 — what the candidate is shown instead of the id. */
+  referenceNumber?: string;
   statusDisplayName?: string;
   status?: string;
 }
@@ -391,8 +393,8 @@ export default function InternalApplicationPage() {
   const bringWords = countWords(formData.coverLetter);
   const whyPercent = Math.min(100, Math.round((whyWords / WORD_TARGET_MAX) * 100));
 
+  // The requisition's id is an internal key; it means nothing to the person applying.
   const requisitionLine = [
-    requisitionId && requisitionId !== 'general' ? `Requisition ${requisitionId}` : null,
     roleDepartment,
     closingDateLabel ? `closes ${closingDateLabel}` : null,
   ]
@@ -426,7 +428,7 @@ export default function InternalApplicationPage() {
   );
 
   if (submitted) {
-    const reference = submitted.id;
+    const reference = submitted.referenceNumber;
     const availableFrom = formatDate(formData.availabilityDate);
     const statusLabel = submitted.statusDisplayName || submitted.status || 'Submitted';
 
@@ -447,8 +449,7 @@ export default function InternalApplicationPage() {
             </h1>
             <p className="mt-1.5 max-w-[58ch] text-[0.9375rem] leading-relaxed text-muted-foreground">
               Submitted for <strong className="font-bold text-foreground">{roleTitle}</strong>
-              {roleDepartment ? ` in ${roleDepartment}` : ''}. It goes to the hiring team on{' '}
-              {requisitionId && requisitionId !== 'general' ? `requisition ${requisitionId}` : 'this requisition'}, alongside
+              {roleDepartment ? ` in ${roleDepartment}` : ''}. It goes to the hiring team for this role, alongside
               every other candidate.
             </p>
 
