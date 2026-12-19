@@ -34,4 +34,12 @@ export const delinquentRegisterService = {
     if (!response.ok) throw new Error('Failed to check the delinquent register');
     return response.json();
   },
+
+  /** The candidate's own ID number already on file, to pre-fill the check — avoids retyping it. */
+  async getApplicantIdNumber(applicationId: string): Promise<string> {
+    const response = await apiFetch(`/api/delinquent-register/applications/${applicationId}/id-number`);
+    if (!response.ok) return '';
+    const body = await response.json();
+    return body.idNumber || '';
+  },
 };

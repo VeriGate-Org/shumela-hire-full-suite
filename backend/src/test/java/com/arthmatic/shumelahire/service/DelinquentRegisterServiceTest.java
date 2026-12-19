@@ -1,9 +1,13 @@
 package com.arthmatic.shumelahire.service;
 
 import com.arthmatic.shumelahire.dto.DelinquentRegisterCheckResult;
+import com.arthmatic.shumelahire.entity.Applicant;
+import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.DelinquentRegisterEntry;
 import com.arthmatic.shumelahire.entity.Document;
 import com.arthmatic.shumelahire.entity.DocumentType;
+import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
+import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.DelinquentRegisterDataRepository;
 import com.arthmatic.shumelahire.repository.DocumentDataRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,6 +52,12 @@ class DelinquentRegisterServiceTest {
 
     @Mock
     private DocumentDataRepository documentRepository;
+
+    @Mock
+    private ApplicationDataRepository applicationRepository;
+
+    @Mock
+    private ApplicantDataRepository applicantRepository;
 
     @Mock
     private DelinquentRegisterFileParser parser;
@@ -163,5 +173,32 @@ class DelinquentRegisterServiceTest {
         verify(auditLogService).saveLog(eq("user-1"), eq("DELINQUENT_REGISTER_CHECKED"),
                 eq("DELINQUENT_CHECK"), eq("app-1"), detailsCaptor.capture());
         assertTrue(detailsCaptor.getValue().contains("clear"));
+    }
+
+    @Test
+    @DisplayName("getApplicantIdNumber resolves the candidate's own stored ID number, so it can pre-fill the check")
+    void getApplicantIdNumberResolvesStoredNumber() {
+        Applicant applicant = new Applicant();
+        applicant.setId("applicant-1");
+        applicant.setIdPassportNumber("8001015800088");
+        Application application = new Application();
+        Applicant applicantStub = new Applicant();
+        applicantStub.setId("applicant-1");
+        application.setApplicant(applicantStub);
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(application));
+        when(applicantRepository.findById("applicant-1")).thenReturn(Optional.of(applicant));
+
+        String idNumber = service.getApplicantIdNumber("app-1");
+
+        assertEquals("8001015800088", idNumber);
+    }
+
+    @Test
+    @DisplayName("getApplicantIdNumber throws for an unknown application rather than returning a silent null")
+    void getApplicantIdNumberThrowsForUnknownApplication() {
+        when(applicationRepository.findById("missing")).thenReturn(Optional.empty());
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> service.getApplicantIdNumber("missing"));
     }
 }

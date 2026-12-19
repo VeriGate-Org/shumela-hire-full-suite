@@ -53,6 +53,21 @@ public class DelinquentRegisterController {
         }
     }
 
+    /**
+     * The candidate's own ID number already on file, for the check form to pre-fill — register
+     * #17's own "we already have this, don't make the reviewer retype it" follow-up.
+     */
+    @GetMapping("/applications/{applicationId}/id-number")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    public ResponseEntity<?> applicantIdNumber(@PathVariable String applicationId) {
+        try {
+            String idNumber = delinquentRegisterService.getApplicantIdNumber(applicationId);
+            return ResponseEntity.ok(Map.of("idNumber", idNumber == null ? "" : idNumber));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/check")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
     public ResponseEntity<?> check(Authentication authentication, @RequestBody Map<String, String> request) {

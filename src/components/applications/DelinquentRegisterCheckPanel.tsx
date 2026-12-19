@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { delinquentRegisterService, DelinquentRegisterCheckResult } from '@/services/delinquentRegisterService';
 
 interface DelinquentRegisterCheckPanelProps {
@@ -9,9 +9,9 @@ interface DelinquentRegisterCheckPanelProps {
 
 /**
  * Register #17 — checks a candidate's ID number against IDC's internal fraud/non-delivery
- * register. No field on {@code Application}/{@code Applicant} carries an ID number today, so the
- * reviewer types it in each time, same as {@code BackgroundCheckPanel} already does for its own
- * check.
+ * register. Pre-fills from {@code Applicant.idPassportNumber}, already captured at profile time,
+ * so the reviewer does not have to retype it — still editable, since it is the reviewer's call
+ * whether to trust what is on file.
  *
  * <p>On a match, only the matched entry's own details and the candidate's ID document are shown —
  * never the CV or any other attachment. This is the concrete near-miss IDC described: a CV was
@@ -22,6 +22,20 @@ export default function DelinquentRegisterCheckPanel({ applicationId }: Delinque
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<DelinquentRegisterCheckResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    delinquentRegisterService.getApplicantIdNumber(String(applicationId)).then((stored) => {
+      // Guard against a slow fetch landing after the reviewer has already started typing —
+      // their input wins, the pre-fill never overwrites it.
+      if (!cancelled && stored) {
+        setIdNumber((current) => (current ? current : stored));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [applicationId]);
 
   const handleCheck = async () => {
     if (!idNumber.trim()) return;
@@ -61,6 +75,9 @@ export default function DelinquentRegisterCheckPanel({ applicationId }: Delinque
           {checking ? 'Checking…' : 'Check'}
         </button>
       </div>
+      <p className="mt-1 text-[0.6875rem] text-muted-foreground">
+        Pre-filled from the candidate&apos;s profile when on file — editable before checking.
+      </p>
 
       {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
 

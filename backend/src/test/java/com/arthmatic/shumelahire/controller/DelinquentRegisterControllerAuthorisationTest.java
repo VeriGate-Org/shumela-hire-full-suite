@@ -49,4 +49,15 @@ class DelinquentRegisterControllerAuthorisationTest {
         assertTrue(expression.contains("RECRUITER"));
         assertTrue(expression.contains("HIRING_MANAGER"));
     }
+
+    @Test
+    @DisplayName("The ID-number pre-fill lookup admits the same broader role set as the check itself — not everyone who can read an application")
+    void applicantIdNumberAdmitsSameRoleSetAsCheck() {
+        String expression = expressionOf("applicantIdNumber");
+
+        assertTrue(expression.contains("ADMIN"));
+        assertTrue(expression.contains("HR_MANAGER"));
+        assertTrue(expression.contains("RECRUITER"));
+        assertTrue(expression.contains("HIRING_MANAGER"));
+    }
 }

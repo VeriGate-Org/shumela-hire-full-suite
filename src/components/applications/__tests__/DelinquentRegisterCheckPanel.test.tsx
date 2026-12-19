@@ -14,17 +14,46 @@ const response = (status: number, body: unknown) => ({
   json: async () => body,
 });
 
+// The pre-fill GET and the check POST hit different endpoints; tests that don't care about the
+// pre-fill answer it with "nothing on file" so it never interferes with what was typed.
+const mockPrefill = (idNumber = '') => {
+  apiFetch.mockImplementation((url: string) =>
+    url.includes('/id-number') ? Promise.resolve(response(200, { idNumber })) : Promise.resolve(response(200, {})),
+  );
+};
+
 describe('DelinquentRegisterCheckPanel', () => {
   beforeEach(() => {
     apiFetch.mockReset();
   });
 
+  it('pre-fills the ID number from the candidate profile, when one is on file', async () => {
+    mockPrefill('8001015800088');
+
+    render(<DelinquentRegisterCheckPanel applicationId="app-1" />);
+
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText('Candidate ID number')).toHaveValue('8001015800088'),
+    );
+  });
+
+  it('leaves the field empty rather than guessing, when nothing is on file', async () => {
+    mockPrefill('');
+
+    render(<DelinquentRegisterCheckPanel applicationId="app-1" />);
+
+    await waitFor(() => expect(apiFetch).toHaveBeenCalled());
+    expect(screen.getByPlaceholderText('Candidate ID number')).toHaveValue('');
+  });
+
   it('sends the typed ID number and this application to the check endpoint', async () => {
-    apiFetch.mockResolvedValue(response(200, { matched: false, idNumber: '8001015800088' }));
+    mockPrefill('');
     const user = userEvent.setup();
 
     render(<DelinquentRegisterCheckPanel applicationId="app-1" />);
+    await waitFor(() => expect(apiFetch).toHaveBeenCalled());
     await user.type(screen.getByPlaceholderText('Candidate ID number'), '8001015800088');
+    apiFetch.mockResolvedValueOnce(response(200, { matched: false, idNumber: '8001015800088' }));
     await user.click(screen.getByRole('button', { name: /check/i }));
 
     await waitFor(() =>
@@ -36,11 +65,13 @@ describe('DelinquentRegisterCheckPanel', () => {
   });
 
   it('reports a clear result as clear, not as an error', async () => {
-    apiFetch.mockResolvedValue(response(200, { matched: false, idNumber: '8001015800088' }));
+    mockPrefill('');
     const user = userEvent.setup();
 
     render(<DelinquentRegisterCheckPanel applicationId="app-1" />);
+    await waitFor(() => expect(apiFetch).toHaveBeenCalled());
     await user.type(screen.getByPlaceholderText('Candidate ID number'), '8001015800088');
+    apiFetch.mockResolvedValueOnce(response(200, { matched: false, idNumber: '8001015800088' }));
     await user.click(screen.getByRole('button', { name: /check/i }));
 
     expect(await screen.findByText(/clear/i)).toBeInTheDocument();
@@ -49,7 +80,13 @@ describe('DelinquentRegisterCheckPanel', () => {
   // The concrete near-miss this feature exists to prevent: a reviewer resolving a match must
   // never be handed the CV, only the ID document.
   it('on a match, shows only the ID document link — never a CV', async () => {
-    apiFetch.mockResolvedValue(response(200, {
+    mockPrefill('');
+    const user = userEvent.setup();
+
+    render(<DelinquentRegisterCheckPanel applicationId="app-1" />);
+    await waitFor(() => expect(apiFetch).toHaveBeenCalled());
+    await user.type(screen.getByPlaceholderText('Candidate ID number'), '8001015800088');
+    apiFetch.mockResolvedValueOnce(response(200, {
       matched: true,
       idNumber: '8001015800088',
       matchedName: 'Jane Doe',
@@ -57,10 +94,6 @@ describe('DelinquentRegisterCheckPanel', () => {
       matchedReason: 'Invoiced twice for the same work',
       idDocument: { id: 'doc-id', filename: 'id-copy.pdf', url: 'https://files.example.com/id-copy.pdf' },
     }));
-    const user = userEvent.setup();
-
-    render(<DelinquentRegisterCheckPanel applicationId="app-1" />);
-    await user.type(screen.getByPlaceholderText('Candidate ID number'), '8001015800088');
     await user.click(screen.getByRole('button', { name: /check/i }));
 
     expect(await screen.findByText('Match found')).toBeInTheDocument();
@@ -71,11 +104,13 @@ describe('DelinquentRegisterCheckPanel', () => {
   });
 
   it('carries a failure as an error rather than a silent clear', async () => {
-    apiFetch.mockResolvedValue(response(500, {}));
+    mockPrefill('');
     const user = userEvent.setup();
 
     render(<DelinquentRegisterCheckPanel applicationId="app-1" />);
+    await waitFor(() => expect(apiFetch).toHaveBeenCalled());
     await user.type(screen.getByPlaceholderText('Candidate ID number'), '8001015800088');
+    apiFetch.mockResolvedValueOnce(response(500, {}));
     await user.click(screen.getByRole('button', { name: /check/i }));
 
     expect(await screen.findByText(/could not run/i)).toBeInTheDocument();
