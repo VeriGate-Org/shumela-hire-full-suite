@@ -22,6 +22,7 @@ public class ApplicationResponse {
     private String statusCssClass;
     private String coverLetter;
     private String applicationSource;
+    private String referralSource;
     private LocalDateTime submittedAt;
     private LocalDateTime withdrawnAt;
     private String withdrawalReason;
@@ -71,6 +72,7 @@ public class ApplicationResponse {
         this.statusCssClass = application.getStatus().getCssClass();
         this.coverLetter = application.getCoverLetter();
         this.applicationSource = application.getApplicationSource();
+        this.referralSource = application.getReferralSource();
         this.submittedAt = application.getSubmittedAt();
         this.withdrawnAt = application.getWithdrawnAt();
         this.withdrawalReason = application.getWithdrawalReason();
@@ -346,4 +348,7 @@ public class ApplicationResponse {
     public void setActive(boolean active) {
         isActive = active;
     }
+
+    public String getReferralSource() { return referralSource; }
+    public void setReferralSource(String referralSource) { this.referralSource = referralSource; }
 }

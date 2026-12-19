@@ -48,6 +48,12 @@ public class Application extends TenantAwareEntity {
 
     private String applicationSource;
 
+    /** "How did you hear about us?" from the public application form. */
+    private String referralSource;
+
+    /** When the candidate accepted the data privacy statement on the public form. */
+    private LocalDateTime privacyConsentAt;
+
     private LocalDateTime submittedAt;
 
     private LocalDateTime withdrawnAt;
@@ -169,6 +175,10 @@ public class Application extends TenantAwareEntity {
 
     public String getApplicationSource() { return applicationSource; }
     public void setApplicationSource(String applicationSource) { this.applicationSource = applicationSource; }
+    public String getReferralSource() { return referralSource; }
+    public void setReferralSource(String referralSource) { this.referralSource = referralSource; }
+    public LocalDateTime getPrivacyConsentAt() { return privacyConsentAt; }
+    public void setPrivacyConsentAt(LocalDateTime privacyConsentAt) { this.privacyConsentAt = privacyConsentAt; }
 
     public LocalDateTime getSubmittedAt() { return submittedAt; }
     public void setSubmittedAt(LocalDateTime submittedAt) { this.submittedAt = submittedAt; }

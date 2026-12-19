@@ -611,6 +611,10 @@ public class DynamoApplicationRepository extends DynamoRepository<ApplicationIte
         }
         app.setCoverLetter(item.getCoverLetter());
         app.setApplicationSource(item.getApplicationSource());
+        app.setReferralSource(item.getReferralSource());
+        if (item.getPrivacyConsentAt() != null) {
+            app.setPrivacyConsentAt(TimestampUtils.parseTimestamp(item.getPrivacyConsentAt()));
+        }
         if (item.getSubmittedAt() != null) {
             app.setSubmittedAt(TimestampUtils.parseTimestamp(item.getSubmittedAt()));
         }
@@ -730,6 +734,10 @@ public class DynamoApplicationRepository extends DynamoRepository<ApplicationIte
         }
         item.setCoverLetter(entity.getCoverLetter());
         item.setApplicationSource(entity.getApplicationSource());
+        item.setReferralSource(entity.getReferralSource());
+        if (entity.getPrivacyConsentAt() != null) {
+            item.setPrivacyConsentAt(entity.getPrivacyConsentAt().format(ISO_FMT));
+        }
         item.setSubmittedAt(submittedAtStr);
         if (entity.getWithdrawnAt() != null) {
             item.setWithdrawnAt(entity.getWithdrawnAt().format(ISO_FMT));

@@ -149,6 +149,15 @@ public class DynamoApplicantRepository extends DynamoRepository<ApplicantItem, A
         applicant.setRace(item.getRace());
         applicant.setDisabilityStatus(item.getDisabilityStatus());
         applicant.setCitizenshipStatus(item.getCitizenshipStatus());
+        applicant.setAlternativeEmail(item.getAlternativeEmail());
+        applicant.setHomePhone(encryptionService.decryptPII(item.getHomePhone()));
+        applicant.setNationality(item.getNationality());
+        applicant.setWorkPermitStatus(item.getWorkPermitStatus());
+        applicant.setDisabilityDetails(item.getDisabilityDetails());
+        applicant.setHighestQualification(item.getHighestQualification());
+        applicant.setQualificationName(item.getQualificationName());
+        applicant.setCurrentJobTitle(item.getCurrentJobTitle());
+        applicant.setYearsInCurrentRole(item.getYearsInCurrentRole());
         applicant.setDemographicsConsent(item.getDemographicsConsent());
         if (item.getDemographicsConsentDate() != null) {
             applicant.setDemographicsConsentDate(TimestampUtils.parseTimestamp(item.getDemographicsConsentDate()));
@@ -216,6 +225,15 @@ public class DynamoApplicantRepository extends DynamoRepository<ApplicantItem, A
         item.setRace(entity.getRace());
         item.setDisabilityStatus(entity.getDisabilityStatus());
         item.setCitizenshipStatus(entity.getCitizenshipStatus());
+        item.setAlternativeEmail(entity.getAlternativeEmail());
+        item.setHomePhone(encryptionService.encryptPII(entity.getHomePhone()));
+        item.setNationality(entity.getNationality());
+        item.setWorkPermitStatus(entity.getWorkPermitStatus());
+        item.setDisabilityDetails(entity.getDisabilityDetails());
+        item.setHighestQualification(entity.getHighestQualification());
+        item.setQualificationName(entity.getQualificationName());
+        item.setCurrentJobTitle(entity.getCurrentJobTitle());
+        item.setYearsInCurrentRole(entity.getYearsInCurrentRole());
         item.setDemographicsConsent(entity.getDemographicsConsent());
         if (entity.getDemographicsConsentDate() != null) {
             item.setDemographicsConsentDate(entity.getDemographicsConsentDate().format(ISO_FMT));

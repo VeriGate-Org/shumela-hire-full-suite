@@ -13,6 +13,8 @@
  */
 export const CHROMELESS_ROUTES = [
   '/jobs',
+  // The public application form; it carries the careers header and footer like /jobs.
+  '/apply',
   '/login',
   '/register',
   '/forgot-password',
