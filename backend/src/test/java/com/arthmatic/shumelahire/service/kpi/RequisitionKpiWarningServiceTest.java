@@ -125,6 +125,22 @@ class RequisitionKpiWarningServiceTest {
     }
 
     @Test
+    @DisplayName("Register #48: every assigned recruiter is notified too, alongside HR and the hiring manager")
+    void notifiesEveryAssignedRecruiter() {
+        Requisition stale = requisition("req-4", LocalDateTime.now().minusDays(50));
+        stale.setAssignedRecruiterIds(List.of("recruiter-1", "recruiter-2"));
+        when(requisitionRepository.findByStatusOrderByCreatedAtDesc(RequisitionStatus.APPROVED))
+                .thenReturn(List.of(stale));
+
+        service.issueWarnings();
+
+        verify(notificationService).sendInternalNotification(eq("recruiter-1"), anyString(), anyString(),
+                eq(NotificationType.REQUISITION_KPI_WARNING), eq(NotificationPriority.HIGH));
+        verify(notificationService).sendInternalNotification(eq("recruiter-2"), anyString(), anyString(),
+                eq(NotificationType.REQUISITION_KPI_WARNING), eq(NotificationPriority.HIGH));
+    }
+
+    @Test
     @DisplayName("A requisition within the threshold is left alone")
     void leavesARecentRequisitionAlone() {
         Requisition recent = requisition("req-3", LocalDateTime.now().minusDays(2));

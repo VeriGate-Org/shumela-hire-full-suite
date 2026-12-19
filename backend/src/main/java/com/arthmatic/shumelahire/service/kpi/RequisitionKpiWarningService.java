@@ -107,5 +107,14 @@ public class RequisitionKpiWarningService {
                     requisition.getHiringManagerId(), "Time-to-hire target approaching", details,
                     NotificationType.REQUISITION_KPI_WARNING, NotificationPriority.HIGH);
         }
+        // Register #48: the one notification path that is genuinely assignee-scoped rather than
+        // a role broadcast, so it is the one that actually needs to know about assigned recruiters.
+        if (requisition.getAssignedRecruiterIds() != null) {
+            for (String recruiterId : requisition.getAssignedRecruiterIds()) {
+                notificationService.sendInternalNotification(
+                        recruiterId, "Time-to-hire target approaching", details,
+                        NotificationType.REQUISITION_KPI_WARNING, NotificationPriority.HIGH);
+            }
+        }
     }
 }

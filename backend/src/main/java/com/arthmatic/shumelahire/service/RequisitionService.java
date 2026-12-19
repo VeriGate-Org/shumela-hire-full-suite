@@ -112,6 +112,7 @@ public class RequisitionService {
         requisition.setStatus(RequisitionStatus.DRAFT);
         requisition.setDescription(htmlSanitizerService.sanitize(requisition.getDescription()));
         requisition.setJustification(htmlSanitizerService.sanitize(requisition.getJustification()));
+        requisition.setAssignedRecruiterIds(validateAndNormaliseRecruiterIds(requisition.getAssignedRecruiterIds()));
         Requisition saved = requisitionRepository.save(requisition);
 
         audit(saved.getCreatedBy(), "REQUISITION_CREATED", saved.getId(),
@@ -154,6 +155,8 @@ public class RequisitionService {
         addChange(changes, "description", existing.getDescription(), sanitizedDescription);
         addChange(changes, "justification", existing.getJustification(), sanitizedJustification);
         addChange(changes, "hiring manager", existing.getHiringManagerId(), updated.getHiringManagerId());
+        List<String> normalisedRecruiterIds = validateAndNormaliseRecruiterIds(updated.getAssignedRecruiterIds());
+        addChange(changes, "assigned recruiters", existing.getAssignedRecruiterIds(), normalisedRecruiterIds);
         addChange(changes, "job profile", existing.getJobProfileId(), updated.getJobProfileId());
         addChange(changes, "job grade", existing.getJobGrade(), updated.getJobGrade());
         addChange(changes, "occupational level", existing.getOccupationalLevel(), updated.getOccupationalLevel());
@@ -171,6 +174,7 @@ public class RequisitionService {
         existing.setDescription(sanitizedDescription);
         existing.setJustification(sanitizedJustification);
         existing.setHiringManagerId(updated.getHiringManagerId());
+        existing.setAssignedRecruiterIds(normalisedRecruiterIds);
         // #46: picking a job profile in edit mode previously had no effect past DRAFT — the
         // requisition's own save path never carried these across, only create() did.
         existing.setJobProfileId(updated.getJobProfileId());
@@ -313,6 +317,44 @@ public class RequisitionService {
                 .map(ct -> String.valueOf(((Map<?, ?>) ct).get("code")))
                 .collect(Collectors.toSet());
         return requested.stream().filter(code -> !known.contains(code)).toList();
+    }
+
+    /**
+     * Register #48 — de-duplicates (preserving order, in case "first is lead" ever matters) and
+     * rejects any id that does not resolve to a real user, the same way {@link
+     * #rejectUnknownCheckTypes} refuses an unknown check code: an assignment that silently
+     * references a deleted or mistyped user id is worse than refusing it outright.
+     */
+    private List<String> validateAndNormaliseRecruiterIds(List<String> requested) {
+        if (requested == null || requested.isEmpty()) {
+            // null, not List.of(): addChange() compares by equals, and an update that leaves this
+            // unset must not report a change against an existing null — the same reason every
+            // other optional field on this entity stays null rather than being defaulted to an
+            // empty placeholder.
+            return null;
+        }
+        List<String> deduped = new ArrayList<>(new LinkedHashSet<>(requested));
+        List<String> unknown = deduped.stream().filter(id -> !userRepository.existsById(id)).toList();
+        if (!unknown.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Unknown recruiter user id(s): " + String.join(", ", unknown));
+        }
+        return deduped;
+    }
+
+    /** Resolved names, not just ids, so the frontend can render who is assigned. */
+    public List<User> getAssignedRecruiters(String requisitionId) {
+        Requisition requisition = requisitionRepository.findById(requisitionId)
+                .orElseThrow(() -> new RuntimeException("Requisition not found: " + requisitionId));
+        List<String> ids = requisition.getAssignedRecruiterIds();
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return ids.stream()
+                .map(userRepository::findById)
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .collect(Collectors.toList());
     }
 
     public void delete(String id) {

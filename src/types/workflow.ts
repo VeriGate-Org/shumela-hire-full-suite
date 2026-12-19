@@ -50,6 +50,8 @@ export interface RequisitionData {
   currentApprovalStep?: ApprovalRole;
   approvalHistory: ApprovalHistoryEntry[];
   hiringManagerId?: string;
+  /** Named recruiter(s) responsible for this requisition — register #48. Additive metadata only. */
+  assignedRecruiterIds?: string[];
   /** User id a forward has assigned the current pending stage to, if any — register item #41. */
   pendingApproverId?: string;
   justification?: string;

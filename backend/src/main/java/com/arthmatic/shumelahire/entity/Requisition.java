@@ -33,6 +33,16 @@ public class Requisition extends TenantAwareEntity {
     private String hiringManagerId;
 
     /**
+     * Named recruiter(s) responsible for this requisition — register item #48. Metadata only: it
+     * does not narrow {@code RequisitionAccess}, which already treats {@code RECRUITER} as a
+     * blanket staff role (any recruiter can already see/act on any requisition). This exists so
+     * cover and notifications (see {@code RequisitionKpiWarningService}) can reach a named person
+     * instead of only a role broadcast. An open list rather than three fixed slots — TalentLink's
+     * "Recruiter 1/2/3" UI has three boxes, but nothing requires the data model to cap at three.
+     */
+    private List<String> assignedRecruiterIds;
+
+    /**
      * User id a pending approval stage is currently assigned to, if any — register item #41.
      * Null until a {@code forward} call assigns it; routing before that is by role (every user
      * holding the pending stage's role is notified) rather than by a single person, since there is
@@ -174,6 +184,9 @@ public class Requisition extends TenantAwareEntity {
 
     public String getHiringManagerId() { return hiringManagerId; }
     public void setHiringManagerId(String hiringManagerId) { this.hiringManagerId = hiringManagerId; }
+
+    public List<String> getAssignedRecruiterIds() { return assignedRecruiterIds; }
+    public void setAssignedRecruiterIds(List<String> assignedRecruiterIds) { this.assignedRecruiterIds = assignedRecruiterIds; }
 
     public String getPendingApproverId() { return pendingApproverId; }
     public void setPendingApproverId(String pendingApproverId) { this.pendingApproverId = pendingApproverId; }

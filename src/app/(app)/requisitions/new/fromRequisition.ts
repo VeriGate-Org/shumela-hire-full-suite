@@ -15,6 +15,7 @@ export function requisitionToFormData(requisition: RequisitionData): Record<stri
     salaryMax: requisition.salaryMax != null ? String(requisition.salaryMax) : '',
     description: requisition.description,
     hiringManagerId: requisition.hiringManagerId ?? '',
+    assignedRecruiterIds: requisition.assignedRecruiterIds ?? [],
     justification: requisition.justification ?? '',
     jobProfileId: requisition.jobProfileId,
     jobProfileVersionNumber: requisition.jobProfileVersionNumber,

@@ -7,6 +7,7 @@ import { useWizardDraft } from '@/hooks/useWizardDraft';
 import { useDepartments } from '@/hooks/useDepartments';
 import { useEmploymentTypes } from '@/hooks/useLookups';
 import { useHiringManagers } from '@/hooks/useHiringManagers';
+import { useRecruiters } from '@/hooks/useRecruiters';
 import { requisitionService } from '@/services/requisitionService';
 import { jobProfileService } from '@/services/jobProfileService';
 import { JobProfile } from '@/types/jobProfile';
@@ -34,6 +35,8 @@ interface RequisitionFormData {
   salaryMax: string;
   description: string;
   hiringManagerId?: string;
+  /** Named recruiter(s) responsible for this requisition — register #48. Additive metadata only. */
+  assignedRecruiterIds?: string[];
   justification?: string;
   jobProfileId?: string;
   jobProfileVersionNumber?: number;
@@ -96,6 +99,7 @@ const DEFAULT_REQUISITION_DATA: RequisitionFormData = {
   salaryMax: '',
   description: '',
   hiringManagerId: undefined,
+  assignedRecruiterIds: undefined,
   justification: undefined,
   jobProfileId: undefined,
   jobProfileVersionNumber: undefined,
@@ -121,6 +125,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
   const { departments } = useDepartments();
   const { employmentTypes } = useEmploymentTypes();
   const { hiringManagers } = useHiringManagers();
+  const { recruiters } = useRecruiters();
   const [currentStep, setCurrentStep] = useState(0);
   const [formData, setFormData] = useState<RequisitionFormData>({
     jobTitle: initialData.jobTitle || '',
@@ -131,6 +136,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     salaryMax: initialData.salaryMax || '',
     description: initialData.description || '',
     hiringManagerId: initialData.hiringManagerId || '',
+    assignedRecruiterIds: initialData.assignedRecruiterIds || [],
     justification: initialData.justification || '',
     // Must be hydrated here too, not just carried in handleSelectProfile: update() now copies
     // these unconditionally from formData, so leaving them out of the initial state would make
@@ -599,6 +605,36 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
             <option value={formData.hiringManagerId}>{formData.hiringManagerId}</option>
           )}
         </select>
+      </div>
+
+      <div>
+        {/* Register #48: metadata only — picking recruiters here does not change who can already
+            see or act on this requisition. Every recruiter already can, via RequisitionAccess. */}
+        <label htmlFor="assignedRecruiterIds" className={labelClass}>Assigned Recruiters</label>
+        <select
+          id="assignedRecruiterIds"
+          name="assignedRecruiterIds"
+          multiple
+          value={formData.assignedRecruiterIds || []}
+          onChange={(e) => {
+            const selected = Array.from(e.target.selectedOptions).map((o) => o.value);
+            setFormData((prev) => ({ ...prev, assignedRecruiterIds: selected }));
+          }}
+          className={`${inputClass} h-24`}
+        >
+          {recruiters.map(r => (
+            <option key={r.id} value={r.id}>{r.name}</option>
+          ))}
+          {(formData.assignedRecruiterIds || [])
+            .filter((id) => !recruiters.some(r => r.id === id))
+            .map((id) => (
+              <option key={id} value={id}>{id}</option>
+            ))}
+        </select>
+        <p className="mt-1 text-xs text-gray-500">
+          Cmd/Ctrl-click to select more than one. For cover and notifications — does not restrict
+          who can already see this requisition.
+        </p>
       </div>
 
       <label className="flex items-start gap-2.5 cursor-pointer">

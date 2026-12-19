@@ -250,6 +250,18 @@ public class RequisitionController {
     }
 
     /**
+     * Named recruiters resolved to names, not just ids — register #48. GET
+     * /api/requisitions/{id}/assigned-recruiters
+     */
+    @GetMapping("/{id}/assigned-recruiters")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    public ResponseEntity<List<EligibleApproverResponse>> assignedRecruiters(@PathVariable String id) {
+        return ResponseEntity.ok(requisitionService.getAssignedRecruiters(id).stream()
+                .map(EligibleApproverResponse::of)
+                .toList());
+    }
+
+    /**
      * Assign the requisition's current pending stage to a specific approver. POST
      * /api/requisitions/{id}/forward
      */
