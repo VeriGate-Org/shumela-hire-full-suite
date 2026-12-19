@@ -6,6 +6,7 @@ import com.arthmatic.shumelahire.entity.Applicant;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.DelinquentRegisterEntry;
 import com.arthmatic.shumelahire.entity.Document;
+import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.DelinquentRegisterDataRepository;
@@ -40,19 +41,22 @@ public class DelinquentRegisterService {
     private final ApplicantDataRepository applicantRepository;
     private final DelinquentRegisterFileParser parser;
     private final AuditLogService auditLogService;
+    private final ApplicationLifecycleGuard applicationLifecycleGuard;
 
     public DelinquentRegisterService(DelinquentRegisterDataRepository registerRepository,
                                       DocumentDataRepository documentRepository,
                                       ApplicationDataRepository applicationRepository,
                                       ApplicantDataRepository applicantRepository,
                                       DelinquentRegisterFileParser parser,
-                                      AuditLogService auditLogService) {
+                                      AuditLogService auditLogService,
+                                      ApplicationLifecycleGuard applicationLifecycleGuard) {
         this.registerRepository = registerRepository;
         this.documentRepository = documentRepository;
         this.applicationRepository = applicationRepository;
         this.applicantRepository = applicantRepository;
         this.parser = parser;
         this.auditLogService = auditLogService;
+        this.applicationLifecycleGuard = applicationLifecycleGuard;
     }
 
     /**
@@ -88,7 +92,13 @@ public class DelinquentRegisterService {
      * other attachment — the concrete near-miss IDC described this item exists to prevent.
      */
     public DelinquentRegisterCheckResult check(String applicationId, String actorUserId) {
-        String idNumber = resolveIdNumber(applicationId);
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+
+        applicationLifecycleGuard.requireStageWithin(application,
+                PipelineStage.FINAL_INTERVIEW, PipelineStage.BACKGROUND_CHECK, "run a delinquent-register check");
+
+        String idNumber = resolveIdNumber(application);
 
         Optional<DelinquentRegisterEntry> match = registerRepository.findByIdNumber(idNumber);
 
@@ -113,9 +123,7 @@ public class DelinquentRegisterService {
      * typed or shown in the UI. Refuses outright when nothing is on file — there is no fallback
      * manual-entry path, by design: an unmasked ID number must never be a thing staff see or type.
      */
-    private String resolveIdNumber(String applicationId) {
-        Application application = applicationRepository.findById(applicationId)
-                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+    private String resolveIdNumber(Application application) {
         String idNumber = application.getApplicant() == null || application.getApplicant().getId() == null
                 ? null
                 : applicantRepository.findById(application.getApplicant().getId())

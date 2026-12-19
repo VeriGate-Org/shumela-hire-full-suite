@@ -3,6 +3,7 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ConsentRequest;
 import com.arthmatic.shumelahire.entity.ConsentRequestStatus;
+import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.entity.PsychometricAssessment;
 import com.arthmatic.shumelahire.entity.PsychometricAssessmentStatus;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
@@ -50,6 +51,9 @@ class PsychometricAssessmentServiceTest {
     @Mock
     private AuditLogService auditLogService;
 
+    @Mock
+    private ApplicationLifecycleGuard applicationLifecycleGuard;
+
     private PsychometricAssessmentService service;
 
     @BeforeEach
@@ -60,6 +64,7 @@ class PsychometricAssessmentServiceTest {
         ReflectionTestUtils.setField(service, "consentRequestRepository", consentRequestRepository);
         ReflectionTestUtils.setField(service, "storageService", storageService);
         ReflectionTestUtils.setField(service, "auditLogService", auditLogService);
+        ReflectionTestUtils.setField(service, "applicationLifecycleGuard", applicationLifecycleGuard);
 
         when(assessmentRepository.save(any(PsychometricAssessment.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
@@ -257,5 +262,34 @@ class PsychometricAssessmentServiceTest {
         service.getForApplication("app-1");
 
         verify(assessmentRepository).findByApplicationIdOrderByCreatedAtDesc("app-1");
+    }
+
+    @Test
+    @DisplayName("Requesting consults the lifecycle guard with the First-Interview-to-Background-Check range")
+    void requestConsultsLifecycleGuard() {
+        Application application = new Application();
+        application.setId("app-1");
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(application));
+
+        service.request("app-1", null, "hr-1");
+
+        verify(applicationLifecycleGuard).requireStageWithin(
+                eq(application), eq(PipelineStage.FIRST_INTERVIEW), eq(PipelineStage.BACKGROUND_CHECK),
+                eq("request a psychometric assessment"));
+    }
+
+    @Test
+    @DisplayName("A lifecycle-guard refusal blocks the request outright")
+    void requestRefusedByLifecycleGuard() {
+        Application application = new Application();
+        application.setId("app-1");
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(application));
+        doThrow(new IllegalStateException("Cannot request a psychometric assessment at this stage."))
+                .when(applicationLifecycleGuard)
+                .requireStageWithin(any(), any(), any(), anyString());
+
+        assertThrows(IllegalStateException.class, () -> service.request("app-1", null, "hr-1"));
+
+        verify(assessmentRepository, never()).save(any(PsychometricAssessment.class));
     }
 }

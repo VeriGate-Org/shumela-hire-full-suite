@@ -70,6 +70,9 @@ class DelinquentRegisterServiceTest {
     @Mock
     private AuditLogService auditLogService;
 
+    @Mock
+    private ApplicationLifecycleGuard applicationLifecycleGuard;
+
     @InjectMocks
     private DelinquentRegisterService service;
 
@@ -236,5 +239,32 @@ class DelinquentRegisterServiceTest {
         when(applicationRepository.findById("missing")).thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class, () -> service.check("missing", "user-1"));
+    }
+
+    @Test
+    @DisplayName("Checking consults the lifecycle guard with the expected stage range before resolving the ID number")
+    void checkConsultsLifecycleGuard() {
+        candidateWithIdNumber("8001015800088");
+        when(registerRepository.findByIdNumber(anyString())).thenReturn(Optional.empty());
+
+        service.check(APP_ID, "user-1");
+
+        verify(applicationLifecycleGuard).requireStageWithin(
+                any(Application.class), eq(com.arthmatic.shumelahire.entity.PipelineStage.FINAL_INTERVIEW),
+                eq(com.arthmatic.shumelahire.entity.PipelineStage.BACKGROUND_CHECK),
+                eq("run a delinquent-register check"));
+    }
+
+    @Test
+    @DisplayName("A guard refusal (wrong stage) blocks the check outright — the register is never even consulted")
+    void checkRefusedByLifecycleGuard() {
+        candidateWithIdNumber("8001015800088");
+        org.mockito.Mockito.doThrow(new IllegalStateException("Cannot run a delinquent-register check at this stage."))
+                .when(applicationLifecycleGuard)
+                .requireStageWithin(any(), any(), any(), anyString());
+
+        assertThrows(IllegalStateException.class, () -> service.check(APP_ID, "user-1"));
+
+        verify(registerRepository, never()).findByIdNumber(anyString());
     }
 }

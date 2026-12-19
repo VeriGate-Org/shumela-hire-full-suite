@@ -1,4 +1,4 @@
-import { apiFetch } from '@/lib/api-fetch';
+import { apiFetch, refusalMessage } from '@/lib/api-fetch';
 
 export type ConsentType = 'IDC_RECRUITMENT' | 'PSYCHOMETRIC_ASSESSMENT' | 'DOTS_BACKGROUND_CHECK';
 
@@ -51,7 +51,9 @@ export const consentRequestService = {
       method: 'POST',
       body: JSON.stringify(body),
     });
-    if (!response.ok) throw new Error('Failed to request consent form');
+    // The real reason now matters: this can refuse because the application isn't at a stage
+    // where this consent type makes sense yet, not just on a generic failure.
+    if (!response.ok) throw new Error(await refusalMessage(response));
     return response.json();
   },
 
