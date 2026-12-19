@@ -15,3 +15,13 @@ logging:
   level:
     com.arthmatic.shumelahire: INFO
     org.springframework.web: INFO
+
+# Uploads (CVs, qualifications, documents). The Lambda's disk is read-only, so the 'local' default
+# fails every upload with "Read-only file system" — which is how a dev application with a CV
+# failed. This profile runs only on the dev stack (prod runs 'prod', which already uses S3), so it
+# points at the stack's own documents bucket, the one the Lambda role is granted read/write on.
+storage:
+  provider: ${STORAGE_PROVIDER:s3}
+
+s3:
+  bucket: ${S3_BUCKET:${S3_DOCUMENTS_BUCKET:shumelahire-dev-docs}}
