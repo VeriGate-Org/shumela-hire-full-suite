@@ -25,7 +25,6 @@ import {
   CalendarIcon,
   LinkIcon,
   PencilIcon,
-  CameraIcon,
   CheckCircleIcon,
   XCircleIcon,
   ClockIcon,
@@ -40,7 +39,6 @@ interface CandidateProfile {
   email: string;
   phone: string;
   location: string;
-  profileImage: string | null;
   headline: string;
   summary: string;
   dateOfBirth: string;
@@ -274,7 +272,6 @@ export default function CandidateProfilePage() {
           email: applicantData.email || user.email,
           phone: applicantData.phone || applicantData.phoneNumber || '',
           location: applicantData.address || applicantData.location || '',
-          profileImage: null,
           headline: applicantData.headline || '',
           summary: applicantData.summary || '',
           dateOfBirth: applicantData.dateOfBirth || '',
@@ -407,21 +404,10 @@ export default function CandidateProfilePage() {
           <div className="flex items-start space-x-6">
             <div className="relative">
               <div className="w-24 h-24 bg-violet-600 rounded-full flex items-center justify-center">
-                {profile?.profileImage ? (
-                  <img 
-                    src={profile.profileImage} 
-                    alt="Profile" 
-                    className="w-24 h-24 rounded-full object-cover"
-                  />
-                ) : (
-                  <UserIcon className="w-12 h-12 text-white" />
-                )}
+                {/* Applicants have no photo: the record holds none and the application form does
+                    not ask for one. The camera button that offered to change it did nothing. */}
+                <UserIcon className="w-12 h-12 text-white" />
               </div>
-              {isEditing && (
-                <button className="absolute -bottom-2 -right-2 p-2 bg-gold-500 text-violet-950 rounded-full shadow-sm hover:bg-gold-600">
-                  <CameraIcon className="w-4 h-4" />
-                </button>
-              )}
             </div>
             
             <div className="flex-1 min-w-0">
