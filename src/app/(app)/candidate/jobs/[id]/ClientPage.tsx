@@ -164,11 +164,18 @@ export default function CandidateJobDetailPage() {
     return null;
   }
 
+  // These sit on the navy identity band, which stays navy in both themes. In light mode Back was
+  // gray-600 on navy (1.9:1) and every button hovered to gray-50 behind white text (1.05:1). They
+  // take the band's own palette instead, in both themes.
+  const BAND_BUTTON =
+    'inline-flex items-center px-3 py-2 border border-band-line rounded-full text-sm text-band-foreground ' +
+    'hover:bg-band-fill transition-colors';
+
   const headerActions = (
     <div className="flex items-center gap-2">
       <button
         onClick={handleShare}
-        className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-full text-sm hover:bg-gray-50 transition-colors"
+        className={BAND_BUTTON}
       >
         <ShareIcon className="w-4 h-4 mr-1.5" />
         Share
@@ -178,16 +185,14 @@ export default function CandidateJobDetailPage() {
           navigator.clipboard.writeText(window.location.href);
           toast('Job URL copied to clipboard', 'success');
         }}
-        className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-full text-sm hover:bg-gray-50 transition-colors"
+        className={BAND_BUTTON}
       >
         <BookmarkIcon className="w-4 h-4 mr-1.5" />
         Copy Link
       </button>
-      <Link href="/candidate/jobs">
-        <button className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-full text-sm text-gray-600 hover:bg-gray-50 transition-colors">
-          <ArrowLeftIcon className="w-4 h-4 mr-1.5" />
-          Back
-        </button>
+      <Link href="/candidate/jobs" className={BAND_BUTTON}>
+        <ArrowLeftIcon className="w-4 h-4 mr-1.5" />
+        Back
       </Link>
     </div>
   );
@@ -318,7 +323,9 @@ export default function CandidateJobDetailPage() {
             </div>
             <Link
               href={applyHref()}
-              className="inline-flex items-center px-6 py-2.5 border-2 border-gold-500 text-sm font-medium rounded-full bg-transparent text-gold-500 hover:bg-gold-500 hover:text-violet-950 uppercase tracking-wider transition-colors"
+              // Solid in both themes: gold text on the cream box was 1.6:1 in light mode. Navy on gold
+              // is the pair the hover state already used (10.3:1).
+              className="inline-flex items-center px-6 py-2.5 border-2 border-gold-500 text-sm font-semibold rounded-full bg-gold-500 text-violet-950 hover:bg-gold-600 hover:border-gold-600 uppercase tracking-wider transition-colors"
             >
               <PaperAirplaneIcon className="w-4 h-4 mr-2" />
               Apply Now
