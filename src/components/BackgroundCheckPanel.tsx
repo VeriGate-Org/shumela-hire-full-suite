@@ -265,6 +265,10 @@ export default function BackgroundCheckPanel({
     return sum + (ct?.price || 0);
   }, 0);
 
+  // Only what this role's requisition actually configured can be selected — the full provider
+  // catalogue is never offered regardless of what was approved for this role.
+  const configurableCheckTypes = checkTypes.filter(ct => requiredCheckTypes.includes(ct.code));
+
   const parseResults = (resultsJson: string | null): Record<string, { status: string; details?: string }> => {
     if (!resultsJson) return {};
     try {
@@ -332,114 +336,131 @@ export default function BackgroundCheckPanel({
             </div>
           )}
 
-          {/* ID Number */}
-          <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              SA ID Number <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              value={candidateIdNumber}
-              onChange={e => setCandidateIdNumber(e.target.value)}
-              placeholder="e.g. 9501015800088"
-              maxLength={13}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-gold-500 focus:border-gold-500"
-            />
-          </div>
-
-          {/* Check Types */}
-          <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Select Check Types <span className="text-red-500">*</span>
-            </label>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {checkTypes.map(ct => (
-                <label
-                  key={ct.code}
-                  className={`flex items-start p-3 rounded-lg border cursor-pointer transition-colors ${
-                    selectedCheckTypes.includes(ct.code)
-                      ? 'bg-gold-50 border-gold-300'
-                      : 'bg-white border-gray-200 hover:border-gray-300'
-                  }`}
+          {configurableCheckTypes.length === 0 ? (
+            // A check may only ever be run for a type the requisition actually configured — the
+            // full 12-type provider catalogue used to be offered regardless, which let a
+            // recruiter commission (and the tenant be billed for) a check nobody had approved for
+            // this role. Nothing configured means nothing is pre-approved, not "show everything."
+            <div className="px-4 py-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+              No check types were configured for this role&apos;s requisition. Ask whoever owns the
+              requisition to configure the required checks before one can be run here.
+              <div className="mt-3">
+                <button
+                  onClick={() => {
+                    setShowInitForm(false);
+                    setError(null);
+                  }}
+                  className="px-4 py-1.5 bg-white text-gray-700 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors"
                 >
-                  <input
-                    type="checkbox"
-                    checked={selectedCheckTypes.includes(ct.code)}
-                    onChange={() => toggleCheckType(ct.code)}
-                    className="mt-0.5 h-4 w-4 text-gold-500 border-gray-300 rounded focus:ring-gold-500"
-                  />
-                  <div className="ml-3 flex-1">
-                    <span className="text-sm font-medium text-gray-900">
-                      {ct.name}
-                      {requiredCheckTypes.includes(ct.code) && (
-                        <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-violet-100 text-violet-700">
-                          Required
-                        </span>
-                      )}
-                    </span>
-                    <p className="text-xs text-gray-500 mt-0.5">{ct.description}</p>
-                    <div className="flex items-center space-x-3 mt-1">
-                      <span className="text-xs text-gray-400">{ct.turnaround}</span>
-                      <span className="text-xs font-medium text-gray-600">
-                        R{ct.price.toFixed(2)}
-                      </span>
-                    </div>
-                  </div>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {/* Cost Summary */}
-          {selectedCheckTypes.length > 0 && (
-            <div className="mb-4 px-4 py-3 rounded-lg bg-violet-50 border border-violet-200">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-violet-700">
-                  {selectedCheckTypes.length} check{selectedCheckTypes.length > 1 ? 's' : ''} selected
-                </span>
-                <span className="text-sm font-semibold text-violet-900">
-                  Total: R{totalCost.toFixed(2)}
-                </span>
+                  Close
+                </button>
               </div>
             </div>
+          ) : (
+            <>
+              {/* ID Number */}
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  SA ID Number <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={candidateIdNumber}
+                  onChange={e => setCandidateIdNumber(e.target.value)}
+                  placeholder="e.g. 9501015800088"
+                  maxLength={13}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-gold-500 focus:border-gold-500"
+                />
+              </div>
+
+              {/* Check Types — restricted to what this role's requisition configured */}
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Select Check Types <span className="text-red-500">*</span>
+                </label>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {configurableCheckTypes.map(ct => (
+                    <label
+                      key={ct.code}
+                      className={`flex items-start p-3 rounded-lg border cursor-pointer transition-colors ${
+                        selectedCheckTypes.includes(ct.code)
+                          ? 'bg-gold-50 border-gold-300'
+                          : 'bg-white border-gray-200 hover:border-gray-300'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedCheckTypes.includes(ct.code)}
+                        onChange={() => toggleCheckType(ct.code)}
+                        className="mt-0.5 h-4 w-4 text-gold-500 border-gray-300 rounded focus:ring-gold-500"
+                      />
+                      <div className="ml-3 flex-1">
+                        <span className="text-sm font-medium text-gray-900">{ct.name}</span>
+                        <p className="text-xs text-gray-500 mt-0.5">{ct.description}</p>
+                        <div className="flex items-center space-x-3 mt-1">
+                          <span className="text-xs text-gray-400">{ct.turnaround}</span>
+                          <span className="text-xs font-medium text-gray-600">
+                            R{ct.price.toFixed(2)}
+                          </span>
+                        </div>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Cost Summary */}
+              {selectedCheckTypes.length > 0 && (
+                <div className="mb-4 px-4 py-3 rounded-lg bg-violet-50 border border-violet-200">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-violet-700">
+                      {selectedCheckTypes.length} check{selectedCheckTypes.length > 1 ? 's' : ''} selected
+                    </span>
+                    <span className="text-sm font-semibold text-violet-900">
+                      Total: R{totalCost.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Consent */}
+              <div className="mb-5">
+                <label className="flex items-start space-x-3">
+                  <input
+                    type="checkbox"
+                    checked={consentObtained}
+                    onChange={e => setConsentObtained(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 text-gold-500 border-gray-300 rounded focus:ring-gold-500"
+                  />
+                  <span className="text-sm text-gray-700">
+                    I confirm that written POPIA-compliant consent has been obtained from the candidate
+                    for these verification checks.
+                    <span className="text-red-500"> *</span>
+                  </span>
+                </label>
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center space-x-3">
+                <button
+                  onClick={handleInitiate}
+                  disabled={submitting}
+                  className="px-5 py-2 bg-gold-500 text-cta-foreground text-sm font-medium rounded-lg hover:bg-gold-600 disabled:opacity-50 transition-colors"
+                >
+                  {submitting ? 'Initiating...' : 'Initiate Checks'}
+                </button>
+                <button
+                  onClick={() => {
+                    setShowInitForm(false);
+                    setError(null);
+                  }}
+                  className="px-5 py-2 bg-white text-gray-700 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
           )}
-
-          {/* Consent */}
-          <div className="mb-5">
-            <label className="flex items-start space-x-3">
-              <input
-                type="checkbox"
-                checked={consentObtained}
-                onChange={e => setConsentObtained(e.target.checked)}
-                className="mt-0.5 h-4 w-4 text-gold-500 border-gray-300 rounded focus:ring-gold-500"
-              />
-              <span className="text-sm text-gray-700">
-                I confirm that written POPIA-compliant consent has been obtained from the candidate
-                for these verification checks.
-                <span className="text-red-500"> *</span>
-              </span>
-            </label>
-          </div>
-
-          {/* Actions */}
-          <div className="flex items-center space-x-3">
-            <button
-              onClick={handleInitiate}
-              disabled={submitting}
-              className="px-5 py-2 bg-gold-500 text-cta-foreground text-sm font-medium rounded-lg hover:bg-gold-600 disabled:opacity-50 transition-colors"
-            >
-              {submitting ? 'Initiating...' : 'Initiate Checks'}
-            </button>
-            <button
-              onClick={() => {
-                setShowInitForm(false);
-                setError(null);
-              }}
-              className="px-5 py-2 bg-white text-gray-700 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-50 transition-colors"
-            >
-              Cancel
-            </button>
-          </div>
         </div>
       )}
 

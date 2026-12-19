@@ -84,6 +84,51 @@ public class DotsAfricaService implements BackgroundCheckService {
         return ct;
     }
 
+    /**
+     * The check types a job posting's requisition actually configured — the single parsing of
+     * {@code JobPosting.requiredCheckTypes} used by every caller that needs this list, rather than
+     * a third (and now fourth) copy of the same try/catch.
+     */
+    private List<String> resolveRequiredCheckTypes(JobPosting jobPosting) {
+        if (jobPosting == null) {
+            return List.of();
+        }
+        String requiredJson = jobPosting.getRequiredCheckTypes();
+        if (requiredJson == null || requiredJson.isBlank()) {
+            return List.of();
+        }
+        try {
+            return objectMapper.readValue(requiredJson,
+                    objectMapper.getTypeFactory().constructCollectionType(List.class, String.class));
+        } catch (JsonProcessingException e) {
+            return List.of();
+        }
+    }
+
+    /**
+     * Register #17-adjacent: a check may only be commissioned for a type the requisition actually
+     * configured. Before this, {@code requiredCheckTypes} was only ever a pre-selection default in
+     * the UI — nothing stopped a recruiter selecting (and billing the tenant for) any of the
+     * provider's full 12-type catalogue regardless of what the role was approved for. An unposted
+     * application, or a posting with nothing configured at all, means nothing is pre-approved —
+     * every requested type is refused, not none of them.
+     */
+    private void rejectUnconfiguredCheckTypes(Application application, List<BackgroundCheckType> checkTypes) {
+        JobPosting jobPosting = jobPostingResolver.resolve(application).orElse(null);
+        Set<String> configured = new HashSet<>(resolveRequiredCheckTypes(jobPosting));
+
+        List<String> unconfigured = checkTypes.stream()
+                .map(Enum::name)
+                .filter(code -> !configured.contains(code))
+                .toList();
+
+        if (!unconfigured.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "These check types were not configured for this role and cannot be run: "
+                            + String.join(", ", unconfigured));
+        }
+    }
+
     // ── Interface implementation ──────────────────────
 
     @Override
@@ -93,6 +138,11 @@ public class DotsAfricaService implements BackgroundCheckService {
                                           String initiatedBy) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new RuntimeException("Application not found: " + applicationId));
+
+        // A check may only ever be run for a type the requisition actually configured — the
+        // provider's full 12-type catalogue was being offered regardless, so a recruiter could
+        // commission (and be billed for) a check nobody had approved for this role.
+        rejectUnconfiguredCheckTypes(application, checkTypes);
 
         // Create internal background check record
         BackgroundCheck check = new BackgroundCheck();
@@ -400,21 +450,8 @@ public class DotsAfricaService implements BackgroundCheckService {
                 jobPosting = postingCache.computeIfAbsent(app.getJobPostingId(),
                         id -> jobPostingResolver.resolve(app).orElse(null));
             }
-            List<String> requiredTypes = List.of();
-            boolean enforce = false;
-
-            if (jobPosting != null) {
-                enforce = Boolean.TRUE.equals(jobPosting.getEnforceCheckCompletion());
-                String requiredJson = jobPosting.getRequiredCheckTypes();
-                if (requiredJson != null && !requiredJson.isBlank()) {
-                    try {
-                        requiredTypes = objectMapper.readValue(requiredJson,
-                                objectMapper.getTypeFactory().constructCollectionType(List.class, String.class));
-                    } catch (JsonProcessingException e) {
-                        // skip malformed
-                    }
-                }
-            }
+            boolean enforce = jobPosting != null && Boolean.TRUE.equals(jobPosting.getEnforceCheckCompletion());
+            List<String> requiredTypes = resolveRequiredCheckTypes(jobPosting);
 
             List<BackgroundCheck> appChecks = checksByApp.getOrDefault(app.getId(), List.of());
             result.put(app.getId(), new VerificationSummaryDTO(app.getId(), requiredTypes, enforce, appChecks));
@@ -432,19 +469,7 @@ public class DotsAfricaService implements BackgroundCheckService {
             return;
         }
 
-        String requiredCheckTypesJson = jobPosting.getRequiredCheckTypes();
-        if (requiredCheckTypesJson == null || requiredCheckTypesJson.isBlank()) {
-            return;
-        }
-
-        List<String> requiredTypes;
-        try {
-            requiredTypes = objectMapper.readValue(requiredCheckTypesJson,
-                    objectMapper.getTypeFactory().constructCollectionType(List.class, String.class));
-        } catch (JsonProcessingException e) {
-            return;
-        }
-
+        List<String> requiredTypes = resolveRequiredCheckTypes(jobPosting);
         if (requiredTypes.isEmpty()) {
             return;
         }
