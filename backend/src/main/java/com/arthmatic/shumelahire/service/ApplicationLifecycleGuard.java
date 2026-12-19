@@ -13,6 +13,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.util.EnumSet;
@@ -45,6 +46,10 @@ public class ApplicationLifecycleGuard {
     @Autowired
     private InterviewDataRepository interviewRepository;
 
+    // Lazy: ShortlistingService needs this guard too, and Spring refuses to start on the cycle
+    // (prod and dev both failed to boot). The guard only reads shortlist state when it checks an
+    // application, never at startup, so a proxy resolved on first use is enough.
+    @Lazy
     @Autowired
     private ShortlistingService shortlistingService;
 
