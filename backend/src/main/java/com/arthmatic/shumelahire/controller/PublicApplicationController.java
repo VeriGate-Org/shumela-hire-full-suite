@@ -29,7 +29,8 @@ import java.util.Set;
  * Apply for an advertised role without an account — the TalentLink-style public application form.
  *
  * <p>POST /api/public/applications, multipart: an {@code application} part holding
- * {@link PublicApplicationRequest} as JSON, and a {@code cv} file part. Public like the rest of
+ * {@link PublicApplicationRequest} as JSON, a {@code cv} file part, and optionally up to five
+ * {@code qualifications} file parts (certificates or transcripts). Public like the rest of
  * /api/public/**, tenant-resolved like candidate registration, and rate limited per client.</p>
  */
 @RestController
@@ -48,7 +49,9 @@ public class PublicApplicationController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> apply(@RequestPart("application") PublicApplicationRequest request,
-                                   @RequestPart(value = "cv", required = false) MultipartFile cv) {
+                                   @RequestPart(value = "cv", required = false) MultipartFile cv,
+                                   @RequestPart(value = "qualifications", required = false)
+                                   List<MultipartFile> qualifications) {
         // Validated here rather than with @Valid so every problem comes back in one readable
         // message instead of Spring's generic 400 for a multipart part.
         Set<ConstraintViolation<PublicApplicationRequest>> violations = validator.validate(request);
@@ -65,7 +68,7 @@ public class PublicApplicationController {
         }
 
         try {
-            Result result = publicApplicationService.apply(request, cv);
+            Result result = publicApplicationService.apply(request, cv, qualifications);
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("applicationId", result.applicationId());
             body.put("jobTitle", result.jobTitle());

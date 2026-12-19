@@ -96,17 +96,55 @@ describe('PublicApplicationForm', () => {
     expect(screen.getByLabelText(/nature of your disability/i)).toBeInTheDocument();
   });
 
-  it('does not submit an incomplete form and says what is missing', async () => {
+  it('keeps Submit disabled until every required field is complete', async () => {
     const user = userEvent.setup({ delay: null });
     renderForm();
 
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    expect(submit).toBeDisabled();
+    expect(screen.getByText(/Complete 15 more required fields/)).toBeInTheDocument();
 
+    await fillValidForm(user);
+    expect(submit).toBeEnabled();
+    expect(screen.queryByText(/more required field/)).not.toBeInTheDocument();
+
+    // Taking an answer away disables it again.
+    await user.clear(screen.getByLabelText('First name'));
+    expect(submit).toBeDisabled();
+    expect(screen.getByText('Complete 1 more required field to submit your application.')).toBeInTheDocument();
+  }, 30_000);
+
+  it('shows a field\'s error once the applicant has been to it, not before', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderForm();
+
+    expect(screen.queryByText('First name is required')).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText('First name'));
+    await user.tab();
+    expect(screen.getByText('First name is required')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Email address'), 'not-an-email');
+    await user.tab();
+    expect(screen.getByText('Please use email format: name@example.com', { selector: '[id$="-error"]' }))
+      .toBeInTheDocument();
     expect(mockApiFetch).not.toHaveBeenCalled();
-    const summary = screen.getByRole('alert');
-    expect(summary).toHaveTextContent('First name is required');
-    expect(summary).toHaveTextContent('Please attach your CV');
-    expect(summary).toHaveTextContent('You must agree to the Data Privacy Statement to apply');
+  });
+
+  it('lets the applicant attach and remove qualification documents', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderForm();
+
+    await user.upload(screen.getByLabelText('Qualification documents'), [
+      new File(['%PDF'], 'bcom.pdf', { type: 'application/pdf' }),
+      new File(['img'], 'matric.jpg', { type: 'image/jpeg' }),
+    ]);
+    const list = screen.getByRole('list', { name: 'Attached qualification documents' });
+    expect(list).toHaveTextContent('bcom.pdf');
+    expect(list).toHaveTextContent('matric.jpg');
+
+    await user.click(screen.getByRole('button', { name: 'Remove bcom.pdf' }));
+    expect(list).not.toHaveTextContent('bcom.pdf');
+    expect(list).toHaveTextContent('matric.jpg');
   });
 
   it('submits the form and CV as one multipart request, then confirms and offers an account', async () => {
@@ -119,6 +157,10 @@ describe('PublicApplicationForm', () => {
     renderForm();
 
     await fillValidForm(user);
+    await user.upload(screen.getByLabelText('Qualification documents'), [
+      new File(['%PDF'], 'bcom.pdf', { type: 'application/pdf' }),
+      new File(['img'], 'matric.jpg', { type: 'image/jpeg' }),
+    ]);
     await user.click(screen.getByRole('button', { name: 'Submit' }));
 
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(1));
@@ -127,6 +169,7 @@ describe('PublicApplicationForm', () => {
     expect(init.method).toBe('POST');
     const body = init.body as FormData;
     expect((body.get('cv') as File).name).toBe('thandi-cv.pdf');
+    expect((body.getAll('qualifications') as File[]).map(f => f.name)).toEqual(['bcom.pdf', 'matric.jpg']);
     const application = JSON.parse(await readBlob(body.get('application') as Blob));
     expect(application).toMatchObject({
       jobId: JOB_ID,
@@ -173,6 +216,22 @@ describe('validate / toPayload', () => {
     Object.defineProperty(big, 'size', { value: 11 * 1024 * 1024 });
     expect(validate(base, big).cv).toBe('Your CV is larger than the 10 MB limit');
     expect(validate(base, new File(['x'], 'cv.docx'))).toEqual({});
+  });
+
+  it('accepts optional qualification documents within the limits', () => {
+    const cv = new File(['x'], 'cv.pdf');
+    expect(validate(base, cv, [])).toEqual({});
+    expect(validate(base, cv, [new File(['x'], 'degree.pdf'), new File(['x'], 'scan.PNG')])).toEqual({});
+    expect(validate(base, cv, [new File(['x'], 'degree.exe')]).qualifications).toMatch(/degree.exe/);
+    const six = Array.from({ length: 6 }, (_, i) => new File(['x'], `q${i}.pdf`));
+    expect(validate(base, cv, six).qualifications).toBe('Attach at most 5 qualification documents');
+    const big = new File(['x'], 'big.pdf');
+    Object.defineProperty(big, 'size', { value: 9 * 1024 * 1024 });
+    const big2 = new File(['x'], 'big2.pdf');
+    Object.defineProperty(big2, 'size', { value: 6 * 1024 * 1024 });
+    expect(validate(base, cv, [big, big2]).qualifications).toBe(
+      'Your CV and qualification documents together are larger than 14 MB',
+    );
   });
 
   it('drops answers to questions that were not asked', () => {

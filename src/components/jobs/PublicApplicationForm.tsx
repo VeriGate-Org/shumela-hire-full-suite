@@ -93,14 +93,22 @@ const EMPTY: FormState = {
 
 export const MAX_CV_BYTES = 10 * 1024 * 1024;
 export const CV_EXTENSIONS = ['pdf', 'doc', 'docx', 'rtf', 'txt'];
+/** Certificates are often scanned, so images are accepted as well as documents. */
+export const QUALIFICATION_EXTENSIONS = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'];
+export const MAX_QUALIFICATION_FILES = 5;
+/** Everything travels in one request, and the server accepts at most 15 MB per request. */
+export const MAX_TOTAL_UPLOAD_BYTES = 14 * 1024 * 1024;
 export const I_AGREE = 'I agree';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^[0-9 ()-]{6,20}$/;
 
-type Errors = Partial<Record<keyof FormState | 'cv', string>>;
+type ErrorKey = keyof FormState | 'cv' | 'qualifications';
+type Errors = Partial<Record<ErrorKey, string>>;
+
+const extensionOf = (file: File) => (file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : '');
 
 /** Client-side mirror of the server's rules, so problems show beside the field that has them. */
-export function validate(form: FormState, cv: File | null): Errors {
+export function validate(form: FormState, cv: File | null, qualifications: File[] = []): Errors {
   const e: Errors = {};
   const need = (key: keyof FormState, message: string) => {
     if (!form[key].trim()) e[key] = message;
@@ -130,9 +138,23 @@ export function validate(form: FormState, cv: File | null): Errors {
 
   if (!cv) e.cv = 'Please attach your CV';
   else {
-    const ext = cv.name.includes('.') ? cv.name.split('.').pop()!.toLowerCase() : '';
-    if (!CV_EXTENSIONS.includes(ext)) e.cv = 'Upload a PDF, Word document (doc, docx), RTF or text file';
+    if (!CV_EXTENSIONS.includes(extensionOf(cv))) e.cv = 'Upload a PDF, Word document (doc, docx), RTF or text file';
     else if (cv.size > MAX_CV_BYTES) e.cv = 'Your CV is larger than the 10 MB limit';
+  }
+
+  // Qualifications are optional; when attached they must be documents or scans, and the whole
+  // upload must fit in one request.
+  if (qualifications.length > MAX_QUALIFICATION_FILES) {
+    e.qualifications = `Attach at most ${MAX_QUALIFICATION_FILES} qualification documents`;
+  } else {
+    const wrongType = qualifications.find(f => !QUALIFICATION_EXTENSIONS.includes(extensionOf(f)));
+    const tooBig = qualifications.find(f => f.size > MAX_CV_BYTES);
+    if (wrongType) e.qualifications = `${wrongType.name}: upload a PDF, Word document or image (jpg, png)`;
+    else if (tooBig) e.qualifications = `${tooBig.name} is larger than the 10 MB limit`;
+  }
+  const total = (cv?.size ?? 0) + qualifications.reduce((sum, f) => sum + f.size, 0);
+  if (!e.cv && !e.qualifications && total > MAX_TOTAL_UPLOAD_BYTES) {
+    e.qualifications = 'Your CV and qualification documents together are larger than 14 MB';
   }
   return e;
 }
@@ -204,10 +226,10 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 function TextInput({
-  id, label, value, onChange, error, required, hint, type = 'text', autoComplete, maxLength,
+  id, label, value, onChange, onBlur, error, required, hint, type = 'text', autoComplete, maxLength,
 }: {
-  id: keyof FormState; label: string; value: string; onChange: (v: string) => void; error?: string;
-  required?: boolean; hint?: string; type?: string; autoComplete?: string; maxLength?: number;
+  id: keyof FormState; label: string; value: string; onChange: (v: string) => void; onBlur?: () => void;
+  error?: string; required?: boolean; hint?: string; type?: string; autoComplete?: string; maxLength?: number;
 }) {
   return (
     <div>
@@ -220,6 +242,7 @@ function TextInput({
         autoComplete={autoComplete}
         maxLength={maxLength}
         onChange={e => onChange(e.target.value)}
+        onBlur={onBlur}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
         className={controlClass(error)}
@@ -231,9 +254,9 @@ function TextInput({
 }
 
 function SelectInput({
-  id, label, value, onChange, options, error, required, placeholder = '--Please Select--',
+  id, label, value, onChange, onBlur, options, error, required, placeholder = '--Please Select--',
 }: {
-  id: keyof FormState; label: React.ReactNode; value: string; onChange: (v: string) => void;
+  id: keyof FormState; label: React.ReactNode; value: string; onChange: (v: string) => void; onBlur?: () => void;
   options: ReadonlyArray<string>; error?: string; required?: boolean; placeholder?: string;
 }) {
   return (
@@ -244,6 +267,7 @@ function SelectInput({
         name={id}
         value={value}
         onChange={e => onChange(e.target.value)}
+        onBlur={onBlur}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : undefined}
         className={controlClass(error)}
@@ -259,10 +283,10 @@ function SelectInput({
 }
 
 function PhoneInput({
-  label, codeId, numberId, code, number, onCode, onNumber, error, required,
+  label, codeId, numberId, code, number, onCode, onNumber, onBlur, error, required,
 }: {
   label: string; codeId: keyof FormState; numberId: keyof FormState; code: string; number: string;
-  onCode: (v: string) => void; onNumber: (v: string) => void; error?: string; required?: boolean;
+  onCode: (v: string) => void; onNumber: (v: string) => void; onBlur?: () => void; error?: string; required?: boolean;
 }) {
   return (
     <div>
@@ -287,6 +311,7 @@ function PhoneInput({
           autoComplete="tel-national"
           value={number}
           onChange={e => onNumber(e.target.value)}
+          onBlur={onBlur}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${numberId}-error` : undefined}
           className={controlClass(error)}
@@ -312,29 +337,38 @@ const SECTIONS = [
   { id: 'personal-information', title: 'Personal Information' },
   { id: 'questionnaire', title: 'Questionnaire' },
   { id: 'cv', title: 'CV' },
+  { id: 'qualification-documents', title: 'Qualifications' },
   { id: 'data-privacy-statement', title: 'Data Privacy Statement' },
 ] as const;
-
-const FIELD_ORDER: Array<keyof FormState | 'cv'> = [
-  'firstName', 'lastName', 'email', 'alternativeEmail', 'mobileNumber', 'homeNumber',
-  'saCitizenOrPermanentResident', 'workPermit', 'idPassportNumber', 'ethnicity', 'gender', 'disability',
-  'disabilityDetails', 'nationality', 'highestQualification', 'qualificationName', 'currentJobTitle',
-  'yearsInCurrentRole', 'referralSource', 'cv', 'privacyConsent',
-];
 
 // ── The form ──────────────────────────────────────────────────────────────
 
 export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: PublicApplicationFormProps) {
   const [form, setForm] = useState<FormState>(EMPTY);
   const [cv, setCv] = useState<File | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const [errors, setErrors] = useState<Errors>({});
+  const [qualifications, setQualifications] = useState<File[]>([]);
+  const [dragging, setDragging] = useState<'cv' | 'qualifications' | null>(null);
+  // A field's error shows once the applicant has been to it, not while the form is still blank.
+  const [touched, setTouched] = useState<Set<ErrorKey>>(new Set());
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState<{ hasAccount: boolean } | null>(null);
   const [title, setTitle] = useState(jobTitle ?? '');
   const fileInput = useRef<HTMLInputElement>(null);
+  const qualificationInput = useRef<HTMLInputElement>(null);
   const errorSummary = useRef<HTMLDivElement>(null);
+
+  const errors = useMemo(() => validate(form, cv, qualifications), [form, cv, qualifications]);
+  const shown: Errors = useMemo(() => {
+    const visible: Errors = {};
+    for (const key of Object.keys(errors) as ErrorKey[]) {
+      if (touched.has(key)) visible[key] = errors[key];
+    }
+    return visible;
+  }, [errors, touched]);
+  const remaining = Object.keys(errors).length;
+  const touch = (key: ErrorKey) => () =>
+    setTouched(prev => (prev.has(key) ? prev : new Set(prev).add(key)));
 
   // The apply link normally carries the title; look it up only when it does not.
   useEffect(() => {
@@ -358,36 +392,47 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
 
   const set = (key: keyof FormState) => (value: string) => {
     setForm(prev => ({ ...prev, [key]: value }));
-    if (errors[key]) setErrors(prev => ({ ...prev, [key]: undefined }));
+  };
+
+  // A dropdown is answered the moment it changes, so it counts as visited straight away.
+  const choose = (key: keyof FormState) => (value: string) => {
+    set(key)(value);
+    touch(key)();
   };
 
   const pickFile = (file: File | null | undefined) => {
     if (!file) return;
     setCv(file);
-    setErrors(prev => ({ ...prev, cv: undefined }));
+    touch('cv')();
   };
+
+  const addQualifications = (files: FileList | null | undefined) => {
+    if (!files || files.length === 0) return;
+    const incoming = Array.from(files);
+    setQualifications(prev => {
+      const names = new Set(prev.map(f => `${f.name}:${f.size}`));
+      return [...prev, ...incoming.filter(f => !names.has(`${f.name}:${f.size}`))];
+    });
+    touch('qualifications')();
+    if (qualificationInput.current) qualificationInput.current.value = '';
+  };
+
+  const removeQualification = (index: number) =>
+    setQualifications(prev => prev.filter((_, i) => i !== index));
 
   const registerHref = `/register?returnTo=${encodeURIComponent(returnTo)}`;
   const loginHref = `/login?returnTo=${encodeURIComponent(returnTo)}`;
 
-  const errorList = useMemo(
-    () => FIELD_ORDER.filter(key => errors[key]).map(key => ({ key, message: errors[key]! })),
-    [errors],
-  );
-
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    // The button is disabled until the form is complete; this guards Enter-to-submit as well.
+    if (remaining > 0 || submitting) return;
     setServerError(null);
-    const found = validate(form, cv);
-    setErrors(found);
-    if (Object.keys(found).length > 0) {
-      requestAnimationFrame(() => errorSummary.current?.focus());
-      return;
-    }
 
     const body = new FormData();
     body.append('application', new Blob([JSON.stringify(toPayload(form, jobId))], { type: 'application/json' }));
     body.append('cv', cv as File);
+    for (const file of qualifications) body.append('qualifications', file);
 
     setSubmitting(true);
     try {
@@ -504,7 +549,7 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="shadow-lg">
-          {(errorList.length > 0 || serverError) && (
+          {serverError && (
             <div
               ref={errorSummary}
               tabIndex={-1}
@@ -513,19 +558,8 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
             >
               <p className="flex items-center gap-2 font-semibold">
                 <ExclamationTriangleIcon className="h-5 w-5" aria-hidden="true" />
-                {serverError ?? 'Please correct the following before submitting:'}
+                {serverError}
               </p>
-              {!serverError && (
-                <ul className="mt-2 list-disc space-y-0.5 pl-6">
-                  {errorList.map(({ key, message }) => (
-                    <li key={key}>
-                      <a href={`#${key === 'cv' ? 'cv-upload' : key}`} className="underline-offset-2 hover:underline">
-                        {message}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
             </div>
           )}
 
@@ -534,49 +568,49 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
               I declare that the below information is true and accurate. I acknowledge that misrepresentations
               and/or omissions made by me may prejudice my application.
             </p>
-            <TextInput id="firstName" label="First name" required value={form.firstName} onChange={set('firstName')}
-              error={errors.firstName} autoComplete="given-name" maxLength={100} />
-            <TextInput id="lastName" label="Last name" required value={form.lastName} onChange={set('lastName')}
-              error={errors.lastName} autoComplete="family-name" maxLength={100} />
-            <TextInput id="email" label="Email address" type="email" required value={form.email} onChange={set('email')}
-              error={errors.email} autoComplete="email" hint="Please use email format: name@example.com" maxLength={254} />
+            <TextInput id="firstName" label="First name" required value={form.firstName} onChange={set('firstName')} onBlur={touch('firstName')}
+              error={shown.firstName} autoComplete="given-name" maxLength={100} />
+            <TextInput id="lastName" label="Last name" required value={form.lastName} onChange={set('lastName')} onBlur={touch('lastName')}
+              error={shown.lastName} autoComplete="family-name" maxLength={100} />
+            <TextInput id="email" label="Email address" type="email" required value={form.email} onChange={set('email')} onBlur={touch('email')}
+              error={shown.email} autoComplete="email" hint="Please use email format: name@example.com" maxLength={254} />
             <TextInput id="alternativeEmail" label="Alternative email" type="email" value={form.alternativeEmail}
-              onChange={set('alternativeEmail')} error={errors.alternativeEmail}
+              onChange={set('alternativeEmail')} onBlur={touch('alternativeEmail')} error={shown.alternativeEmail}
               hint="Please use email format: name@example.com" maxLength={254} />
             <PhoneInput label="Phone (Mobile)" codeId="mobileCode" numberId="mobileNumber" required
-              code={form.mobileCode} number={form.mobileNumber} onCode={set('mobileCode')} onNumber={set('mobileNumber')}
-              error={errors.mobileNumber} />
+              code={form.mobileCode} number={form.mobileNumber} onCode={set('mobileCode')} onNumber={set('mobileNumber')} onBlur={touch('mobileNumber')}
+              error={shown.mobileNumber} />
             <PhoneInput label="Phone (Home)" codeId="homeCode" numberId="homeNumber"
-              code={form.homeCode} number={form.homeNumber} onCode={set('homeCode')} onNumber={set('homeNumber')}
-              error={errors.homeNumber} />
+              code={form.homeCode} number={form.homeNumber} onCode={set('homeCode')} onNumber={set('homeNumber')} onBlur={touch('homeNumber')}
+              error={shown.homeNumber} />
             <SelectInput id="saCitizenOrPermanentResident" required options={YES_NO}
               label="Are you a South African citizen or do you have Permanent Residency?"
-              value={form.saCitizenOrPermanentResident} onChange={set('saCitizenOrPermanentResident')}
-              error={errors.saCitizenOrPermanentResident} />
+              value={form.saCitizenOrPermanentResident} onChange={choose('saCitizenOrPermanentResident')} onBlur={touch('saCitizenOrPermanentResident')}
+              error={shown.saCitizenOrPermanentResident} />
             {form.saCitizenOrPermanentResident === 'No' && (
               <SelectInput id="workPermit" required options={YES_NO}
                 label="Do you have a work permit or are you eligible to work in South Africa?"
-                value={form.workPermit} onChange={set('workPermit')} error={errors.workPermit} />
+                value={form.workPermit} onChange={choose('workPermit')} onBlur={touch('workPermit')} error={shown.workPermit} />
             )}
             <TextInput id="idPassportNumber" label="ID / Passport number" required value={form.idPassportNumber}
-              onChange={set('idPassportNumber')} error={errors.idPassportNumber} maxLength={30} />
+              onChange={set('idPassportNumber')} onBlur={touch('idPassportNumber')} error={shown.idPassportNumber} maxLength={30} />
 
             <p className="text-sm text-[#475569]">
               The following statutory information is required by the South African Department of Employment and Labour.
             </p>
             <SelectInput id="ethnicity" label="Ethnicity" required options={ETHNICITY_OPTIONS}
-              value={form.ethnicity} onChange={set('ethnicity')} error={errors.ethnicity} />
+              value={form.ethnicity} onChange={choose('ethnicity')} onBlur={touch('ethnicity')} error={shown.ethnicity} />
             <SelectInput id="gender" label="Gender" required options={GENDER_OPTIONS}
-              value={form.gender} onChange={set('gender')} error={errors.gender} />
+              value={form.gender} onChange={choose('gender')} onBlur={touch('gender')} error={shown.gender} />
             <SelectInput id="disability" label="Do you have a disability?" required options={YES_NO}
-              value={form.disability} onChange={set('disability')} error={errors.disability} />
+              value={form.disability} onChange={choose('disability')} onBlur={touch('disability')} error={shown.disability} />
             {form.disability === 'Yes' && (
               <TextInput id="disabilityDetails" label="If disabled, please specify the nature of your disability" required
-                value={form.disabilityDetails} onChange={set('disabilityDetails')} error={errors.disabilityDetails}
+                value={form.disabilityDetails} onChange={set('disabilityDetails')} onBlur={touch('disabilityDetails')} error={shown.disabilityDetails}
                 maxLength={500} />
             )}
             <SelectInput id="nationality" label="Nationality" required options={NATIONALITY_OPTIONS}
-              value={form.nationality} onChange={set('nationality')} error={errors.nationality} />
+              value={form.nationality} onChange={choose('nationality')} onBlur={touch('nationality')} error={shown.nationality} />
           </Section>
 
           <Section id="questionnaire" title="Questionnaire">
@@ -584,28 +618,28 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
               Please capture your highest qualification first.
             </p>
             <SelectInput id="highestQualification" label="Qualification completed" required options={QUALIFICATION_OPTIONS}
-              value={form.highestQualification} onChange={set('highestQualification')} error={errors.highestQualification} />
+              value={form.highestQualification} onChange={choose('highestQualification')} onBlur={touch('highestQualification')} error={shown.highestQualification} />
             <TextInput id="qualificationName" label="Name of highest qualification completed" value={form.qualificationName}
-              onChange={set('qualificationName')} error={errors.qualificationName} maxLength={200} />
+              onChange={set('qualificationName')} onBlur={touch('qualificationName')} error={shown.qualificationName} maxLength={200} />
 
             <p className="pt-2 text-xs font-bold uppercase tracking-[0.06em] text-[#334155]">Employment information</p>
             <TextInput id="currentJobTitle" label="Current job title" value={form.currentJobTitle}
-              onChange={set('currentJobTitle')} error={errors.currentJobTitle} autoComplete="organization-title" maxLength={150} />
+              onChange={set('currentJobTitle')} onBlur={touch('currentJobTitle')} error={shown.currentJobTitle} autoComplete="organization-title" maxLength={150} />
             <SelectInput id="yearsInCurrentRole" label="Total years in current job title" required options={YEARS_IN_ROLE_OPTIONS}
-              value={form.yearsInCurrentRole} onChange={set('yearsInCurrentRole')} error={errors.yearsInCurrentRole} />
+              value={form.yearsInCurrentRole} onChange={choose('yearsInCurrentRole')} onBlur={touch('yearsInCurrentRole')} error={shown.yearsInCurrentRole} />
             <SelectInput id="referralSource" label="How did you hear about us?" required options={REFERRAL_SOURCE_OPTIONS}
-              value={form.referralSource} onChange={set('referralSource')} error={errors.referralSource} />
+              value={form.referralSource} onChange={choose('referralSource')} onBlur={touch('referralSource')} error={shown.referralSource} />
           </Section>
 
           <Section id="cv" title="CV">
             <div>
               <Label htmlFor="cv-upload" required>Attached CV</Label>
               <div
-                onDragOver={e => { e.preventDefault(); setDragging(true); }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={e => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files?.[0]); }}
+                onDragOver={e => { e.preventDefault(); setDragging('cv'); }}
+                onDragLeave={() => setDragging(null)}
+                onDrop={e => { e.preventDefault(); setDragging(null); pickFile(e.dataTransfer.files?.[0]); }}
                 className={`flex flex-col items-center justify-center gap-2 rounded-[2px] border border-dashed px-4 py-6 text-sm ${
-                  errors.cv ? 'border-[#D63050]' : dragging ? 'border-[#05527E] bg-[#05527E]/5' : 'border-[#94A3B8]'
+                  shown.cv ? 'border-[#D63050]' : dragging === 'cv' ? 'border-[#05527E] bg-[#05527E]/5' : 'border-[#94A3B8]'
                 }`}
               >
                 {cv ? (
@@ -615,7 +649,7 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
                     <span className="text-xs text-[#64748B]">({Math.max(1, Math.round(cv.size / 1024))} KB)</span>
                     <button
                       type="button"
-                      onClick={() => { setCv(null); if (fileInput.current) fileInput.current.value = ''; }}
+                      onClick={() => { setCv(null); touch('cv')(); if (fileInput.current) fileInput.current.value = ''; }}
                       className="rounded p-1 text-[#64748B] hover:text-[#B91C1C]"
                       aria-label="Remove CV"
                     >
@@ -645,7 +679,70 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
               <p id="cv-help" className="mt-2 text-xs text-[#64748B]">
                 Accepted file formats: pdf, doc, docx, rtf, txt. Maximum file size: 10 MB.
               </p>
-              <FieldError id="cv-error" message={errors.cv} />
+              <FieldError id="cv-error" message={shown.cv} />
+            </div>
+          </Section>
+
+          <Section id="qualification-documents" title="Qualifications">
+            <div>
+              <Label htmlFor="qualifications-upload">Qualification documents</Label>
+              <p className="mb-2 text-sm text-[#475569]">
+                Attach copies of your certificates or academic transcripts. Optional, up to {MAX_QUALIFICATION_FILES} files.
+              </p>
+              <div
+                onDragOver={e => { e.preventDefault(); setDragging('qualifications'); }}
+                onDragLeave={() => setDragging(null)}
+                onDrop={e => { e.preventDefault(); setDragging(null); addQualifications(e.dataTransfer.files); }}
+                className={`flex flex-col items-center justify-center gap-2 rounded-[2px] border border-dashed px-4 py-6 text-sm ${
+                  shown.qualifications ? 'border-[#D63050]' : dragging === 'qualifications' ? 'border-[#05527E] bg-[#05527E]/5' : 'border-[#94A3B8]'
+                }`}
+              >
+                {qualifications.length > 0 && (
+                  <ul className="mb-2 w-full space-y-1" aria-label="Attached qualification documents">
+                    {qualifications.map((file, index) => (
+                      <li key={`${file.name}:${file.size}`} className="flex items-center justify-center gap-3 text-[#0F172A]">
+                        <DocumentTextIcon className="h-5 w-5 text-[#05527E]" aria-hidden="true" />
+                        <span className="font-medium">{file.name}</span>
+                        <span className="text-xs text-[#64748B]">({Math.max(1, Math.round(file.size / 1024))} KB)</span>
+                        <button
+                          type="button"
+                          onClick={() => removeQualification(index)}
+                          className="rounded p-1 text-[#64748B] hover:text-[#B91C1C]"
+                          aria-label={`Remove ${file.name}`}
+                        >
+                          <XMarkIcon className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {qualifications.length < MAX_QUALIFICATION_FILES && (
+                  <button
+                    type="button"
+                    onClick={() => qualificationInput.current?.click()}
+                    className="inline-flex items-center gap-2 font-medium text-[#05527E] hover:underline"
+                  >
+                    <ArrowUpTrayIcon className="h-4 w-4" aria-hidden="true" />
+                    {qualifications.length > 0 ? 'Add another file' : 'Upload files'}{' '}
+                    <span className="font-normal text-[#64748B]">or drop files here</span>
+                  </button>
+                )}
+                <input
+                  ref={qualificationInput}
+                  id="qualifications-upload"
+                  type="file"
+                  multiple
+                  className="sr-only"
+                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                  aria-describedby="qualifications-help"
+                  onChange={e => addQualifications(e.target.files)}
+                />
+              </div>
+              <p id="qualifications-help" className="mt-2 text-xs text-[#64748B]">
+                Accepted file formats: pdf, doc, docx, jpg, png. Maximum 10 MB per file; your CV and qualifications
+                together may not exceed 14 MB.
+              </p>
+              <FieldError id="qualifications-error" message={shown.qualifications} />
             </div>
           </Section>
 
@@ -665,15 +762,23 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo }: Pub
                 </>
               }
               value={form.privacyConsent}
-              onChange={set('privacyConsent')}
-              error={errors.privacyConsent}
+              onChange={choose('privacyConsent')} onBlur={touch('privacyConsent')}
+              error={shown.privacyConsent}
             />
           </Section>
 
           <div className="border-t border-[#E2E8F0] bg-white px-6 py-6 sm:px-10">
+            {remaining > 0 && (
+              <p id="submit-hint" className="mb-3 text-center text-sm text-[#475569]" aria-live="polite">
+                {remaining === 1
+                  ? 'Complete 1 more required field to submit your application.'
+                  : `Complete ${remaining} more required fields to submit your application.`}
+              </p>
+            )}
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || remaining > 0}
+              aria-describedby={remaining > 0 ? 'submit-hint' : undefined}
               className="w-full rounded-[2px] bg-[#F1C54B] px-6 py-3 text-sm font-semibold text-[#0F172A] shadow-sm transition-colors hover:bg-[#F1C54B]/90 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? 'Submitting…' : 'Submit'}
