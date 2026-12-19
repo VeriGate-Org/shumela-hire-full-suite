@@ -24,6 +24,7 @@ import {
   PaperAirplaneIcon
 } from '@heroicons/react/24/outline';
 import { formatSalaryRange } from '@/utils/currency';
+import { getEnumLabel } from '@/utils/enumLabels';
 import { useToast } from '@/components/Toast';
 
 // Job detail page for Browse Jobs — reached via View Details on
@@ -257,7 +258,7 @@ export default function CandidateJobDetailPage() {
       <IdentityBand
         eyebrow="Personal"
         title={job.title}
-        subtitle={[job.department, job.location, job.employmentType].filter(Boolean).join(' · ')}
+        subtitle={[job.department, job.location, job.employmentType && getEnumLabel('employmentType', job.employmentType)].filter(Boolean).join(' · ')}
         actions={headerActions}
       />
       <div className="space-y-6">
@@ -281,7 +282,7 @@ export default function CandidateJobDetailPage() {
             {job.employmentType && (
               <div className="flex items-center">
                 <BriefcaseIcon className="w-4 h-4 mr-1.5" />
-                {job.employmentType}
+                {getEnumLabel('employmentType', job.employmentType)}
               </div>
             )}
             {job.closingDate && (
@@ -307,9 +308,10 @@ export default function CandidateJobDetailPage() {
           )}
         </div>
 
-        {/* Apply Now */}
+        {/* Apply Now. Cream in light mode; dark mode turns the grey ink light but leaves bg-gold-50
+            cream, which made the prompt light-on-cream, so the box takes a dark gold tint there. */}
         {isActive && (
-          <div className="bg-gold-50 border border-gold-200 rounded-control p-6 flex items-center justify-between">
+          <div className="bg-gold-50 border border-gold-200 dark:bg-gold-500/10 dark:border-gold-500/40 rounded-control p-6 flex items-center justify-between">
             <div>
               <p className="font-medium text-gray-900">Ready to apply?</p>
               <p className="text-sm text-gray-600">Submit your application in just a few minutes.</p>
@@ -339,7 +341,7 @@ export default function CandidateJobDetailPage() {
         {/* Job Description */}
         <div className="bg-white rounded-control shadow border border-gray-200 p-6">
           <h3 className="text-xs font-medium text-gray-500 uppercase tracking-wider mb-4">Job Description</h3>
-          <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(job.htmlBody)) }} />
+          <div className="prose prose-sm dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(job.htmlBody)) }} />
         </div>
 
         {/* Job Stats */}

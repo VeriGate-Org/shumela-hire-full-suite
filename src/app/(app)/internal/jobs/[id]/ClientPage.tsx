@@ -28,6 +28,7 @@ import {
   PaperAirplaneIcon
 } from '@heroicons/react/24/outline';
 import { formatSalaryRange } from '@/utils/currency';
+import { getEnumLabel } from '@/utils/enumLabels';
 import { useToast } from '@/components/Toast';
 
 // Types for internal job data
@@ -295,7 +296,7 @@ export default function InternalJobDetailPage() {
         eyebrow={job.channelExternal ? 'Open role' : 'Internal opportunity'}
         parent={{ label: 'Internal jobs', href: '/internal/jobs' }}
         title={job.title}
-        subtitle={[job.department, job.location, job.employmentType].filter(Boolean).join(' · ') || 'Details not recorded'}
+        subtitle={[job.department, job.location, job.employmentType && getEnumLabel('employmentType', job.employmentType)].filter(Boolean).join(' · ') || 'Details not recorded'}
         figures={[
           ...(job.closingDate
             ? [{
@@ -335,7 +336,7 @@ export default function InternalJobDetailPage() {
             {job.employmentType && (
               <div className="flex items-center">
                 <BriefcaseIcon className="w-4 h-4 mr-1.5" />
-                {job.employmentType}
+                {getEnumLabel('employmentType', job.employmentType)}
               </div>
             )}
             {job.closingDate && (
@@ -392,7 +393,7 @@ export default function InternalJobDetailPage() {
         {/* Job Description */}
         <div className="bg-card rounded-control shadow border border-border p-6">
           <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-4">Job Description</h3>
-          <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(job.htmlBody)) }} />
+          <div className="prose prose-sm dark:prose-invert max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(job.htmlBody)) }} />
         </div>
 
         {/* Internal Application Benefits */}
