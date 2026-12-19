@@ -60,6 +60,9 @@ public class DotsAfricaService implements BackgroundCheckService {
     @Autowired
     private AuditLogService auditLogService;
 
+    @Autowired
+    private ApplicationLifecycleGuard applicationLifecycleGuard;
+
     private final RestTemplate restTemplate = new RestTemplate();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -188,6 +191,9 @@ public class DotsAfricaService implements BackgroundCheckService {
                                           String initiatedBy) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new RuntimeException("Application not found: " + applicationId));
+
+        applicationLifecycleGuard.requireStageWithin(application,
+                PipelineStage.FINAL_INTERVIEW, PipelineStage.BACKGROUND_CHECK, "initiate a background check");
 
         requireSignedBackgroundCheckConsent(application);
 

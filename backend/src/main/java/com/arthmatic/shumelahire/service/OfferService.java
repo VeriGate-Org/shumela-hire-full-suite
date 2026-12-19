@@ -42,6 +42,8 @@ public class OfferService {
 
   @Autowired private NotificationService notificationService;
 
+  @Autowired private ApplicationLifecycleGuard applicationLifecycleGuard;
+
   // Constants for business rules
   /**
    * Total compensation above which an offer needs senior-management rather than manager sign-off.
@@ -71,11 +73,12 @@ public class OfferService {
             .findById(applicationId)
             .orElseThrow(() -> new RuntimeException("Application not found"));
 
-    // Validate application state
-    if (!canCreateOfferForApplication(application)) {
-      throw new RuntimeException(
-          "Cannot create offer for application in current state: " + application.getStatus());
-    }
+    // Validate application state. Re-expressed on PipelineStage rather than the coarser
+    // ApplicationStatus: StatusStageAlignment collapses both Reference Check and Background Check
+    // pipeline stages onto one ApplicationStatus.REFERENCE_CHECK, so the old check here admitted an
+    // offer before background checks had actually cleared.
+    applicationLifecycleGuard.requireStageWithin(application,
+            PipelineStage.REFERENCE_CHECK, PipelineStage.OFFER_NEGOTIATION, "create an offer");
 
     // Set application and basic data
     offerData.setApplication(application);
@@ -731,12 +734,6 @@ public class OfferService {
     return offer;
   }
 
-  private boolean canCreateOfferForApplication(Application application) {
-    ApplicationStatus status = application.getStatus();
-    return status == ApplicationStatus.REFERENCE_CHECK
-        || status == ApplicationStatus.OFFER_PENDING
-        || status == ApplicationStatus.OFFERED;
-  }
 
   private void setApprovalRequirements(Offer offer) {
     BigDecimal totalCompensation = offer.getTotalCompensation();

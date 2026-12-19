@@ -5,6 +5,7 @@ import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ConsentRequest;
 import com.arthmatic.shumelahire.entity.ConsentRequestStatus;
 import com.arthmatic.shumelahire.entity.ConsentType;
+import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ConsentRequestDataRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,6 +48,9 @@ class ConsentRequestServiceTest {
     @Mock
     private AuditLogService auditLogService;
 
+    @Mock
+    private ApplicationLifecycleGuard applicationLifecycleGuard;
+
     private ConsentRequestService service;
 
     @BeforeEach
@@ -57,6 +61,7 @@ class ConsentRequestServiceTest {
         ReflectionTestUtils.setField(service, "eSignatureService", eSignatureService);
         ReflectionTestUtils.setField(service, "notificationService", notificationService);
         ReflectionTestUtils.setField(service, "auditLogService", auditLogService);
+        ReflectionTestUtils.setField(service, "applicationLifecycleGuard", applicationLifecycleGuard);
 
         when(consentRequestRepository.save(any(ConsentRequest.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
@@ -204,5 +209,45 @@ class ConsentRequestServiceTest {
         assertEquals("hr-1", result.getManuallyCompletedBy());
         assertEquals("Signed on paper", result.getManualCompletionNote());
         assertNotNull(result.getManuallyCompletedAt());
+    }
+
+    @Test
+    @DisplayName("Requesting IDC recruitment consent only requires a non-terminal application, not a specific stage window")
+    void idcRecruitmentConsentRequiresOnlyNonTerminal() {
+        Application application = applicationWithApplicant("Thandi", "thandi@example.com");
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(application));
+
+        service.requestConsent("app-1", ConsentType.IDC_RECRUITMENT, null, "hr-1");
+
+        verify(applicationLifecycleGuard).requireNotTerminal(application, "request a consent form");
+        verify(applicationLifecycleGuard, never()).requireStageWithin(any(), any(), any(), anyString());
+    }
+
+    @Test
+    @DisplayName("Requesting a background-check or psychometric consent is scoped to the Final-Interview-to-Background-Check window")
+    void backgroundCheckConsentRequiresStageWindow() {
+        Application application = applicationWithApplicant("Thandi", "thandi@example.com");
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(application));
+
+        service.requestConsent("app-1", ConsentType.DOTS_BACKGROUND_CHECK, null, "hr-1");
+
+        verify(applicationLifecycleGuard).requireStageWithin(
+                application, PipelineStage.FINAL_INTERVIEW, PipelineStage.BACKGROUND_CHECK, "request a consent form");
+        verify(applicationLifecycleGuard, never()).requireNotTerminal(any(), anyString());
+    }
+
+    @Test
+    @DisplayName("A lifecycle-guard refusal blocks the consent request outright")
+    void guardRefusalBlocksConsentRequest() {
+        Application application = applicationWithApplicant("Thandi", "thandi@example.com");
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(application));
+        doThrow(new IllegalStateException("Cannot request a consent form at this stage."))
+                .when(applicationLifecycleGuard)
+                .requireStageWithin(any(), any(), any(), anyString());
+
+        assertThrows(IllegalStateException.class, () ->
+                service.requestConsent("app-1", ConsentType.PSYCHOMETRIC_ASSESSMENT, null, "hr-1"));
+
+        verify(consentRequestRepository, never()).save(any(ConsentRequest.class));
     }
 }

@@ -1,0 +1,282 @@
+package com.arthmatic.shumelahire.service;
+
+import com.arthmatic.shumelahire.entity.Application;
+import com.arthmatic.shumelahire.entity.BackgroundCheck;
+import com.arthmatic.shumelahire.entity.BackgroundCheckResult;
+import com.arthmatic.shumelahire.entity.BackgroundCheckStatus;
+import com.arthmatic.shumelahire.entity.Interview;
+import com.arthmatic.shumelahire.entity.InterviewStatus;
+import com.arthmatic.shumelahire.entity.JobPosting;
+import com.arthmatic.shumelahire.entity.PipelineStage;
+import com.arthmatic.shumelahire.repository.BackgroundCheckDataRepository;
+import com.arthmatic.shumelahire.repository.InterviewDataRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+/**
+ * Every rule {@link ApplicationLifecycleGuard} enforces, in isolation — this is the single shared
+ * gate closing the dual-write-path hole (the pipeline board's move endpoint vs. the application
+ * record page's status endpoint) plus seven action-level gaps found by audit.
+ */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class ApplicationLifecycleGuardTest {
+
+    @Mock
+    private InterviewDataRepository interviewRepository;
+
+    @Mock
+    private ShortlistingService shortlistingService;
+
+    @Mock
+    private ApplicationJobPostingResolver jobPostingResolver;
+
+    @Mock
+    private BackgroundCheckDataRepository backgroundCheckRepository;
+
+    @Mock
+    private BackgroundCheckService backgroundCheckService;
+
+    @InjectMocks
+    private ApplicationLifecycleGuard guard;
+
+    private Application application;
+
+    @BeforeEach
+    void setUp() {
+        application = new Application();
+        application.setId("app-1");
+    }
+
+    private void stage(PipelineStage stage) {
+        application.setPipelineStage(stage);
+    }
+
+    // ── requireNotTerminal ──────────────────────────────
+
+    @Test
+    @DisplayName("requireNotTerminal refuses once the application has reached a terminal stage")
+    void requireNotTerminalRefusesTerminal() {
+        stage(PipelineStage.WITHDRAWN);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> guard.requireNotTerminal(application, "shortlist"));
+        assertTrue(ex.getMessage().contains("terminal"));
+    }
+
+    @Test
+    @DisplayName("requireNotTerminal passes for any active stage")
+    void requireNotTerminalPassesActive() {
+        stage(PipelineStage.PHONE_SCREENING);
+
+        assertDoesNotThrow(() -> guard.requireNotTerminal(application, "shortlist"));
+    }
+
+    // ── requireStageWithin ──────────────────────────────
+
+    @Test
+    @DisplayName("requireStageWithin refuses below the minimum stage")
+    void requireStageWithinRefusesBelowMin() {
+        stage(PipelineStage.APPLICATION_RECEIVED);
+
+        assertThrows(IllegalStateException.class, () -> guard.requireStageWithin(
+                application, PipelineStage.FINAL_INTERVIEW, PipelineStage.BACKGROUND_CHECK,
+                "initiate a background check"));
+    }
+
+    @Test
+    @DisplayName("requireStageWithin refuses above the maximum stage")
+    void requireStageWithinRefusesAboveMax() {
+        stage(PipelineStage.OFFER_PREPARATION);
+
+        assertThrows(IllegalStateException.class, () -> guard.requireStageWithin(
+                application, PipelineStage.FINAL_INTERVIEW, PipelineStage.BACKGROUND_CHECK,
+                "initiate a background check"));
+    }
+
+    @Test
+    @DisplayName("requireStageWithin passes anywhere inside the range, inclusive of both ends")
+    void requireStageWithinPassesInsideRange() {
+        stage(PipelineStage.REFERENCE_CHECK);
+
+        assertDoesNotThrow(() -> guard.requireStageWithin(
+                application, PipelineStage.FINAL_INTERVIEW, PipelineStage.BACKGROUND_CHECK,
+                "initiate a background check"));
+    }
+
+    @Test
+    @DisplayName("requireStageWithin refuses a terminal application even if nominally in range — this is exactly the user's example: an interview can't be scheduled once already at Offer stage, but the terminal check also closes the equally-wrong case of a withdrawn/rejected candidate")
+    void requireStageWithinRefusesTerminalRegardlessOfOrder() {
+        stage(PipelineStage.REJECTED);
+
+        assertThrows(IllegalStateException.class, () -> guard.requireStageWithin(
+                application, PipelineStage.APPLICATION_RECEIVED, PipelineStage.FINAL_INTERVIEW,
+                "schedule an interview"));
+    }
+
+    // ── requireTransitionPreconditions: shortlist ──────────────────────────────
+
+    @Test
+    @DisplayName("Entering an interview stage from screening is refused when the candidate was never shortlisted")
+    void refusesEnteringInterviewWithoutShortlist() {
+        when(shortlistingService.getShortlistStateForApplication("app-1"))
+                .thenReturn(Map.of("scored", true, "shortlisted", false));
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
+                guard.requireTransitionPreconditions(application, PipelineStage.PHONE_SCREENING, PipelineStage.FIRST_INTERVIEW));
+
+        assertTrue(ex.getMessage().contains("shortlisted"));
+    }
+
+    @Test
+    @DisplayName("Entering an interview stage succeeds once the candidate is shortlisted")
+    void allowsEnteringInterviewWhenShortlisted() {
+        when(shortlistingService.getShortlistStateForApplication("app-1"))
+                .thenReturn(Map.of("scored", true, "shortlisted", true));
+
+        assertDoesNotThrow(() ->
+                guard.requireTransitionPreconditions(application, PipelineStage.PHONE_SCREENING, PipelineStage.FIRST_INTERVIEW));
+    }
+
+    @Test
+    @DisplayName("Moving between two interview stages never triggers the shortlist check again")
+    void movingWithinInterviewStagesSkipsShortlistCheck() {
+        assertDoesNotThrow(() ->
+                guard.requireTransitionPreconditions(application, PipelineStage.FIRST_INTERVIEW, PipelineStage.TECHNICAL_ASSESSMENT));
+
+        verifyNoInteractions(shortlistingService);
+    }
+
+    // ── requireTransitionPreconditions: interview outcome ──────────────────────────────
+
+    @Test
+    @DisplayName("Leaving the last interview stage for Reference Check is refused without a completed interview on record")
+    void refusesLeavingInterviewWithoutCompletedInterview() {
+        when(interviewRepository.findByApplicationId("app-1")).thenReturn(List.of());
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
+                guard.requireTransitionPreconditions(application, PipelineStage.FINAL_INTERVIEW, PipelineStage.REFERENCE_CHECK));
+
+        assertTrue(ex.getMessage().contains("interview"));
+    }
+
+    @Test
+    @DisplayName("Leaving an interview stage succeeds once at least one interview is COMPLETED")
+    void allowsLeavingInterviewWithCompletedInterview() {
+        Interview completed = new Interview();
+        completed.setStatus(InterviewStatus.COMPLETED);
+        when(interviewRepository.findByApplicationId("app-1")).thenReturn(List.of(completed));
+
+        assertDoesNotThrow(() ->
+                guard.requireTransitionPreconditions(application, PipelineStage.FINAL_INTERVIEW, PipelineStage.REFERENCE_CHECK));
+    }
+
+    @Test
+    @DisplayName("A merely scheduled (not completed) interview does not satisfy the gate")
+    void scheduledOnlyInterviewDoesNotSatisfyGate() {
+        Interview scheduled = new Interview();
+        scheduled.setStatus(InterviewStatus.SCHEDULED);
+        when(interviewRepository.findByApplicationId("app-1")).thenReturn(List.of(scheduled));
+
+        assertThrows(IllegalStateException.class, () ->
+                guard.requireTransitionPreconditions(application, PipelineStage.FINAL_INTERVIEW, PipelineStage.REFERENCE_CHECK));
+    }
+
+    @Test
+    @DisplayName("Rejecting or withdrawing out of an interview stage is never blocked by a missing interview outcome")
+    void rejectingOutOfInterviewNeverBlocked() {
+        assertDoesNotThrow(() ->
+                guard.requireTransitionPreconditions(application, PipelineStage.FIRST_INTERVIEW, PipelineStage.REJECTED));
+
+        verifyNoInteractions(interviewRepository);
+    }
+
+    // ── requireTransitionPreconditions: background-check completion (existing rule, reused) ──────────────────────────────
+
+    @Test
+    @DisplayName("Leaving Background Check for Offer Preparation still enforces required checks, delegating to the configured provider")
+    void stillEnforcesBackgroundChecksViaProvider() {
+        doThrow(new IllegalStateException("Cannot progress past Background Check stage. ..."))
+                .when(backgroundCheckService).enforceBackgroundCheckCompletion(application);
+
+        assertThrows(IllegalStateException.class, () ->
+                guard.requireTransitionPreconditions(application, PipelineStage.BACKGROUND_CHECK, PipelineStage.OFFER_PREPARATION));
+
+        verify(backgroundCheckService).enforceBackgroundCheckCompletion(application);
+    }
+
+    @Test
+    @DisplayName("Rejecting out of Background Check is never blocked by outstanding checks — that is exactly why you'd reject")
+    void rejectingOutOfBackgroundCheckNeverBlocked() {
+        assertDoesNotThrow(() ->
+                guard.requireTransitionPreconditions(application, PipelineStage.BACKGROUND_CHECK, PipelineStage.REJECTED));
+
+        verifyNoInteractions(backgroundCheckService);
+    }
+
+    @Test
+    @DisplayName("When no background-check provider bean is configured, falls back to the same in-house check the codebase ran standalone before this guard existed")
+    void fallsBackWhenProviderBeanAbsent() {
+        ReflectionTestUtils.setField(guard, "backgroundCheckService", null);
+        ReflectionTestUtils.setField(guard, "objectMapper", new ObjectMapper());
+
+        JobPosting posting = new JobPosting();
+        posting.setEnforceCheckCompletion(true);
+        posting.setRequiredCheckTypes("[\"ID_VERIFICATION\"]");
+        when(jobPostingResolver.resolve(application)).thenReturn(Optional.of(posting));
+        when(backgroundCheckRepository.findByApplicationIdOrderByCreatedAtDesc("app-1")).thenReturn(List.of());
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
+                guard.requireTransitionPreconditions(application, PipelineStage.BACKGROUND_CHECK, PipelineStage.OFFER_PREPARATION));
+
+        assertTrue(ex.getMessage().contains("ID_VERIFICATION"));
+    }
+
+    @Test
+    @DisplayName("Fallback path passes once the required check type is on record as COMPLETED/CLEAR")
+    void fallbackPassesWhenChecksClear() {
+        ReflectionTestUtils.setField(guard, "backgroundCheckService", null);
+        ReflectionTestUtils.setField(guard, "objectMapper", new ObjectMapper());
+
+        JobPosting posting = new JobPosting();
+        posting.setEnforceCheckCompletion(true);
+        posting.setRequiredCheckTypes("[\"ID_VERIFICATION\"]");
+        when(jobPostingResolver.resolve(application)).thenReturn(Optional.of(posting));
+
+        BackgroundCheck clear = new BackgroundCheck();
+        clear.setStatus(BackgroundCheckStatus.COMPLETED);
+        clear.setOverallResult(BackgroundCheckResult.CLEAR);
+        clear.setCheckTypes("[\"ID_VERIFICATION\"]");
+        when(backgroundCheckRepository.findByApplicationIdOrderByCreatedAtDesc("app-1")).thenReturn(List.of(clear));
+
+        assertDoesNotThrow(() ->
+                guard.requireTransitionPreconditions(application, PipelineStage.BACKGROUND_CHECK, PipelineStage.OFFER_PREPARATION));
+    }
+
+    @Test
+    @DisplayName("Transitions that don't touch the checks stages never consult the background-check gate at all")
+    void unrelatedTransitionsSkipBackgroundCheckGate() {
+        assertDoesNotThrow(() ->
+                guard.requireTransitionPreconditions(application, PipelineStage.INITIAL_SCREENING, PipelineStage.PHONE_SCREENING));
+
+        verifyNoInteractions(backgroundCheckService, jobPostingResolver, backgroundCheckRepository);
+    }
+}

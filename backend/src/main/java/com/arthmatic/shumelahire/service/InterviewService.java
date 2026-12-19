@@ -53,6 +53,9 @@ public class InterviewService {
     @Autowired
     private NotificationService notificationService;
 
+    @Autowired
+    private ApplicationLifecycleGuard applicationLifecycleGuard;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     // Core CRUD operations
@@ -61,9 +64,11 @@ public class InterviewService {
         Application application = applicationRepository.findById(interview.getApplication().getId())
                 .orElseThrow(() -> new IllegalArgumentException("Application not found"));
 
-        if (!canScheduleInterviewForApplication(application)) {
-            throw new IllegalStateException("Cannot schedule interview for application in current status: " + application.getStatus());
-        }
+        // Previously only excluded 4 terminal-ish statuses — an interview could still be scheduled
+        // while the application was already sitting at Offer stage. Now scoped to the actual
+        // window an interview makes sense in.
+        applicationLifecycleGuard.requireStageWithin(application,
+                PipelineStage.APPLICATION_RECEIVED, PipelineStage.FINAL_INTERVIEW, "schedule an interview");
 
         // Set defaults
         interview.setCreatedBy(createdBy);
@@ -619,12 +624,6 @@ public class InterviewService {
         }
     }
 
-    private boolean canScheduleInterviewForApplication(Application application) {
-        return application.getStatus() != ApplicationStatus.WITHDRAWN &&
-               application.getStatus() != ApplicationStatus.REJECTED &&
-               application.getStatus() != ApplicationStatus.OFFER_DECLINED &&
-               application.getStatus() != ApplicationStatus.HIRED;
-    }
 
     private String generateDefaultTitle(Interview interview) {
         if (interview.getApplication() != null && 

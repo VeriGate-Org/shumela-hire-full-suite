@@ -49,6 +49,9 @@ class DotsAfricaServiceTest {
     @Mock
     private ConsentRequestDataRepository consentRequestRepository;
 
+    @Mock
+    private ApplicationLifecycleGuard applicationLifecycleGuard;
+
     @InjectMocks
     private DotsAfricaService service;
 
@@ -512,5 +515,40 @@ class DotsAfricaServiceTest {
         // Then
         assertNotNull(result);
         assertEquals("fake-pdf-content", new String(result));
+    }
+
+    @Test
+    @DisplayName("Initiating consults the lifecycle guard with the Final-Interview-to-Background-Check range before anything else")
+    void initiateCheckConsultsLifecycleGuard() {
+        when(applicationRepository.findById("1")).thenReturn(Optional.of(mockApplication));
+        configureRequiredCheckTypes(BackgroundCheckType.ID_VERIFICATION);
+        when(backgroundCheckRepository.save(any(BackgroundCheck.class))).thenAnswer(inv -> {
+            BackgroundCheck bc = inv.getArgument(0);
+            bc.setId("104");
+            return bc;
+        });
+
+        service.initiateCheck("1", "John Smith", "john@example.com",
+                List.of(BackgroundCheckType.ID_VERIFICATION), "42");
+
+        verify(applicationLifecycleGuard).requireStageWithin(
+                eq(mockApplication), eq(PipelineStage.FINAL_INTERVIEW), eq(PipelineStage.BACKGROUND_CHECK),
+                eq("initiate a background check"));
+    }
+
+    @Test
+    @DisplayName("A lifecycle-guard refusal (e.g. still at Initial Screening) blocks initiation before consent or check-type checks even run")
+    void initiateCheckRefusedByLifecycleGuard() {
+        when(applicationRepository.findById("1")).thenReturn(Optional.of(mockApplication));
+        doThrow(new IllegalStateException("Cannot initiate a background check at this stage."))
+                .when(applicationLifecycleGuard)
+                .requireStageWithin(any(), any(), any(), anyString());
+
+        assertThrows(IllegalStateException.class, () -> service.initiateCheck(
+                "1", "John Smith", "john@example.com",
+                List.of(BackgroundCheckType.ID_VERIFICATION), "42"));
+
+        verify(backgroundCheckRepository, never()).save(any(BackgroundCheck.class));
+        verifyNoInteractions(consentRequestRepository);
     }
 }

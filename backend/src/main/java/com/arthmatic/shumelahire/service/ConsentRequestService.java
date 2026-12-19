@@ -5,6 +5,7 @@ import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ConsentRequest;
 import com.arthmatic.shumelahire.entity.ConsentRequestStatus;
 import com.arthmatic.shumelahire.entity.ConsentType;
+import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ConsentRequestDataRepository;
 
@@ -57,10 +58,23 @@ public class ConsentRequestService {
     @Autowired
     private AuditLogService auditLogService;
 
+    @Autowired
+    private ApplicationLifecycleGuard applicationLifecycleGuard;
+
     public ConsentRequest requestConsent(String applicationId, ConsentType consentType,
                                           String assessmentType, String requestedBy) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new RuntimeException("Application not found: " + applicationId));
+
+        // IDC recruitment consent belongs near the start of the process and makes sense for as
+        // long as the application is live; the other two gate a specific later check, so they're
+        // scoped to the same window as the thing they gate — requestable slightly ahead of it.
+        if (consentType == ConsentType.IDC_RECRUITMENT) {
+            applicationLifecycleGuard.requireNotTerminal(application, "request a consent form");
+        } else {
+            applicationLifecycleGuard.requireStageWithin(application,
+                    PipelineStage.FINAL_INTERVIEW, PipelineStage.BACKGROUND_CHECK, "request a consent form");
+        }
 
         ConsentRequest consent = new ConsentRequest();
         consent.setApplication(application);
