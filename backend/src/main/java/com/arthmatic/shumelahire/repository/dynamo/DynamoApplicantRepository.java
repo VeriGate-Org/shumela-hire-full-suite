@@ -171,6 +171,24 @@ public class DynamoApplicantRepository extends DynamoRepository<ApplicantItem, A
         return applicant;
     }
 
+    /**
+     * A new applicant's id is generated in toItem(), so without this save() returned the entity
+     * with a null id while the item was written with a real one. Callers that used the returned
+     * applicant — the public application form stores the CV under cvs/<id> and files the
+     * application against it — got "Applicant not found: null", and every attempt left an
+     * applicant record behind with no application.
+     */
+    @Override
+    protected Applicant afterSave(ApplicantItem item, Applicant entity) {
+        if (entity.getId() == null) {
+            entity.setId(item.getId());
+        }
+        if (entity.getTenantId() == null) {
+            entity.setTenantId(item.getTenantId());
+        }
+        return entity;
+    }
+
     @Override
     protected ApplicantItem toItem(Applicant entity) {
         var item = new ApplicantItem();
