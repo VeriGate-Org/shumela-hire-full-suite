@@ -14,6 +14,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ContentDisposition;
+import java.nio.charset.StandardCharsets;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -290,6 +293,41 @@ public class ApplicantController {
             return ResponseEntity.ok(responses);
         } catch (Exception e) {
             logger.error("Error getting documents for applicant {}", id, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ErrorResponse("Internal server error"));
+        }
+    }
+
+    /**
+     * Download one of an applicant's own documents.
+     * GET /api/applicants/{id}/documents/{documentId}/download
+     *
+     * <p>Same audience as the document list: whoever may see the applicant, which for a candidate
+     * means only themselves. The document must belong to that applicant.
+     */
+    @GetMapping("/{id}/documents/{documentId}/download")
+    @PreAuthorize("@applicantAccess.maySee(authentication, #id)")
+    public ResponseEntity<?> downloadDocument(@PathVariable String id, @PathVariable String documentId) {
+        try {
+            ApplicantService.DocumentFile file = applicantService.downloadDocument(id, documentId);
+            MediaType type;
+            try {
+                type = file.contentType() != null ? MediaType.parseMediaType(file.contentType())
+                        : MediaType.APPLICATION_OCTET_STREAM;
+            } catch (Exception badType) {
+                type = MediaType.APPLICATION_OCTET_STREAM;
+            }
+            String name = file.filename() != null ? file.filename() : "document";
+            return ResponseEntity.ok()
+                    .contentType(type)
+                    .header(HttpHeaders.CONTENT_DISPOSITION,
+                            ContentDisposition.attachment().filename(name, StandardCharsets.UTF_8).build().toString())
+                    .body(file.bytes());
+        } catch (IllegalArgumentException e) {
+            logger.warn("Failed to download document {} for applicant {}: {}", documentId, id, e.getMessage());
+            return ResponseEntity.notFound().build();
+        } catch (Exception e) {
+            logger.error("Error downloading document {} for applicant {}", documentId, id, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ErrorResponse("Internal server error"));
         }

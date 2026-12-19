@@ -391,6 +391,28 @@ public class ApplicantService {
         return savedDocument;
     }
 
+    /** A stored document's bytes, with what a browser needs to show or save it. */
+    public record DocumentFile(byte[] bytes, String filename, String contentType) {}
+
+    /**
+     * One of the applicant's own profile documents.
+     *
+     * <p>The profile listed documents with a "view" control and nothing behind it: the only
+     * download endpoint is per application and restricted to staff and the people a requisition
+     * is shared with, so a candidate could upload a file and never open it again.
+     */
+    public DocumentFile downloadDocument(String applicantId, String documentId) throws IOException {
+        Document document = documentRepository.findById(documentId)
+                .orElseThrow(() -> new IllegalArgumentException("Document not found: " + documentId));
+        if (document.getApplicant() == null || !applicantId.equals(document.getApplicant().getId())) {
+            throw new IllegalArgumentException("Document does not belong to applicant");
+        }
+        byte[] bytes = fileStorageService.download(document.getUrl());
+        auditLogService.logApplicantAction(applicantId, "DOCUMENT_DOWNLOADED", "APPLICANT",
+                document.getType() + ": " + document.getFilename());
+        return new DocumentFile(bytes, document.getFilename(), document.getContentType());
+    }
+
     /**
      * Delete document
      */

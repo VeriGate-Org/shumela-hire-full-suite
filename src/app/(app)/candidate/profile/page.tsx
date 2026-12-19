@@ -5,7 +5,15 @@ import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import { getEnumLabel } from '@/utils/enumLabels';
 import { useAuth } from '@/contexts/AuthContext';
-import { getApplicantId, getApplicant, getDocuments as fetchDocuments, getApplications as fetchApplications, updateMyDemographics, requestOwnErasure } from '@/services/candidateService';
+import {
+  getApplicantId, getApplicant, getDocuments as fetchDocuments, getApplications as fetchApplications,
+  updateMyDemographics, requestOwnErasure, updateMyProfile, uploadMyDocument, deleteMyDocument, downloadMyDocument,
+} from '@/services/candidateService';
+import {
+  DocumentsSection, EducationSection, ExperienceSection, SkillsSection,
+  readObjectList, toEducation, toExperience,
+  type ProfileDocument, type StoredEducation, type StoredExperience,
+} from '@/components/candidate/ProfileSections';
 import {
   UserIcon,
   DocumentTextIcon,
@@ -22,9 +30,6 @@ import {
   XCircleIcon,
   ClockIcon,
   EyeIcon,
-  PlusIcon,
-  TrashIcon,
-  ArrowUpTrayIcon,
   StarIcon
 } from '@heroicons/react/24/outline';
 
@@ -50,47 +55,9 @@ interface CandidateProfile {
   demographicsConsent?: boolean;
 }
 
-interface Experience {
-  id: string;
-  company: string;
-  position: string;
-  startDate: string;
-  endDate: string | null;
-  isCurrent: boolean;
-  description: string;
-  location: string;
-  achievements: string[];
-}
 
-interface Education {
-  id: string;
-  institution: string;
-  degree: string;
-  field: string;
-  startYear: string;
-  endYear: string | null;
-  isCurrent: boolean;
-  gpa: string | null;
-  description: string;
-  honors: string[];
-}
 
-interface Skill {
-  id: string;
-  name: string;
-  level: 'beginner' | 'intermediate' | 'advanced' | 'expert';
-  years: number;
-  category: 'technical' | 'soft' | 'language' | 'certification';
-}
 
-interface Document {
-  id: string;
-  name: string;
-  type: 'resume' | 'cover_letter' | 'portfolio' | 'certification' | 'other';
-  url: string;
-  uploadedAt: string;
-  size: number;
-}
 
 interface Application {
   id: string;
@@ -122,17 +89,17 @@ function parseList(value: unknown): string[] {
   return value.split(',').map((entry) => entry.trim()).filter(Boolean);
 }
 
-/** A stored list of objects — experience and education are both kept this way. */
-function parseObjectList(value: unknown): Record<string, unknown>[] {
-  if (Array.isArray(value)) return value as Record<string, unknown>[];
-  if (typeof value !== 'string' || !value.trim()) return [];
-  try {
-    const parsed = JSON.parse(value);
-    return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
-  } catch {
-    return [];
-  }
+/** A document as GET /api/applicants/{id}/documents returns it (DocumentResponse). */
+function toProfileDocument(d: any): ProfileDocument {
+  return {
+    id: String(d.id),
+    name: d.filename || d.fileName || d.name || 'Document',
+    type: String(d.type || d.documentType || ''),
+    uploadedAt: d.uploadedAt || d.createdAt || '',
+    size: Number(d.fileSize || d.size || 0),
+  };
 }
+
 
 /** One employment-equity answer, with "not answered" as a real and selectable state. */
 function EquityField({
@@ -171,10 +138,10 @@ function EquityField({
 export default function CandidateProfilePage() {
   const { user } = useAuth();
   const [profile, setProfile] = useState<CandidateProfile | null>(null);
-  const [experiences, setExperiences] = useState<Experience[]>([]);
-  const [education, setEducation] = useState<Education[]>([]);
-  const [skills, setSkills] = useState<Skill[]>([]);
-  const [documents, setDocuments] = useState<Document[]>([]);
+  const [experiences, setExperiences] = useState<StoredExperience[]>([]);
+  const [education, setEducation] = useState<StoredEducation[]>([]);
+  const [skills, setSkills] = useState<string[]>([]);
+  const [documents, setDocuments] = useState<ProfileDocument[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
   const [activeTab, setActiveTab] = useState<'profile' | 'experience' | 'education' | 'skills' | 'documents' | 'applications'>('profile');
   const [isEditing, setIsEditing] = useState(false);
@@ -236,6 +203,55 @@ export default function CandidateProfilePage() {
     }
   };
 
+  /**
+   * Save one list on the record. The page's copy changes only after the server accepts it, and
+   * the record held for the next save is the one the server returned.
+   */
+  const saveProfileField = async (field: 'experience' | 'education' | 'skills', value: unknown[]) => {
+    if (!profile?.id || !loadedApplicant) throw new Error('Your profile has not loaded yet.');
+    const saved = await updateMyProfile(profile.id, loadedApplicant, { [field]: JSON.stringify(value) });
+    setLoadedApplicant(saved && typeof saved === 'object' ? { ...loadedApplicant, ...saved } : { ...loadedApplicant, [field]: JSON.stringify(value) });
+  };
+
+  const saveExperiences = async (next: StoredExperience[]) => {
+    await saveProfileField('experience', next);
+    setExperiences(next);
+  };
+  const saveEducation = async (next: StoredEducation[]) => {
+    await saveProfileField('education', next);
+    setEducation(next);
+  };
+  const saveSkills = async (next: string[]) => {
+    await saveProfileField('skills', next);
+    setSkills(next);
+  };
+
+  const uploadDocument = async (type: string, file: File) => {
+    if (!profile?.id) throw new Error('Your profile has not loaded yet.');
+    const saved = await uploadMyDocument(profile.id, type, file);
+    setDocuments(prev => [toProfileDocument(saved), ...prev]);
+  };
+  const deleteDocument = async (doc: ProfileDocument) => {
+    if (!profile?.id) throw new Error('Your profile has not loaded yet.');
+    await deleteMyDocument(profile.id, doc.id);
+    setDocuments(prev => prev.filter(d => d.id !== doc.id));
+  };
+  const openDocument = async (doc: ProfileDocument) => {
+    if (!profile?.id) throw new Error('Your profile has not loaded yet.');
+    // Opened before the download so the browser treats it as a click, not a pop-up.
+    const tab = window.open('', '_blank');
+    try {
+      const blob = await downloadMyDocument(profile.id, doc.id);
+      const url = URL.createObjectURL(blob);
+      if (tab) tab.location.href = url;
+      else window.location.href = url;
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (e) {
+      tab?.close();
+      throw e;
+    }
+  };
+
   const loadCandidateData = useCallback(async () => {
     if (!user?.email) { setLoading(false); return; }
     setLoading(true);
@@ -270,60 +286,13 @@ export default function CandidateProfilePage() {
           demographicsConsent: applicantData.demographicsConsent,
         });
 
-        // Skills are stored as a JSON array — the staff form writes JSON.stringify(skills). This
-        // split that string on commas, so ["Programme delivery","Jira"] rendered as two entries
-        // reading ["Programme delivery" and "Jira"], brackets and quotes included.
-        setSkills(
-          parseList(applicantData.skills).map((name: string, idx: number) => ({
-            id: `skill-${idx}`,
-            name,
-            level: 'intermediate' as const,
-            years: 0,
-            category: 'technical' as const,
-          })),
-        );
-
-        // Neither of these was ever populated: the tabs rendered an empty list on every profile
-        // while the data sat on the record. The setters were named _setExperiences and
-        // _setEducation so the unused-variable lint would not mention it.
-        setExperiences(
-          parseObjectList(applicantData.experience).map((entry, idx) => ({
-            id: `experience-${idx}`,
-            company: String(entry.company ?? ''),
-            position: String(entry.position ?? ''),
-            startDate: String(entry.startDate ?? ''),
-            endDate: entry.endDate ? String(entry.endDate) : null,
-            isCurrent: !entry.endDate,
-            description: String(entry.description ?? ''),
-            location: '',
-            achievements: [],
-          })),
-        );
-
-        setEducation(
-          parseObjectList(applicantData.education).map((entry, idx) => ({
-            id: `education-${idx}`,
-            institution: String(entry.institution ?? ''),
-            degree: String(entry.degree ?? ''),
-            field: String(entry.fieldOfStudy ?? ''),
-            startYear: '',
-            endYear: entry.graduationYear ? String(entry.graduationYear) : null,
-            isCurrent: false,
-            gpa: null,
-            description: '',
-            honors: [],
-          })),
-        );
+        // Stored in the staff profile form's shapes — see components/candidate/ProfileSections.
+        setSkills(parseList(applicantData.skills));
+        setExperiences(readObjectList(applicantData.experience).map(toExperience));
+        setEducation(readObjectList(applicantData.education).map(toEducation));
       }
 
-      setDocuments(docs.map((d: any) => ({
-        id: d.id,
-        name: d.fileName || d.name || 'Document',
-        type: (d.documentType || d.type || 'other').toLowerCase() as Document['type'],
-        url: d.downloadUrl || d.url || '',
-        uploadedAt: d.uploadedAt || d.createdAt || new Date().toISOString(),
-        size: d.fileSize || d.size || 0,
-      })));
+      setDocuments(docs.map(toProfileDocument));
 
       setApplications(apps.map((a: any) => ({
         id: a.id,
@@ -370,23 +339,7 @@ export default function CandidateProfilePage() {
     }
   };
 
-  const getSkillLevelColor = (level: string) => {
-    switch (level) {
-      case 'expert': return 'bg-green-100 text-green-800 border-green-300';
-      case 'advanced': return 'bg-gold-100 text-gold-800 border-violet-300';
-      case 'intermediate': return 'bg-yellow-100 text-yellow-800 border-yellow-300';
-      case 'beginner': return 'bg-muted text-foreground border-border';
-      default: return 'bg-muted text-foreground border-border';
-    }
-  };
 
-  const formatFileSize = (bytes: number) => {
-    if (bytes === 0) return '0 Bytes';
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-  };
 
   const actions = (
     <div className="flex items-center gap-3">
@@ -394,7 +347,9 @@ export default function CandidateProfilePage() {
         onClick={() => setIsEditing(!isEditing)}
         className={`inline-flex items-center px-4 py-2 border text-sm font-medium rounded-full shadow-sm ${
           isEditing
-            ? 'border-border text-foreground bg-card hover:bg-muted'
+            // On the band: bg-card is white while the band turns text-foreground white, so this
+            // read as a blank pill. Painted in the band's own palette instead.
+            ? 'border-band-line text-band-foreground bg-band-fill hover:bg-band-fill/80'
             : 'bg-transparent border-2 border-gold-500 text-gold-500 hover:bg-gold-500 hover:text-violet-950 uppercase tracking-wider'
         }`}
       >
@@ -667,239 +622,26 @@ export default function CandidateProfilePage() {
               </div>
             )}
 
-            {/* Experience Tab */}
             {activeTab === 'experience' && (
-              <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-foreground">Work Experience</h3>
-                  {isEditing && (
-                    <button className="inline-flex items-center px-3 py-2 border border-transparent text-sm font-medium rounded-full text-gold-600 hover:bg-gold-50">
-                      <PlusIcon className="w-4 h-4 mr-2" />
-                      Add Experience
-                    </button>
-                  )}
-                </div>
-                
-                <div className="space-y-6">
-                  {experiences.map((exp, _index) => (
-                    <div key={exp.id} className="border border-border rounded-control p-6">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-start space-x-4">
-                            <div className="w-12 h-12 bg-muted rounded-control flex items-center justify-center">
-                              <BriefcaseIcon className="w-6 h-6 text-muted-foreground" />
-                            </div>
-                            <div className="flex-1">
-                              <h4 className="text-lg font-semibold text-foreground">{exp.position}</h4>
-                              <p className="text-gold-600 font-medium">{exp.company}</p>
-                              <div className="flex items-center space-x-4 mt-2 text-sm text-muted-foreground">
-                                <span>
-                                  {new Date(exp.startDate).toLocaleDateString()} - {
-                                    exp.isCurrent ? 'Present' : new Date(exp.endDate!).toLocaleDateString()
-                                  }
-                                </span>
-                                <span>•</span>
-                                <span className="flex items-center">
-                                  <MapPinIcon className="w-4 h-4 mr-1" />
-                                  {exp.location}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                          
-                          <p className="text-foreground mt-4">{exp.description}</p>
-                          
-                          {exp.achievements.length > 0 && (
-                            <div className="mt-4">
-                              <h5 className="text-sm font-medium text-foreground mb-2">Key Achievements:</h5>
-                              <ul className="list-disc list-inside space-y-1 text-sm text-foreground">
-                                {exp.achievements.map((achievement, idx) => (
-                                  <li key={idx}>{achievement}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                        
-                        {isEditing && (
-                          <div className="flex space-x-2">
-                            <button className="p-2 text-muted-foreground hover:text-gold-600 rounded-full">
-                              <PencilIcon className="w-4 h-4" />
-                            </button>
-                            <button className="p-2 text-muted-foreground hover:text-red-600 rounded-full">
-                              <TrashIcon className="w-4 h-4" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <ExperienceSection items={experiences} editing={isEditing} onSave={saveExperiences} />
             )}
 
-            {/* Education Tab */}
             {activeTab === 'education' && (
-              <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-foreground">Education</h3>
-                  {isEditing && (
-                    <button className="inline-flex items-center px-3 py-2 border border-transparent text-sm font-medium rounded-full text-gold-600 hover:bg-gold-50">
-                      <PlusIcon className="w-4 h-4 mr-2" />
-                      Add Education
-                    </button>
-                  )}
-                </div>
-                
-                <div className="space-y-6">
-                  {education.map((edu, _index) => (
-                    <div key={edu.id} className="border border-border rounded-control p-6">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-start space-x-4">
-                            <div className="w-12 h-12 bg-muted rounded-control flex items-center justify-center">
-                              <AcademicCapIcon className="w-6 h-6 text-muted-foreground" />
-                            </div>
-                            <div className="flex-1">
-                              <h4 className="text-lg font-semibold text-foreground">{edu.degree} in {edu.field}</h4>
-                              <p className="text-gold-600 font-medium">{edu.institution}</p>
-                              <div className="flex items-center space-x-4 mt-2 text-sm text-muted-foreground">
-                                <span>
-                                  {edu.startYear} - {edu.isCurrent ? 'Present' : edu.endYear}
-                                </span>
-                                {edu.gpa && (
-                                  <>
-                                    <span>•</span>
-                                    <span>GPA: {edu.gpa}</span>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                          
-                          <p className="text-foreground mt-4">{edu.description}</p>
-                          
-                          {edu.honors.length > 0 && (
-                            <div className="mt-4">
-                              <h5 className="text-sm font-medium text-foreground mb-2">Honors & Awards:</h5>
-                              <div className="flex flex-wrap gap-2">
-                                {edu.honors.map((honor, idx) => (
-                                  <span key={idx} className="px-2 py-1 bg-yellow-100 text-yellow-800 text-sm rounded-full">
-                                    {honor}
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                        
-                        {isEditing && (
-                          <div className="flex space-x-2">
-                            <button className="p-2 text-muted-foreground hover:text-gold-600 rounded-full">
-                              <PencilIcon className="w-4 h-4" />
-                            </button>
-                            <button className="p-2 text-muted-foreground hover:text-red-600 rounded-full">
-                              <TrashIcon className="w-4 h-4" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <EducationSection items={education} editing={isEditing} onSave={saveEducation} />
             )}
 
-            {/* Skills Tab */}
             {activeTab === 'skills' && (
-              <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-foreground">Skills & Expertise</h3>
-                  {isEditing && (
-                    <button className="inline-flex items-center px-3 py-2 border border-transparent text-sm font-medium rounded-full text-gold-600 hover:bg-gold-50">
-                      <PlusIcon className="w-4 h-4 mr-2" />
-                      Add Skill
-                    </button>
-                  )}
-                </div>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                  {['technical', 'soft', 'language', 'certification'].map((category) => (
-                    <div key={category} className="space-y-4">
-                      <h4 className="font-medium text-foreground capitalize border-b border-border pb-2">
-                        {category === 'technical' ? 'Technical Skills' :
-                         category === 'soft' ? 'Soft Skills' :
-                         category === 'language' ? 'Languages' : 'Certifications'}
-                      </h4>
-                      
-                      <div className="space-y-3">
-                        {skills.filter(skill => skill.category === category).map((skill) => (
-                          <div key={skill.id} className="relative">
-                            <div className={`inline-flex items-center px-3 py-2 rounded-control border text-sm font-medium ${getSkillLevelColor(skill.level)}`}>
-                              <span>{skill.name}</span>
-                              <span className="ml-2 text-xs opacity-75">
-                                {skill.level} ({skill.years}y)
-                              </span>
-                            </div>
-                            {isEditing && (
-                              <button className="absolute -top-1 -right-1 p-1 bg-red-500 text-white rounded-full hover:bg-red-600">
-                                <XCircleIcon className="w-3 h-3" />
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <SkillsSection items={skills} editing={isEditing} onSave={saveSkills} />
             )}
 
-            {/* Documents Tab */}
             {activeTab === 'documents' && (
-              <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-foreground">Documents & Portfolio</h3>
-                  {isEditing && (
-                    <button className="inline-flex items-center px-4 py-2 bg-transparent border-2 border-gold-500 text-gold-500 hover:bg-gold-500 hover:text-violet-950 uppercase tracking-wider rounded-full text-sm font-medium">
-                      <ArrowUpTrayIcon className="w-4 h-4 mr-2" />
-                      Upload Document
-                    </button>
-                  )}
-                </div>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {documents.map((doc) => (
-                    <div key={doc.id} className="border border-border rounded-control p-4 hover:border-border transition-colors">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-start space-x-3">
-                          <div className="w-10 h-10 bg-gold-100 rounded-control flex items-center justify-center">
-                            <DocumentTextIcon className="w-5 h-5 text-gold-600" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-foreground truncate">{doc.name}</p>
-                            <p className="text-xs text-muted-foreground">{getEnumLabel('documentType', doc.type)}</p>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              {formatFileSize(doc.size)} • {new Date(doc.uploadedAt).toLocaleDateString()}
-                            </p>
-                          </div>
-                        </div>
-                        
-                        <div className="flex space-x-1">
-                          <button className="p-1 text-muted-foreground hover:text-gold-600 rounded-full">
-                            <EyeIcon className="w-4 h-4" />
-                          </button>
-                          {isEditing && (
-                            <button className="p-1 text-muted-foreground hover:text-red-600 rounded-full">
-                              <TrashIcon className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <DocumentsSection
+                items={documents}
+                editing={isEditing}
+                onUpload={uploadDocument}
+                onDelete={deleteDocument}
+                onOpen={openDocument}
+              />
             )}
 
             {/* Applications Tab */}

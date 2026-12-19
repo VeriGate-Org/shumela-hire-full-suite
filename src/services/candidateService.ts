@@ -1,4 +1,4 @@
-import { apiFetch } from '@/lib/api-fetch';
+import { apiFetch, refusalMessage } from '@/lib/api-fetch';
 
 // Cache applicant ID to avoid repeated lookups
 let cachedApplicantId: string | null = null;
@@ -73,6 +73,48 @@ export async function updateMyDemographics(
   });
   if (!response.ok) throw new Error(`Failed to save: HTTP ${response.status}`);
   return response.json();
+}
+
+/**
+ * Save changes to your own applicant record — experience, education, skills or anything else on it.
+ *
+ * <p>Same rule as {@link updateMyDemographics}: the update endpoint assigns every field from the
+ * request, so the whole record as loaded goes back with the change laid over it.
+ */
+export async function updateMyProfile(
+  applicantId: string,
+  loaded: Record<string, unknown>,
+  change: Record<string, unknown>,
+) {
+  const response = await apiFetch(`/api/applicants/${applicantId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...loaded, ...change }),
+  });
+  if (!response.ok) throw new Error(await refusalMessage(response));
+  return response.json();
+}
+
+/** Upload a document to your own profile. The server accepts PDF and Word files up to 10 MB. */
+export async function uploadMyDocument(applicantId: string, type: string, file: File) {
+  const body = new FormData();
+  body.append('file', file);
+  body.append('type', type);
+  const response = await apiFetch(`/api/applicants/${applicantId}/documents`, { method: 'POST', body });
+  if (!response.ok) throw new Error(await refusalMessage(response));
+  return response.json();
+}
+
+export async function deleteMyDocument(applicantId: string, documentId: string) {
+  const response = await apiFetch(`/api/applicants/${applicantId}/documents/${documentId}`, { method: 'DELETE' });
+  if (!response.ok) throw new Error(await refusalMessage(response));
+}
+
+/** The file itself, for opening in a new tab or saving. */
+export async function downloadMyDocument(applicantId: string, documentId: string): Promise<Blob> {
+  const response = await apiFetch(`/api/applicants/${applicantId}/documents/${documentId}/download`);
+  if (!response.ok) throw new Error(await refusalMessage(response));
+  return response.blob();
 }
 
 /**
