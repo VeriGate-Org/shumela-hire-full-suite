@@ -6,6 +6,7 @@ import com.arthmatic.shumelahire.repository.BackgroundCheckDataRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -37,6 +38,9 @@ class DotsAfricaServiceTest {
     @Mock
     private RestTemplate restTemplate;
 
+    @Mock
+    private ApplicationJobPostingResolver jobPostingResolver;
+
     @InjectMocks
     private DotsAfricaService service;
 
@@ -51,6 +55,21 @@ class DotsAfricaServiceTest {
 
         mockApplication = new Application();
         mockApplication.setId("1");
+    }
+
+    /**
+     * A posting whose requisition configured exactly these check types — the default every
+     * {@code initiateCheck} test needs so a requested type is not refused as "not configured".
+     */
+    private void configureRequiredCheckTypes(BackgroundCheckType... types) {
+        JobPosting jobPosting = new JobPosting();
+        try {
+            jobPosting.setRequiredCheckTypes(new ObjectMapper().writeValueAsString(
+                    Arrays.stream(types).map(Enum::name).toList()));
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+        when(jobPostingResolver.resolve(mockApplication)).thenReturn(Optional.of(jobPosting));
     }
 
     @Test
@@ -72,6 +91,8 @@ class DotsAfricaServiceTest {
 
         List<BackgroundCheckType> checkTypes = List.of(
                 BackgroundCheckType.ID_VERIFICATION, BackgroundCheckType.CRIMINAL_CHECK, BackgroundCheckType.CREDIT_CHECK);
+        configureRequiredCheckTypes(BackgroundCheckType.ID_VERIFICATION,
+                BackgroundCheckType.CRIMINAL_CHECK, BackgroundCheckType.CREDIT_CHECK);
 
         // When
         BackgroundCheck result = service.initiateCheck(
@@ -117,6 +138,35 @@ class DotsAfricaServiceTest {
     }
 
     @Test
+    @DisplayName("A check type the requisition did not configure is refused, not commissioned anyway")
+    void initiateCheckRejectsUnconfiguredType() {
+        when(applicationRepository.findById("1")).thenReturn(Optional.of(mockApplication));
+        configureRequiredCheckTypes(BackgroundCheckType.ID_VERIFICATION);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                service.initiateCheck("1", "9501015800088", "John Smith", "john@example.com",
+                        List.of(BackgroundCheckType.ID_VERIFICATION, BackgroundCheckType.CREDIT_CHECK),
+                        true, "42"));
+
+        assertTrue(ex.getMessage().contains("CREDIT_CHECK"));
+        verify(backgroundCheckRepository, never()).save(any(BackgroundCheck.class));
+        verify(restTemplate, never()).exchange(anyString(), eq(HttpMethod.POST), any(), eq(Map.class));
+    }
+
+    @Test
+    @DisplayName("A posting with nothing configured at all refuses every requested type — none is pre-approved")
+    void initiateCheckRejectsEverythingWhenNothingConfigured() {
+        when(applicationRepository.findById("1")).thenReturn(Optional.of(mockApplication));
+        when(jobPostingResolver.resolve(mockApplication)).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class, () ->
+                service.initiateCheck("1", "9501015800088", "John Smith", "john@example.com",
+                        List.of(BackgroundCheckType.ID_VERIFICATION), true, "42"));
+
+        verify(backgroundCheckRepository, never()).save(any(BackgroundCheck.class));
+    }
+
+    @Test
     void testInitiateCheckWithoutConsent() {
         // Given
         when(applicationRepository.findById("1")).thenReturn(Optional.of(mockApplication));
@@ -125,6 +175,8 @@ class DotsAfricaServiceTest {
             bc.setId("101");
             return bc;
         });
+
+        configureRequiredCheckTypes(BackgroundCheckType.ID_VERIFICATION);
 
         // When
         BackgroundCheck result = service.initiateCheck(
@@ -151,6 +203,8 @@ class DotsAfricaServiceTest {
             bc.setId("102");
             return bc;
         });
+
+        configureRequiredCheckTypes(BackgroundCheckType.ID_VERIFICATION);
 
         // When
         BackgroundCheck result = service.initiateCheck(
