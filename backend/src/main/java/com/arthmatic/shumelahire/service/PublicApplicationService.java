@@ -23,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -58,6 +59,21 @@ public class PublicApplicationService {
             "text/plain");
 
     static final Set<String> ACCEPTED_CV_EXTENSIONS = Set.of("pdf", "doc", "docx", "rtf", "txt");
+
+    /** Certificates are often scans, so images are accepted alongside documents. */
+    static final Set<String> ACCEPTED_QUALIFICATION_EXTENSIONS = Set.of("pdf", "doc", "docx", "jpg", "jpeg", "png");
+
+    static final Set<String> ACCEPTED_QUALIFICATION_TYPES = Set.of(
+            "application/pdf",
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "image/jpeg",
+            "image/png");
+
+    static final int MAX_QUALIFICATION_FILES = 5;
+
+    /** Everything arrives in one request; spring.servlet.multipart.max-request-size is 15 MB. */
+    static final long MAX_TOTAL_UPLOAD_BYTES = 14L * 1024 * 1024;
 
     private final JobAdDataRepository jobAdRepository;
     private final JobPostingDataRepository jobPostingRepository;
@@ -103,7 +119,15 @@ public class PublicApplicationService {
     public record Result(String applicationId, String jobTitle, boolean hasAccount) {}
 
     public Result apply(PublicApplicationRequest request, MultipartFile cv) throws IOException {
+        return apply(request, cv, List.of());
+    }
+
+    public Result apply(PublicApplicationRequest request, MultipartFile cv,
+                        List<MultipartFile> qualifications) throws IOException {
         validateCv(cv);
+        List<MultipartFile> qualificationFiles = qualifications == null ? List.of()
+                : qualifications.stream().filter(f -> f != null && !f.isEmpty()).toList();
+        validateQualifications(qualificationFiles, cv.getSize());
         OpenJob job = resolveOpenJob(request.getJobId());
 
         String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
@@ -134,10 +158,15 @@ public class PublicApplicationService {
         ApplicationResponse application = applicationService.submitApplication(create);
 
         saveCvDocument(applicant, application.getId(), cv, key);
+        for (MultipartFile qualification : qualificationFiles) {
+            saveQualificationDocument(applicant, application.getId(), qualification);
+        }
 
         auditLogService.logUserAction(applicant.getId(), "PUBLIC_APPLICATION_SUBMITTED", "APPLICATION",
-                application.getId(), String.format("Applied without signing in for %s (job %s); %s applicant",
-                        job.title(), job.applyId(), existing.isPresent() ? "existing" : "new"));
+                application.getId(), String.format(
+                        "Applied without signing in for %s (job %s); %s applicant; %d qualification document(s)",
+                        job.title(), job.applyId(), existing.isPresent() ? "existing" : "new",
+                        qualificationFiles.size()));
         logger.info("Public application {} filed for applicant {} on job {}",
                 application.getId(), applicant.getId(), job.applyId());
 
@@ -196,6 +225,57 @@ public class PublicApplicationService {
         if (!ACCEPTED_CV_EXTENSIONS.contains(extension) || !typeOk) {
             throw new IllegalArgumentException("Upload your CV as a PDF, Word document (doc, docx), RTF or text file.");
         }
+    }
+
+    static void validateQualifications(List<MultipartFile> files, long cvBytes) {
+        if (files.size() > MAX_QUALIFICATION_FILES) {
+            throw new IllegalArgumentException(
+                    "Attach at most " + MAX_QUALIFICATION_FILES + " qualification documents.");
+        }
+        long total = cvBytes;
+        for (MultipartFile file : files) {
+            String name = file.getOriginalFilename() == null ? "file" : file.getOriginalFilename();
+            String type = file.getContentType();
+            boolean typeOk = type == null || type.isBlank() || ACCEPTED_QUALIFICATION_TYPES.contains(type)
+                    || "application/octet-stream".equals(type);
+            if (!ACCEPTED_QUALIFICATION_EXTENSIONS.contains(extensionOf(name)) || !typeOk) {
+                throw new IllegalArgumentException(
+                        name + ": upload qualifications as a PDF, Word document or image (jpg, png).");
+            }
+            if (file.getSize() > MAX_CV_BYTES) {
+                throw new IllegalArgumentException(name + " is larger than the 10 MB limit.");
+            }
+            total += file.getSize();
+        }
+        if (total > MAX_TOTAL_UPLOAD_BYTES) {
+            throw new IllegalArgumentException(
+                    "Your CV and qualification documents together are larger than 14 MB.");
+        }
+    }
+
+    private static String extensionOf(String name) {
+        int dot = name.lastIndexOf('.');
+        return dot >= 0 ? name.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
+    }
+
+    /** Stored as QUALIFICATION (register #54), the same type a signed-in candidate's upload gets. */
+    private void saveQualificationDocument(Applicant applicant, String applicationId, MultipartFile file)
+            throws IOException {
+        String key = storageService.store(file, "qualifications/" + applicant.getId());
+
+        Applicant ref = new Applicant();
+        ref.setId(applicant.getId());
+
+        Document document = new Document();
+        document.setApplicant(ref);
+        document.setApplicationId(applicationId);
+        document.setType(DocumentType.QUALIFICATION);
+        document.setFilename(file.getOriginalFilename());
+        document.setUrl(key);
+        document.setFileSize(file.getSize());
+        document.setContentType(file.getContentType());
+        document.setUploadedAt(LocalDateTime.now());
+        documentRepository.save(document);
     }
 
     private void saveCvDocument(Applicant applicant, String applicationId, MultipartFile cv, String key) {

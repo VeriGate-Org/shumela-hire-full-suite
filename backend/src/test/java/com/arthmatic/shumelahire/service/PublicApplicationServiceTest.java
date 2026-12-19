@@ -28,6 +28,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +37,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -200,6 +202,42 @@ class PublicApplicationServiceTest {
         MockMultipartFile huge = new MockMultipartFile("cv", "cv.pdf", "application/pdf",
                 new byte[(int) PublicApplicationService.MAX_CV_BYTES + 1]);
         assertThrows(IllegalArgumentException.class, () -> service.apply(request, huge));
+    }
+
+    @Test
+    void qualificationDocumentsAreStoredAsQualificationsOnTheApplication() throws Exception {
+        when(applicantRepository.findByEmail("thandi@example.com")).thenReturn(Optional.empty());
+        when(storageService.store(any(), anyString())).thenReturn("key");
+        MockMultipartFile degree = new MockMultipartFile("qualifications", "bcom.pdf", "application/pdf", "%PDF".getBytes());
+        MockMultipartFile scan = new MockMultipartFile("qualifications", "matric.jpg", "image/jpeg", new byte[]{1, 2});
+
+        service.apply(request, cv, List.of(degree, scan));
+
+        verify(storageService).store(degree, "qualifications/applicant-new");
+        verify(storageService).store(scan, "qualifications/applicant-new");
+        ArgumentCaptor<Document> documents = ArgumentCaptor.forClass(Document.class);
+        verify(documentRepository, times(3)).save(documents.capture());
+        assertThat(documents.getAllValues()).extracting(Document::getType)
+                .containsExactly(DocumentType.CV, DocumentType.QUALIFICATION, DocumentType.QUALIFICATION);
+        assertThat(documents.getAllValues()).extracting(Document::getApplicationId).containsOnly("application-1");
+        assertThat(documents.getAllValues().get(2).getFilename()).isEqualTo("matric.jpg");
+    }
+
+    @Test
+    void qualificationRulesAreCheckedBeforeAnythingIsStored() throws Exception {
+        MockMultipartFile exe = new MockMultipartFile("qualifications", "degree.exe", "application/x-msdownload", new byte[]{1});
+        assertThrows(IllegalArgumentException.class, () -> service.apply(request, cv, List.of(exe)));
+
+        MockMultipartFile one = new MockMultipartFile("qualifications", "q.pdf", "application/pdf", new byte[]{1});
+        assertThrows(IllegalArgumentException.class,
+                () -> service.apply(request, cv, List.of(one, one, one, one, one, one)));
+
+        MockMultipartFile big = new MockMultipartFile("qualifications", "q.pdf", "application/pdf",
+                new byte[(int) (PublicApplicationService.MAX_TOTAL_UPLOAD_BYTES - cv.getSize() + 1)]);
+        assertThrows(IllegalArgumentException.class, () -> service.apply(request, cv, List.of(big)));
+
+        verify(storageService, never()).store(any(), anyString());
+        verify(applicationService, never()).submitApplication(any());
     }
 
     @Test
