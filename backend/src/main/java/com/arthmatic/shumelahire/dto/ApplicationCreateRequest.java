@@ -38,6 +38,14 @@ public class ApplicationCreateRequest {
     // admit either. Adding a value to the enum is now sufficient.
     @ValidApplicationSource
     private String applicationSource = "EXTERNAL";
+
+    /** "How did you hear about us?" — set by the public application form. */
+    @Size(max = 100, message = "Referral source must not exceed 100 characters")
+    private String referralSource;
+
+    /** When the candidate accepted the data privacy statement; set server-side, never from the payload. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private java.time.LocalDateTime privacyConsentAt;
     
     // Constructors
     public ApplicationCreateRequest() {}
@@ -96,4 +104,10 @@ public class ApplicationCreateRequest {
     public void setApplicationSource(String applicationSource) {
         this.applicationSource = applicationSource;
     }
+
+    public String getReferralSource() { return referralSource; }
+    public void setReferralSource(String referralSource) { this.referralSource = referralSource; }
+
+    public java.time.LocalDateTime getPrivacyConsentAt() { return privacyConsentAt; }
+    public void setPrivacyConsentAt(java.time.LocalDateTime privacyConsentAt) { this.privacyConsentAt = privacyConsentAt; }
 }

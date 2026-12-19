@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import PublicApplicationForm from '@/components/jobs/PublicApplicationForm';
 
 export default function PublicApplyPage() {
   // Static export: every /apply/<requisitionId> URL is served the same
@@ -35,24 +36,32 @@ export default function PublicApplyPage() {
     return params.toString();
   }, [searchParams]);
 
-  useEffect(() => {
-    if (isLoading) return;
+  // Where "Create an account" and "Sign in" bring the candidate back to: this page, which
+  // forwards a signed-in candidate to the signed-in application flow.
+  const returnTo = forwardedQuery ? `/apply/${requisitionId}?${forwardedQuery}` : `/apply/${requisitionId}`;
 
-    if (!isAuthenticated) {
-      const returnTo = forwardedQuery
-        ? `/apply/${requisitionId}?${forwardedQuery}`
-        : `/apply/${requisitionId}`;
-      router.replace(`/register?returnTo=${encodeURIComponent(returnTo)}`);
-      return;
-    }
+  useEffect(() => {
+    if (isLoading || !isAuthenticated) return;
 
     // Authenticated — redirect to the internal application flow
     const query = forwardedQuery ? `${forwardedQuery}&source=external` : 'source=external';
     router.replace(`/internal/apply/${requisitionId}?${query}`);
   }, [isAuthenticated, isLoading, requisitionId, forwardedQuery, router]);
 
+  // Not signed in: apply right here, no account needed (the TalentLink-style public form).
+  // Registering is offered on the form, never required.
+  if (!isLoading && !isAuthenticated) {
+    return (
+      <PublicApplicationForm
+        jobId={searchParams.get('jobId') || requisitionId}
+        jobTitle={searchParams.get('title') || undefined}
+        returnTo={returnTo}
+      />
+    );
+  }
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+    <div className="flex items-center justify-center py-24">
       <div className="text-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gold-500 mx-auto" />
         <p className="mt-4 text-gray-600">Preparing your application...</p>

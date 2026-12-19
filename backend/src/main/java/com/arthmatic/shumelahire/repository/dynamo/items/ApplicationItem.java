@@ -59,6 +59,8 @@ public class ApplicationItem {
     private String pipelineStageEnteredAt;
     private String coverLetter;
     private String applicationSource;
+    private String referralSource;
+    private String privacyConsentAt;
     private String submittedAt;
     private String withdrawnAt;
     private String withdrawalReason;
@@ -191,6 +193,10 @@ public class ApplicationItem {
 
     public String getApplicationSource() { return applicationSource; }
     public void setApplicationSource(String applicationSource) { this.applicationSource = applicationSource; }
+    public String getReferralSource() { return referralSource; }
+    public void setReferralSource(String referralSource) { this.referralSource = referralSource; }
+    public String getPrivacyConsentAt() { return privacyConsentAt; }
+    public void setPrivacyConsentAt(String privacyConsentAt) { this.privacyConsentAt = privacyConsentAt; }
 
     public String getSubmittedAt() { return submittedAt; }
     public void setSubmittedAt(String submittedAt) { this.submittedAt = submittedAt; }

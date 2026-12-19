@@ -59,7 +59,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return path.startsWith("/api/auth/login") ||
                path.startsWith("/api/auth/register") ||
                path.startsWith("/api/auth/forgot-password") ||
-               path.startsWith("/api/auth/reset-password");
+               path.startsWith("/api/auth/reset-password") ||
+               // Unauthenticated writes: candidate self-registration and the no-account
+               // application form, which also accepts a file upload.
+               path.startsWith("/api/public/auth/register") ||
+               path.startsWith("/api/public/applications");
     }
 
     private String getClientIp(HttpServletRequest request) {

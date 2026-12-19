@@ -82,6 +82,8 @@ public class ApplicationService {
         application.setCoverLetter(request.getCoverLetter());
         application.setApplicationSource(request.getApplicationSource());
         application.setStatus(ApplicationStatus.SUBMITTED);
+        application.setReferralSource(request.getReferralSource());
+        application.setPrivacyConsentAt(request.getPrivacyConsentAt());
 
         Application savedApplication = applicationRepository.save(application);
 

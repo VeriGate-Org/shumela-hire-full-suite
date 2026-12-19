@@ -56,6 +56,15 @@ public class ApplicantItem {
     private String race;
     private String disabilityStatus;
     private String citizenshipStatus;
+    private String alternativeEmail;
+    private String homePhone;
+    private String nationality;
+    private String workPermitStatus;
+    private String disabilityDetails;
+    private String highestQualification;
+    private String qualificationName;
+    private String currentJobTitle;
+    private String yearsInCurrentRole;
     private Boolean demographicsConsent;
     private String demographicsConsentDate;
     private String createdAt;
@@ -176,6 +185,24 @@ public class ApplicantItem {
 
     public String getCitizenshipStatus() { return citizenshipStatus; }
     public void setCitizenshipStatus(String citizenshipStatus) { this.citizenshipStatus = citizenshipStatus; }
+    public String getAlternativeEmail() { return alternativeEmail; }
+    public void setAlternativeEmail(String alternativeEmail) { this.alternativeEmail = alternativeEmail; }
+    public String getHomePhone() { return homePhone; }
+    public void setHomePhone(String homePhone) { this.homePhone = homePhone; }
+    public String getNationality() { return nationality; }
+    public void setNationality(String nationality) { this.nationality = nationality; }
+    public String getWorkPermitStatus() { return workPermitStatus; }
+    public void setWorkPermitStatus(String workPermitStatus) { this.workPermitStatus = workPermitStatus; }
+    public String getDisabilityDetails() { return disabilityDetails; }
+    public void setDisabilityDetails(String disabilityDetails) { this.disabilityDetails = disabilityDetails; }
+    public String getHighestQualification() { return highestQualification; }
+    public void setHighestQualification(String highestQualification) { this.highestQualification = highestQualification; }
+    public String getQualificationName() { return qualificationName; }
+    public void setQualificationName(String qualificationName) { this.qualificationName = qualificationName; }
+    public String getCurrentJobTitle() { return currentJobTitle; }
+    public void setCurrentJobTitle(String currentJobTitle) { this.currentJobTitle = currentJobTitle; }
+    public String getYearsInCurrentRole() { return yearsInCurrentRole; }
+    public void setYearsInCurrentRole(String yearsInCurrentRole) { this.yearsInCurrentRole = yearsInCurrentRole; }
 
     public Boolean getDemographicsConsent() { return demographicsConsent; }
     public void setDemographicsConsent(Boolean demographicsConsent) { this.demographicsConsent = demographicsConsent; }

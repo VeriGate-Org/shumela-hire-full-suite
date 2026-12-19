@@ -44,7 +44,12 @@ public class ApplicantRegistrationService {
         if (userRepository.existsByEmail(email)) {
             return RegistrationResult.failure("An account with this email already exists. Please sign in instead.");
         }
-        if (applicantRepository.existsByEmail(email)) {
+        // An applicant record with no user behind it is someone who applied through the public
+        // form without an account. Registering with that email claims the record, so the
+        // applications they already made appear in their portal. A record that already has a
+        // user is a real account.
+        Optional<Applicant> existingApplicant = applicantRepository.findByEmail(email);
+        if (existingApplicant.isPresent() && existingApplicant.get().getUserId() != null) {
             return RegistrationResult.failure("An account with this email already exists. Please sign in instead.");
         }
 
@@ -89,15 +94,25 @@ public class ApplicantRegistrationService {
 
         User savedUser = userRepository.save(user);
 
-        // 3. Create Applicant record linked to User
-        Applicant applicant = new Applicant();
-        applicant.setName(request.getFirstName());
-        applicant.setSurname(request.getLastName());
-        applicant.setEmail(email);
-        applicant.setPhone(request.getPhone());
-        applicant.setSource("SELF_REGISTRATION");
+        // 3. Create the Applicant record linked to User — or claim the one a guest application made
+        Applicant applicant;
+        if (existingApplicant.isPresent()) {
+            applicant = existingApplicant.get();
+            if (request.getPhone() != null && !request.getPhone().isBlank()
+                    && (applicant.getPhone() == null || applicant.getPhone().isBlank())) {
+                applicant.setPhone(request.getPhone());
+            }
+            log.info("Linking guest applicant {} to newly registered user", applicant.getId());
+        } else {
+            applicant = new Applicant();
+            applicant.setName(request.getFirstName());
+            applicant.setSurname(request.getLastName());
+            applicant.setEmail(email);
+            applicant.setPhone(request.getPhone());
+            applicant.setSource("SELF_REGISTRATION");
+            applicant.setTenantId(tenantId);
+        }
         applicant.setUserId(savedUser.getId());
-        applicant.setTenantId(tenantId);
 
         applicantRepository.save(applicant);
 
