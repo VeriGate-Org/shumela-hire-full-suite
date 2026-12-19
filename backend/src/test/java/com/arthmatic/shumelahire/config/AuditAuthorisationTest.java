@@ -74,17 +74,35 @@ class AuditAuthorisationTest {
 
     /** Roles named on the @PreAuthorize immediately above getAuditLogsByEntity. */
     private Set<String> entityEndpointAnnotationRoles(String controller) {
-        int at = controller.indexOf("getAuditLogsByEntity");
-        assertTrue(at >= 0, "getAuditLogsByEntity not found — did the endpoint move?");
+        return annotationRolesBefore(controller, "getAuditLogsByEntity");
+    }
+
+    /**
+     * Roles named on the {@code @PreAuthorize} immediately above the given method name. Handles
+     * both {@code hasRole('X')} (single role) and {@code hasAnyRole('X', 'Y')} (several), since the
+     * four broad endpoints were declared with the single-role form before this test existed to
+     * catch them drifting from the URL layer.
+     */
+    private Set<String> annotationRolesBefore(String controller, String methodName) {
+        int at = controller.indexOf(methodName);
+        assertTrue(at >= 0, methodName + " not found — did the endpoint move?");
         String before = controller.substring(Math.max(0, at - 400), at);
-        Matcher m = Pattern.compile("@PreAuthorize\\(\"hasAnyRole\\(([^)]*)\\)\"\\)").matcher(before);
+        Matcher any = Pattern.compile("@PreAuthorize\\(\"hasAnyRole\\(([^)]*)\\)\"\\)").matcher(before);
         String last = null;
-        while (m.find()) {
-            last = m.group(1);
+        while (any.find()) {
+            last = any.group(1);
         }
-        assertTrue(last != null, "no @PreAuthorize found on the entity endpoint");
-        return Pattern.compile("'([A-Z_]+)'").matcher(last).results()
-                .map(r -> r.group(1)).collect(Collectors.toSet());
+        if (last != null) {
+            return Pattern.compile("'([A-Z_]+)'").matcher(last).results()
+                    .map(r -> r.group(1)).collect(Collectors.toSet());
+        }
+        Matcher single = Pattern.compile("@PreAuthorize\\(\"hasRole\\('([A-Z_]+)'\\)\"\\)").matcher(before);
+        String lastSingle = null;
+        while (single.find()) {
+            lastSingle = single.group(1);
+        }
+        assertTrue(lastSingle != null, "no @PreAuthorize found on " + methodName);
+        return Set.of(lastSingle);
     }
 
     @Test
@@ -127,6 +145,27 @@ class AuditAuthorisationTest {
                             + "tenant's trail and must stay administrative");
             assertFalse(broad.contains("RECRUITER") || broad.contains("HIRING_MANAGER"),
                     "a recruiter must not be able to read every audit entry in the tenant");
+        }
+    }
+
+    @Test
+    @DisplayName("The broad endpoints' own @PreAuthorize matches what the URL rule already promises")
+    void broadEndpointsMatchTheBroadRule() throws IOException {
+        // getAllAuditLogs/getAuditLogsByUser/getAuditLogsByAction/getAuditLogsByTimeRange had each
+        // drifted to ADMIN-only while the URL rule for /api/audit/** (and this test's own
+        // broadAuditRuleStaysAdministrative, above) already defined "administrative" as
+        // {ADMIN, HR_MANAGER} — an HR_MANAGER request passed the URL filter only to be refused by
+        // the controller's own narrower annotation. The HR dashboard's recent-activity widget hit
+        // exactly this once its URL (previously /api/audit-logs, which never existed) was fixed to
+        // the real /api/audit/all.
+        String controller = read(CONTROLLER);
+        Set<String> administrative = Set.of("ADMIN", "HR_MANAGER");
+        for (String method : List.of(
+                "getAllAuditLogs", "getAuditLogsByUser", "getAuditLogsByAction", "getAuditLogsByTimeRange")) {
+            assertEquals(administrative, annotationRolesBefore(controller, method),
+                    method + "'s @PreAuthorize no longer matches the broad /api/audit/** rule's "
+                            + "administrative role set — an HR_MANAGER would pass the URL filter and "
+                            + "then be refused here, same failure mode this whole test file exists to catch.");
         }
     }
 

@@ -259,7 +259,7 @@ export default function HRDashboard({ selectedTimeframe, onTimeframeChange: _onT
 
       // Fetch recent audit activities
       try {
-        const auditRes = await apiFetch('/api/audit-logs?size=5&sortBy=timestamp&sortDirection=desc');
+        const auditRes = await apiFetch('/api/audit/all?size=5&sort=timestamp&direction=DESC');
         if (auditRes.ok) {
           const auditData = await auditRes.json();
           const logs = auditData?.content || auditData || [];
