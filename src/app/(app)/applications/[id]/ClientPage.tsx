@@ -123,6 +123,16 @@ export default function ApplicationDetailPage() {
     }
   }, [isLoading, isAuthenticated, router]);
 
+  // This is the staff record. An applicant who reaches it (an old link, a bookmark, history) is
+  // refused by every endpoint it reads, so the page showed only 403s. Their own view of the
+  // application is My Applications, opened at this one.
+  const isApplicant = user?.role === 'APPLICANT';
+  useEffect(() => {
+    if (isApplicant && applicationId) {
+      router.replace(`/candidate/applications?application=${encodeURIComponent(applicationId)}`);
+    }
+  }, [isApplicant, applicationId, router]);
+
   const fetchApplication = useCallback(async () => {
     try {
       setLoading(true);
@@ -145,15 +155,15 @@ export default function ApplicationDetailPage() {
   }, [applicationId]);
 
   useEffect(() => {
-    if (!isAuthenticated || !applicationId) return;
+    if (!isAuthenticated || !applicationId || isApplicant) return;
     fetchApplication();
-  }, [isAuthenticated, applicationId, fetchApplication]);
+  }, [isAuthenticated, applicationId, isApplicant, fetchApplication]);
 
   // The offer and the transition history live behind their own endpoints. Both were reachable only
   // from the pipeline board's modal, which is why that modal was the real candidate record and this
   // page — the one with a URL — was the poorest of the three.
   useEffect(() => {
-    if (!isAuthenticated || !applicationId) return;
+    if (!isAuthenticated || !applicationId || isApplicant) return;
     let cancelled = false;
 
     if (maySeeOffers) apiFetch(`/api/offers/applications/${applicationId}`)
@@ -186,7 +196,7 @@ export default function ApplicationDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, applicationId]);
+  }, [isAuthenticated, applicationId, isApplicant, maySeeOffers]);
 
   /**
    * Move the application to another status.

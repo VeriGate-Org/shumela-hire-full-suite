@@ -120,8 +120,12 @@ describe('the dead controls found in batches 2 and 3', () => {
   });
 
   it('the applicant can open the record behind a row', () => {
-    // Also dead. #299 gave the record an address, so this had an obvious destination.
-    expect(source('ApplicantDashboard')).toMatch(/\/applications\/\$\{/);
+    // Also dead once. It then pointed at /applications/{id}, the staff record, whose every read is
+    // refused for an applicant (403 on prod). The applicant's own view is My Applications, opened
+    // at that application.
+    const text = source('ApplicantDashboard');
+    expect(text).toMatch(/\/candidate\/applications\?application=\$\{/);
+    expect(text).not.toMatch(/['"`]\/applications\/\$\{/);
   });
 
   it('the applicant quick actions are gone rather than restyled', () => {
