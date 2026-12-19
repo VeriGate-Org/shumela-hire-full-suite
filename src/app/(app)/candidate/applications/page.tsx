@@ -157,6 +157,13 @@ export default function MyApplicationsPage() {
         priority: 'medium' as const,
       }));
       setApplications(mapped);
+      // Arrived from "View Details" elsewhere (?application=<id>): open that one. Read from the
+      // URL directly; this page is statically exported, so there is no server-side search params.
+      const wanted = new URLSearchParams(window.location.search).get('application');
+      if (wanted) {
+        const match = mapped.find(app => app.id === wanted);
+        if (match) setSelectedApplication(match);
+      }
     } catch (error) {
       console.error('Failed to load applications:', error);
     } finally {

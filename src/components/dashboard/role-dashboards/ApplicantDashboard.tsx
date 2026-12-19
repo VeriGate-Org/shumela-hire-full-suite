@@ -314,11 +314,11 @@ export default function ApplicantDashboard({ selectedTimeframe: _selectedTimefra
                         <span className={`px-3 py-1 rounded-full text-sm font-medium ${application.statusColor}`}>
                           {application.status}
                         </span>
-                        {/* Dead until now: no onClick. #299 gave the record an address, so this
-                            has an obvious destination rather than needing a modal. */}
+                        {/* The applicant's own view of the application. /applications/{id} is the
+                            staff record: every read on it is refused for an applicant (403). */}
                         <button
                           onClick={() => {
-                            window.location.href = `/applications/${encodeURIComponent(String(application.id))}`;
+                            window.location.href = `/candidate/applications?application=${encodeURIComponent(String(application.id))}`;
                           }}
                           className="text-accent-gold hover:underline text-sm font-medium rounded-full"
                         >
