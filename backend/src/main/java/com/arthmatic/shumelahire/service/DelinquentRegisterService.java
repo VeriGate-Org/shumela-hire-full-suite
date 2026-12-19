@@ -2,8 +2,12 @@ package com.arthmatic.shumelahire.service;
 
 import com.arthmatic.shumelahire.dto.DelinquentRegisterCheckResult;
 import com.arthmatic.shumelahire.dto.DocumentResponse;
+import com.arthmatic.shumelahire.entity.Applicant;
+import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.DelinquentRegisterEntry;
 import com.arthmatic.shumelahire.entity.Document;
+import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
+import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.DelinquentRegisterDataRepository;
 import com.arthmatic.shumelahire.repository.DocumentDataRepository;
 import org.slf4j.Logger;
@@ -32,15 +36,21 @@ public class DelinquentRegisterService {
 
     private final DelinquentRegisterDataRepository registerRepository;
     private final DocumentDataRepository documentRepository;
+    private final ApplicationDataRepository applicationRepository;
+    private final ApplicantDataRepository applicantRepository;
     private final DelinquentRegisterFileParser parser;
     private final AuditLogService auditLogService;
 
     public DelinquentRegisterService(DelinquentRegisterDataRepository registerRepository,
                                       DocumentDataRepository documentRepository,
+                                      ApplicationDataRepository applicationRepository,
+                                      ApplicantDataRepository applicantRepository,
                                       DelinquentRegisterFileParser parser,
                                       AuditLogService auditLogService) {
         this.registerRepository = registerRepository;
         this.documentRepository = documentRepository;
+        this.applicationRepository = applicationRepository;
+        this.applicantRepository = applicantRepository;
         this.parser = parser;
         this.auditLogService = auditLogService;
     }
@@ -91,6 +101,26 @@ public class DelinquentRegisterService {
                         idNumber, applicationId, result.isMatched() ? "MATCH" : "clear"));
 
         return result;
+    }
+
+    /**
+     * The candidate's own ID/passport number already on file, so the reviewer does not have to
+     * retype it — {@code Applicant.idPassportNumber} is captured at profile/registration time.
+     * Deliberately a narrow, dedicated lookup rather than adding this to {@code ApplicationResponse}
+     * generally: that DTO is read far more broadly than this one check panel, and
+     * {@code ApplicantResponse} masks this same field everywhere else it is shown — this endpoint
+     * is scoped to exactly the roles that may already run a delinquent-register check, not every
+     * caller of the application/applicant APIs.
+     */
+    public String getApplicantIdNumber(String applicationId) {
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
+        if (application.getApplicant() == null || application.getApplicant().getId() == null) {
+            return null;
+        }
+        return applicantRepository.findById(application.getApplicant().getId())
+                .map(Applicant::getIdPassportNumber)
+                .orElse(null);
     }
 
     private DocumentResponse findIdDocument(String applicationId) {
