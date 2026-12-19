@@ -5,6 +5,7 @@ import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import EmptyState from '@/components/EmptyState';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTenant } from '@/contexts/TenantContext';
 import { useToast } from '@/components/Toast';
 import { apiFetch } from '@/lib/api-fetch';
 import { getApplicantId, getApplications as fetchApplications } from '@/services/candidateService';
@@ -28,12 +29,16 @@ import {
 
 interface Application {
   id: string;
+  /** APP-2026-7F3K9QX2: what the candidate quotes, in place of the record's id. */
+  referenceNumber: string;
   jobTitle: string;
   company: string;
   companyLogo?: string;
   department: string;
   location: string;
-  jobType: 'full_time' | 'part_time' | 'contract' | 'internship';
+  /** The posting's employment type (FULL_TIME, CONTRACT, …), when known. */
+  jobType?: string;
+  closingDate?: string;
   appliedDate: string;
   lastUpdated: string;
   status: 'applied' | 'under_review' | 'phone_screening' | 'technical_interview' | 'final_interview' | 'offer_extended' | 'hired' | 'rejected' | 'withdrawn';
@@ -76,6 +81,16 @@ interface Application {
   priority: 'high' | 'medium' | 'low';
 }
 
+/** A posting's requirements or benefits, stored as free text, as a list of points. */
+function toPoints(value: unknown): string[] {
+  if (Array.isArray(value)) return value.filter(v => typeof v === 'string' && v.trim()).map(v => v.trim());
+  if (typeof value !== 'string') return [];
+  return value
+    .split(/\r?\n|;|•/)
+    .map(line => line.replace(/^\s*(?:[-*]|\d+[.)])\s*/, '').trim())
+    .filter(Boolean);
+}
+
 function mapApplicationStatus(status: string): Application['status'] {
   const statusMap: Record<string, Application['status']> = {
     SUBMITTED: 'applied',
@@ -94,12 +109,14 @@ function mapApplicationStatus(status: string): Application['status'] {
 
 export default function MyApplicationsPage() {
   const { user } = useAuth();
+  const { tenant } = useTenant();
+  const organisation = tenant?.name || '';
   const { toast } = useToast();
   const [applications, setApplications] = useState<Application[]>([]);
   const [selectedApplication, setSelectedApplication] = useState<Application | null>(null);
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
-  const [sortBy, setSortBy] = useState<'date' | 'company' | 'status'>('date');
+  const [sortBy, setSortBy] = useState<'date' | 'title' | 'status'>('date');
   const [loading, setLoading] = useState(true);
   const [withdrawModal, setWithdrawModal] = useState<{ id: string } | null>(null);
   const [withdrawReason, setWithdrawReason] = useState('');
@@ -114,11 +131,13 @@ export default function MyApplicationsPage() {
       const apps = await fetchApplications(applicantId);
       const mapped: Application[] = apps.map((a: any) => ({
         id: a.id,
-        jobTitle: a.jobTitle || '',
-        company: 'ShumelaHire',
+        referenceNumber: a.referenceNumber || '',
+        jobTitle: a.jobTitle || 'Position no longer listed',
+        company: organisation,
         department: a.department || '',
         location: a.location || '',
-        jobType: 'full_time' as const,
+        jobType: a.employmentType || undefined,
+        closingDate: a.closingDate || undefined,
         appliedDate: a.submittedAt || a.createdAt || new Date().toISOString(),
         lastUpdated: a.updatedAt || a.submittedAt || new Date().toISOString(),
         status: mapApplicationStatus(a.status),
@@ -130,9 +149,9 @@ export default function MyApplicationsPage() {
           type: d.documentType || d.type || 'other',
           uploadedDate: d.uploadedAt || d.createdAt || new Date().toISOString(),
         })),
-        jobDescription: '',
-        requirements: [],
-        benefits: [],
+        jobDescription: a.jobDescription || '',
+        requirements: toPoints(a.requirements),
+        benefits: toPoints(a.benefits),
         feedback: a.feedback || undefined,
         rejectionReason: a.rejectionReason || undefined,
         priority: 'medium' as const,
@@ -143,7 +162,7 @@ export default function MyApplicationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, organisation]);
 
   useEffect(() => {
     loadApplications();
@@ -184,7 +203,8 @@ export default function MyApplicationsPage() {
     const matchesStatus = filterStatus === 'all' || app.status === filterStatus;
     const matchesSearch = searchTerm === '' || 
       app.jobTitle.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      app.company.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      app.referenceNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      app.location.toLowerCase().includes(searchTerm.toLowerCase()) ||
       app.department.toLowerCase().includes(searchTerm.toLowerCase());
     
     return matchesStatus && matchesSearch;
@@ -192,8 +212,8 @@ export default function MyApplicationsPage() {
     switch (sortBy) {
       case 'date':
         return new Date(b.lastUpdated).getTime() - new Date(a.lastUpdated).getTime();
-      case 'company':
-        return a.company.localeCompare(b.company);
+      case 'title':
+        return a.jobTitle.localeCompare(b.jobTitle);
       case 'status':
         return a.status.localeCompare(b.status);
       default:
@@ -245,20 +265,22 @@ export default function MyApplicationsPage() {
   const actions = (
     <div className="flex items-center gap-3">
       <div className="relative">
-        <MagnifyingGlassIcon className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+        <MagnifyingGlassIcon aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-band-muted" />
         <input
-          type="text"
-          placeholder="Search applications..."
+          type="search"
+          aria-label="Search applications"
+          placeholder="Search by job or reference"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="pl-10 pr-4 py-2 border border-gray-300 rounded-control focus:ring-2 focus:ring-gold-500/60 focus:border-violet-400"
+          className="band-control pl-10 pr-4 py-2 rounded-control text-sm"
         />
       </div>
       
       <select
+        aria-label="Filter by status"
         value={filterStatus}
         onChange={(e) => setFilterStatus(e.target.value)}
-        className="px-3 py-2 border border-gray-300 rounded-control focus:ring-2 focus:ring-gold-500/60 focus:border-violet-400"
+        className="band-control px-3 py-2 rounded-control text-sm"
       >
         <option value="all">All Status</option>
         <option value="applied">Applied</option>
@@ -273,12 +295,13 @@ export default function MyApplicationsPage() {
       </select>
       
       <select
+        aria-label="Sort applications"
         value={sortBy}
-        onChange={(e) => setSortBy(e.target.value as any)}
-        className="px-3 py-2 border border-gray-300 rounded-control focus:ring-2 focus:ring-gold-500/60 focus:border-violet-400"
+        onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+        className="band-control px-3 py-2 rounded-control text-sm"
       >
         <option value="date">Sort by Date</option>
-        <option value="company">Sort by Company</option>
+        <option value="title">Sort by Job title</option>
         <option value="status">Sort by Status</option>
       </select>
     </div>
@@ -333,16 +356,28 @@ export default function MyApplicationsPage() {
                             {getStatusIcon(application.status)}
                             <span className="ml-1">{getEnumLabel('applicationStatus', application.status)}</span>
                           </span>
-                          <StatusPill value={application.jobType} domain="employmentType" size="sm" />
-                          <StatusPill value={application.priority} domain="priority" size="sm" />
+                          {application.jobType && (
+                            <StatusPill value={application.jobType} domain="employmentType" size="sm" />
+                          )}
                         </div>
-                        
-                        <p className="text-lg text-gold-600 font-medium">{application.company}</p>
-                        <div className="flex items-center space-x-4 mt-2 text-sm text-gray-600">
-                          <span className="flex items-center">
-                            <MapPinIcon className="w-4 h-4 mr-1" />
-                            {application.location}
-                          </span>
+
+                        <p className="text-sm text-gray-600">
+                          {[application.department, application.company].filter(Boolean).join(' · ')}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-sm text-gray-600">
+                          {application.referenceNumber && (
+                            <span className="flex items-center">
+                              <DocumentTextIcon className="w-4 h-4 mr-1" aria-hidden="true" />
+                              <span className="sr-only">Reference </span>
+                              <span className="font-mono font-medium text-gray-800">{application.referenceNumber}</span>
+                            </span>
+                          )}
+                          {application.location && (
+                            <span className="flex items-center">
+                              <MapPinIcon className="w-4 h-4 mr-1" />
+                              {application.location}
+                            </span>
+                          )}
                           <span className="flex items-center">
                             <CalendarIcon className="w-4 h-4 mr-1" />
                             Applied {getDaysAgo(application.appliedDate)}
@@ -476,8 +511,17 @@ export default function MyApplicationsPage() {
                 <div className="flex items-start justify-between mb-6">
                   <div>
                     <h2 className="text-2xl font-bold text-gray-900">{selectedApplication.jobTitle}</h2>
-                    <p className="text-lg text-gold-600 font-medium mt-1">{selectedApplication.company}</p>
-                    <p className="text-sm text-gray-600 mt-1">{selectedApplication.department} • {selectedApplication.location}</p>
+                    {selectedApplication.referenceNumber && (
+                      <p className="text-sm text-gray-600 mt-1">
+                        Reference{' '}
+                        <span className="font-mono font-semibold text-gray-900">{selectedApplication.referenceNumber}</span>
+                      </p>
+                    )}
+                    <p className="text-sm text-gray-600 mt-1">
+                      {[selectedApplication.department, selectedApplication.location, selectedApplication.company]
+                        .filter(Boolean)
+                        .join(' • ')}
+                    </p>
                   </div>
                   <button
                     onClick={() => setSelectedApplication(null)}
@@ -543,22 +587,19 @@ export default function MyApplicationsPage() {
                     <div>
                       <h3 className="text-lg font-semibold text-gray-900 mb-3">Job Details</h3>
                       <div className="bg-gray-50 rounded-control p-4 space-y-3">
-                        <div className="flex justify-between">
-                          <span className="font-medium">Position:</span>
-                          <span>{selectedApplication.jobTitle}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="font-medium">Department:</span>
-                          <span>{selectedApplication.department}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="font-medium">Location:</span>
-                          <span>{selectedApplication.location}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="font-medium">Job Type:</span>
-                          <span>{getEnumLabel('employmentType', selectedApplication.jobType)}</span>
-                        </div>
+                        {[
+                          ['Position', selectedApplication.jobTitle],
+                          ['Reference', selectedApplication.referenceNumber],
+                          ['Department', selectedApplication.department],
+                          ['Location', selectedApplication.location],
+                          ['Job Type', selectedApplication.jobType ? getEnumLabel('employmentType', selectedApplication.jobType) : ''],
+                          ['Closing date', selectedApplication.closingDate ? new Date(selectedApplication.closingDate).toLocaleDateString() : ''],
+                        ].map(([label, value]) => (
+                          <div key={label} className="flex justify-between gap-4">
+                            <span className="font-medium">{label}:</span>
+                            <span className="text-right text-gray-700">{value || 'Not specified'}</span>
+                          </div>
+                        ))}
                         {selectedApplication.salaryRange && (
                           <div className="flex justify-between">
                             <span className="font-medium">Salary Range:</span>
@@ -570,32 +611,38 @@ export default function MyApplicationsPage() {
 
                     <div>
                       <h3 className="text-lg font-semibold text-gray-900 mb-3">Job Description</h3>
-                      <p className="text-sm text-gray-700">{selectedApplication.jobDescription}</p>
+                      <p className="text-sm text-gray-700 whitespace-pre-line">
+                        {selectedApplication.jobDescription || 'No description was published for this position.'}
+                      </p>
                     </div>
 
-                    <div>
-                      <h3 className="text-lg font-semibold text-gray-900 mb-3">Requirements</h3>
-                      <ul className="space-y-1">
-                        {selectedApplication.requirements.map((req, index) => (
-                          <li key={index} className="flex items-start text-sm text-gray-700">
-                            <CheckCircleIcon className="w-4 h-4 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
-                            {req}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                    {selectedApplication.requirements.length > 0 && (
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-3">Requirements</h3>
+                        <ul className="space-y-1">
+                          {selectedApplication.requirements.map((req, index) => (
+                            <li key={index} className="flex items-start text-sm text-gray-700">
+                              <CheckCircleIcon className="w-4 h-4 text-green-500 mr-2 mt-0.5 flex-shrink-0" />
+                              {req}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
 
-                    <div>
-                      <h3 className="text-lg font-semibold text-gray-900 mb-3">Benefits</h3>
-                      <ul className="space-y-1">
-                        {selectedApplication.benefits.map((benefit, index) => (
-                          <li key={index} className="flex items-start text-sm text-gray-700">
-                            <CheckCircleIcon className="w-4 h-4 text-violet-500 mr-2 mt-0.5 flex-shrink-0" />
-                            {benefit}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                    {selectedApplication.benefits.length > 0 && (
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-3">Benefits</h3>
+                        <ul className="space-y-1">
+                          {selectedApplication.benefits.map((benefit, index) => (
+                            <li key={index} className="flex items-start text-sm text-gray-700">
+                              <CheckCircleIcon className="w-4 h-4 text-violet-500 mr-2 mt-0.5 flex-shrink-0" />
+                              {benefit}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
 
                     {selectedApplication.contactPerson && (
                       <div>

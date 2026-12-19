@@ -116,7 +116,7 @@ public class PublicApplicationService {
     }
 
     /** What the confirmation screen needs. */
-    public record Result(String applicationId, String jobTitle, boolean hasAccount) {}
+    public record Result(String applicationId, String referenceNumber, String jobTitle, boolean hasAccount) {}
 
     public Result apply(PublicApplicationRequest request, MultipartFile cv) throws IOException {
         return apply(request, cv, List.of());
@@ -143,6 +143,39 @@ public class PublicApplicationService {
         Applicant applicant = existing
                 .map(a -> fillBlanks(a, request))
                 .orElseGet(() -> newApplicant(email, request));
+        return file(applicant, job, request, cv, qualificationFiles, "PUBLIC_APPLICATION_SUBMITTED",
+                "Applied without signing in; " + (existing.isPresent() ? "existing" : "new") + " applicant");
+    }
+
+    /**
+     * The same form, submitted by a signed-in applicant for themselves. The applicant comes from
+     * the session, never from the payload, and the email on the form is ignored in favour of the
+     * account's. Unlike the guest path, the answers are theirs to change, so they replace what the
+     * profile held — that is how a signed-in candidate keeps their profile up to date.
+     */
+    public Result applyAsApplicant(String applicantId, PublicApplicationRequest request, MultipartFile cv,
+                                   List<MultipartFile> qualifications) throws IOException {
+        validateCv(cv);
+        List<MultipartFile> qualificationFiles = qualifications == null ? List.of()
+                : qualifications.stream().filter(f -> f != null && !f.isEmpty()).toList();
+        validateQualifications(qualificationFiles, cv.getSize());
+        OpenJob job = resolveOpenJob(request.getJobId());
+
+        Applicant applicant = applicantRepository.findById(applicantId)
+                .orElseThrow(() -> new IllegalArgumentException("Your applicant profile could not be found."));
+        if (applicationRepository.existsByApplicantIdAndJobPostingId(applicant.getId(), job.applyId())) {
+            throw new DuplicateApplicationException("You have already applied for this position.");
+        }
+
+        overwrite(applicant, request);
+        return file(applicant, job, request, cv, qualificationFiles, "APPLICATION_SUBMITTED",
+                "Applied through the application form while signed in");
+    }
+
+    /** Everything after the applicant is settled: save them, store files, file the application. */
+    private Result file(Applicant applicant, OpenJob job, PublicApplicationRequest request, MultipartFile cv,
+                        List<MultipartFile> qualificationFiles, String auditAction, String auditNote)
+            throws IOException {
         applicant = applicantRepository.save(applicant);
 
         String key = storageService.store(cv, "cvs/" + applicant.getId());
@@ -162,15 +195,15 @@ public class PublicApplicationService {
             saveQualificationDocument(applicant, application.getId(), qualification);
         }
 
-        auditLogService.logUserAction(applicant.getId(), "PUBLIC_APPLICATION_SUBMITTED", "APPLICATION",
-                application.getId(), String.format(
-                        "Applied without signing in for %s (job %s); %s applicant; %d qualification document(s)",
-                        job.title(), job.applyId(), existing.isPresent() ? "existing" : "new",
-                        qualificationFiles.size()));
-        logger.info("Public application {} filed for applicant {} on job {}",
+        auditLogService.logUserAction(applicant.getId(), auditAction, "APPLICATION", application.getId(),
+                String.format("%s for %s (job %s); %d qualification document(s)",
+                        auditNote, job.title(), job.applyId(), qualificationFiles.size()));
+        logger.info("Application {} filed for applicant {} on job {} via the application form",
                 application.getId(), applicant.getId(), job.applyId());
 
-        return new Result(application.getId(), job.title(), applicant.getUserId() != null);
+        String reference = application.getReferenceNumber() != null ? application.getReferenceNumber()
+                : ApplicationReference.of(application.getId(), LocalDateTime.now());
+        return new Result(application.getId(), reference, job.title(), applicant.getUserId() != null);
     }
 
     // ── Job ────────────────────────────────────────────────────────────────
@@ -344,6 +377,38 @@ public class PublicApplicationService {
         }
         a.setUpdatedAt(LocalDateTime.now());
         return a;
+    }
+
+    /** The signed-in path: the form is the candidate's own and its answers replace the profile's. */
+    static Applicant overwrite(Applicant a, PublicApplicationRequest r) {
+        a.setName(r.getFirstName().trim());
+        a.setSurname(r.getLastName().trim());
+        a.setAlternativeEmail(blankToNull(lower(r.getAlternativeEmail())));
+        a.setPhone(r.getMobilePhone());
+        a.setHomePhone(blankToNull(r.getHomePhone()));
+        a.setIdPassportNumber(r.getIdPassportNumber().trim());
+        a.setCitizenshipStatus(citizenshipStatus(r));
+        a.setWorkPermitStatus(blankToNull(r.getWorkPermit()));
+        a.setRace(r.getEthnicity());
+        a.setGender(r.getGender());
+        a.setDisabilityStatus(r.getDisability());
+        a.setDisabilityDetails("Yes".equals(r.getDisability()) ? blankToNull(r.getDisabilityDetails()) : null);
+        a.setNationality(r.getNationality());
+        a.setHighestQualification(r.getHighestQualification());
+        a.setQualificationName(blankToNull(r.getQualificationName()));
+        if (r.getQualificationName() != null && !r.getQualificationName().isBlank()) {
+            a.setEducation(r.getQualificationName().trim());
+        }
+        a.setCurrentJobTitle(blankToNull(r.getCurrentJobTitle()));
+        a.setYearsInCurrentRole(r.getYearsInCurrentRole());
+        a.setDemographicsConsent(true);
+        a.setDemographicsConsentDate(LocalDateTime.now());
+        a.setUpdatedAt(LocalDateTime.now());
+        return a;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     /** In the vocabulary the candidate profile already uses. */
