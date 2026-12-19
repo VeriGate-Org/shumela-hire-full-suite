@@ -988,6 +988,52 @@
   background-color: var(--card);
 }
 
+/* The careers application form (/apply) is drawn in the IDC careers palette with fixed slate
+   ink. In dark mode its white cards become navy through the rule above, but the ink did not
+   follow, leaving the labels, headings and help text dark on navy — unreadable. Inside the
+   form, the ink is turned light. Form fields keep their light fill and dark text, and the gold
+   buttons keep dark text on gold: both still read, so they are left out. */
+.dark .idc-apply-form :is(.text-\[\#0F172A\], .text-\[\#334155\]):not(input, select, textarea, .bg-\[\#F1C54B\]) {
+  color: #f8fafc;
+}
+
+.dark .idc-apply-form :is(.text-\[\#475569\], .text-\[\#64748B\]):not(input, select, textarea) {
+  color: #cbd5e1;
+}
+
+.dark .idc-apply-form :is(.text-\[\#05527E\], .hover\:text-\[\#05527E\]:hover):not(.bg-\[\#F1C54B\]) {
+  color: #7cc4ee;
+}
+
+.dark .idc-apply-form .text-\[\#047469\] {
+  color: #5eead4;
+}
+
+.dark .idc-apply-form .text-\[\#B91C1C\] {
+  color: #fca5a5;
+}
+
+.dark .idc-apply-form .text-\[\#B7791F\] {
+  color: #f6c453;
+}
+
+/* Panels inside the cards that are painted their own light tint. */
+.dark .idc-apply-form .bg-\[\#F8FAFC\] {
+  background-color: rgb(255 255 255 / 0.06);
+}
+
+.dark .idc-apply-form :is(.border-\[\#E2E8F0\], .divide-\[\#E2E8F0\] > *) {
+  border-color: rgb(255 255 255 / 0.14);
+}
+
+.dark .idc-apply-form .border-\[\#0F172A\] {
+  border-color: #f8fafc;
+}
+
+.dark .idc-apply-form .border-\[\#94A3B8\] {
+  border-color: rgb(255 255 255 / 0.35);
+}
+
 .dark .bg-opacity-50 {
   --tw-bg-opacity: 0.5;
 }
