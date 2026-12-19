@@ -58,6 +58,7 @@ import AiAssistPanel from '@/components/ai/AiAssistPanel';
 import AiCandidateRanking from '@/components/ai/AiCandidateRanking';
 import AiOfferPrediction from '@/components/ai/AiOfferPrediction';
 import BackgroundCheckPanel from '@/components/BackgroundCheckPanel';
+import DelinquentRegisterCheckPanel from '@/components/applications/DelinquentRegisterCheckPanel';
 import VerificationReportDownload from '@/components/VerificationReportDownload';
 import ScreeningNotesPanel, { ScreeningNotesHandle } from '@/components/ScreeningNotesPanel';
 import ShortlistButton from '@/components/ShortlistButton';
@@ -1785,6 +1786,7 @@ export default function PipelinePage() {
                 onChecksUpdated={() => loadVerificationSummaries(applications)}
                 readOnly={isHiredStage}
               />
+              <DelinquentRegisterCheckPanel applicationId={selectedApplication.id} />
             </div>
           );
 

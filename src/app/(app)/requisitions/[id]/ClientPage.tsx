@@ -58,6 +58,7 @@ export default function RequisitionDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showAudit, setShowAudit] = useState(false);
+  const [assignedRecruiterNames, setAssignedRecruiterNames] = useState<string[]>([]);
 
   const fetchRequisitionDetails = useCallback(async () => {
     try {
@@ -88,6 +89,18 @@ export default function RequisitionDetailPage() {
         setRouting(isRouting(payload) ? payload : null);
       } catch {
         setRouting(null);
+      }
+
+      // Register #48: resolved to names, not just ids — a separate, best-effort call so an
+      // unavailable endpoint omits the figure rather than taking the whole page down with it.
+      try {
+        const recruitersResponse = await apiFetch(`/api/requisitions/${requisitionId}/assigned-recruiters`);
+        const recruiters = recruitersResponse.ok ? await recruitersResponse.json() : [];
+        setAssignedRecruiterNames(
+          Array.isArray(recruiters) ? recruiters.map((r: { name?: string; id?: string }) => r.name || r.id || '') : [],
+        );
+      } catch {
+        setAssignedRecruiterNames([]);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
@@ -368,6 +381,11 @@ export default function RequisitionDetailPage() {
                   tone: routing?.escalated ? 'warning' : 'default',
                 },
                 { label: 'Department', value: requisition.department },
+                {
+                  label: 'Assigned recruiters',
+                  value: assignedRecruiterNames.length > 0 ? assignedRecruiterNames.join(', ') : undefined,
+                  absent: 'Not assigned — every recruiter can already see this requisition',
+                },
                 {
                   label: 'Raised',
                   value: requisition.createdAt ? formatDate(new Date(requisition.createdAt)) : undefined,

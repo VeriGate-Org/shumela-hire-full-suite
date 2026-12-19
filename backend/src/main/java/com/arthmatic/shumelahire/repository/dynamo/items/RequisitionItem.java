@@ -2,6 +2,8 @@ package com.arthmatic.shumelahire.repository.dynamo.items;
 
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.*;
 
+import java.util.List;
+
 /**
  * DynamoDB item for the Requisition entity.
  *
@@ -47,6 +49,8 @@ public class RequisitionItem {
     private String status;
     private String createdBy;
     private String hiringManagerId;
+    // Stored as a native DynamoDB list, following JobPostingItem/ReportScheduleItem — no JSON encoding.
+    private List<String> assignedRecruiterIds;
     private String pendingApproverId;
     private String jobProfileDocumentKey;
     private String jobProfileDocumentFilename;
@@ -155,6 +159,9 @@ public class RequisitionItem {
 
     public String getHiringManagerId() { return hiringManagerId; }
     public void setHiringManagerId(String hiringManagerId) { this.hiringManagerId = hiringManagerId; }
+
+    public List<String> getAssignedRecruiterIds() { return assignedRecruiterIds; }
+    public void setAssignedRecruiterIds(List<String> assignedRecruiterIds) { this.assignedRecruiterIds = assignedRecruiterIds; }
 
     public String getPendingApproverId() { return pendingApproverId; }
     public void setPendingApproverId(String pendingApproverId) { this.pendingApproverId = pendingApproverId; }

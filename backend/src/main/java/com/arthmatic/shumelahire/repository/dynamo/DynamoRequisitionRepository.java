@@ -214,6 +214,7 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
             entity.setCreatedBy(item.getCreatedBy());
         }
         entity.setHiringManagerId(item.getHiringManagerId());
+        entity.setAssignedRecruiterIds(item.getAssignedRecruiterIds());
         entity.setPendingApproverId(item.getPendingApproverId());
         entity.setJobProfileDocumentKey(item.getJobProfileDocumentKey());
         entity.setJobProfileDocumentFilename(item.getJobProfileDocumentFilename());
@@ -312,6 +313,7 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
             item.setCreatedBy(entity.getCreatedBy());
         }
         item.setHiringManagerId(entity.getHiringManagerId());
+        item.setAssignedRecruiterIds(entity.getAssignedRecruiterIds());
         item.setPendingApproverId(entity.getPendingApproverId());
         item.setJobProfileDocumentKey(entity.getJobProfileDocumentKey());
         item.setJobProfileDocumentFilename(entity.getJobProfileDocumentFilename());

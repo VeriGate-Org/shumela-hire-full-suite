@@ -70,4 +70,11 @@ describe('requisitionToFormData', () => {
     expect(requisitionToFormData(requisition({ timeToHireTargetWorkingDays: 60 })).timeToHireTargetWorkingDays).toBe(60);
     expect(requisitionToFormData(requisition({ timeToHireTargetWorkingDays: undefined })).timeToHireTargetWorkingDays).toBe(45);
   });
+
+  it('carries assignedRecruiterIds through, defaulting to an empty list rather than undefined (register #48)', () => {
+    expect(requisitionToFormData(requisition({ assignedRecruiterIds: ['r1', 'r2'] })).assignedRecruiterIds)
+      .toEqual(['r1', 'r2']);
+    expect(requisitionToFormData(requisition({ assignedRecruiterIds: undefined })).assignedRecruiterIds)
+      .toEqual([]);
+  });
 });
