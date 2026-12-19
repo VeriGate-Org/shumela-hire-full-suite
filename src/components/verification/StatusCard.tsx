@@ -16,6 +16,10 @@ export type BadgeTone = 'ok' | 'wait' | 'block';
 
 interface StatusCardProps {
   icon: React.ReactNode;
+  /** True when `icon` already carries its own brand background (e.g. a provider's logo mark) —
+   * rendered as-is rather than inside the default teal/navy gradient tile, so the two
+   * backgrounds don't stack. */
+  iconIsBrandMark?: boolean;
   title: string;
   subtitle?: string;
   /** A small third line under the subtitle — e.g. a provider/compliance credit line. */
@@ -65,11 +69,17 @@ function Dot({ state }: { state: StatusRowState }) {
  * footer surfacing the latest event. Matches the approved design
  * (verification-redesign-plan artifact).
  */
-export default function StatusCard({ icon, title, subtitle, meta, badge, rows, footer, action, emptyState }: StatusCardProps) {
+export default function StatusCard({ icon, iconIsBrandMark, title, subtitle, meta, badge, rows, footer, action, emptyState }: StatusCardProps) {
   return (
     <div className="enterprise-card p-4">
       <div className="flex items-center gap-3">
-        <div className="flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-[9px] bg-gradient-to-br from-primary to-[#032E49] text-gold-400">
+        <div
+          className={
+            iconIsBrandMark
+              ? 'flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center overflow-hidden rounded-[9px]'
+              : 'flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-[9px] bg-gradient-to-br from-primary to-[#032E49] text-gold-400'
+          }
+        >
           {icon}
         </div>
         <div className="min-w-0 flex-1">

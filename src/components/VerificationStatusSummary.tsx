@@ -194,7 +194,8 @@ export default function VerificationStatusSummary({
   return (
     <div className="space-y-2">
       <StatusCard
-        icon={<span aria-hidden="true">✓</span>}
+        icon={<img src="/icons/dots-africa-logo.png" alt="Dots Africa" className="h-full w-full object-cover" />}
+        iconIsBrandMark
         title="Background check"
         subtitle={`${totalRequired} required check${totalRequired !== 1 ? 's' : ''} for this role${summary.enforceCheckCompletion ? ' · Enforced' : ''}`}
         meta="Powered by Dots Africa (NCR: NCRCB38)"
