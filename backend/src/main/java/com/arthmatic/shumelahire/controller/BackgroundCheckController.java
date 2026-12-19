@@ -7,12 +7,14 @@ import com.arthmatic.shumelahire.entity.BackgroundCheckType;
 import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.BackgroundCheckDataRepository;
+import com.arthmatic.shumelahire.security.ActorResolver;
 import com.arthmatic.shumelahire.service.BackgroundCheckService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import com.arthmatic.shumelahire.annotation.FeatureGate;
 import org.springframework.web.bind.annotation.*;
 
@@ -60,19 +62,24 @@ public class BackgroundCheckController {
     @Autowired
     private com.arthmatic.shumelahire.service.VerificationReportService verificationReportService;
 
+    @Autowired
+    private ActorResolver actorResolver;
+
     /**
-     * Initiate a background check for an application.
+     * Initiate a background check for an application — every one of the role's required check
+     * types in a single request, never a hand-picked subset. Consent is not a field in this
+     * request any more: the service refuses (as a clean 400, via the global handler) unless the
+     * candidate's {@code DOTS_BACKGROUND_CHECK} consent is already signed.
      */
     @PostMapping("/applications/{applicationId}/initiate")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
     public ResponseEntity<BackgroundCheck> initiateCheck(
+            Authentication authentication,
             @PathVariable String applicationId,
             @RequestBody Map<String, Object> request) {
 
         String candidateName = (String) request.get("candidateName");
         String candidateEmail = (String) request.get("candidateEmail");
-        Boolean consentObtained = (Boolean) request.getOrDefault("consentObtained", false);
-        String initiatedBy = request.get("initiatedBy") != null ? request.get("initiatedBy").toString() : null;
 
         @SuppressWarnings("unchecked")
         List<String> rawCheckTypes = (List<String>) request.get("checkTypes");
@@ -96,7 +103,7 @@ public class BackgroundCheckController {
         // a 400) when nothing is on file.
         BackgroundCheck check = backgroundCheckService.initiateCheck(
                 applicationId, candidateName, candidateEmail,
-                checkTypes, consentObtained, initiatedBy);
+                checkTypes, actorResolver.actingUserId(authentication));
 
         return ResponseEntity.status(HttpStatus.CREATED).body(check);
     }

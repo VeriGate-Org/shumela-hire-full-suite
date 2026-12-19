@@ -23,17 +23,21 @@ public interface BackgroundCheckService {
      * {@code IllegalArgumentException}) when nothing is on file, rather than falling back to any
      * caller-supplied value.
      *
+     * <p>Consent is not a caller-supplied flag any more — implementations must refuse (throw
+     * {@code IllegalStateException}) unless the candidate's {@code ConsentRequest} of type
+     * {@code DOTS_BACKGROUND_CHECK} is {@code SIGNED} or {@code MANUALLY_COMPLETED}. There is no
+     * UI path that lets a check run without one.
+     *
      * @param applicationId  the application ID to link the check to
      * @param candidateName  full name of the candidate
      * @param candidateEmail  email address for consent/notification
      * @param checkTypes  the checks to run — a closed set, register #58
-     * @param consentObtained  whether candidate consent was obtained
      * @param initiatedBy  the user ID initiating the check
      * @return the created BackgroundCheck entity
      */
     BackgroundCheck initiateCheck(String applicationId,
                                   String candidateName, String candidateEmail,
-                                  List<BackgroundCheckType> checkTypes, boolean consentObtained,
+                                  List<BackgroundCheckType> checkTypes,
                                   String initiatedBy);
 
     /**
