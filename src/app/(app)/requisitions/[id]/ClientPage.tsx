@@ -13,6 +13,7 @@ import DecisionBar, { SecondaryAction } from '@/components/record/DecisionBar';
 import RoutingStrip from '@/components/record/RoutingStrip';
 import StageRail from '@/components/record/StageRail';
 import TermsGrid from '@/components/record/TermsGrid';
+import { useHrManagers } from '@/hooks/useHrManagers';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/Toast';
 import { approvalTimelineService } from '@/services/approvalTimelineService';
@@ -59,6 +60,7 @@ export default function RequisitionDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [showAudit, setShowAudit] = useState(false);
   const [assignedRecruiterNames, setAssignedRecruiterNames] = useState<string[]>([]);
+  const { hrManagers } = useHrManagers();
 
   const fetchRequisitionDetails = useCallback(async () => {
     try {
@@ -304,6 +306,7 @@ export default function RequisitionDetailPage() {
           <WorkflowActions
             requisition={requisition}
             userRole={user.role as ApprovalRole}
+            currentUserId={String(user.id)}
             onAction={(action, comment) => handleWorkflowAction(action, comment)}
             onResend={handleResend}
             onForward={handleForward}
@@ -381,6 +384,13 @@ export default function RequisitionDetailPage() {
                   tone: routing?.escalated ? 'warning' : 'default',
                 },
                 { label: 'Department', value: requisition.department },
+                {
+                  label: 'HR approver',
+                  value: requisition.hrApproverId
+                    ? hrManagers.find((h) => h.id === requisition.hrApproverId)?.name ?? requisition.hrApproverId
+                    : undefined,
+                  absent: 'Not assigned — any HR Manager can approve',
+                },
                 {
                   label: 'Assigned recruiters',
                   value: assignedRecruiterNames.length > 0 ? assignedRecruiterNames.join(', ') : undefined,

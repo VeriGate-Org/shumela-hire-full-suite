@@ -109,6 +109,7 @@ public class DynamoDepartmentRepository extends DynamoRepository<DepartmentItem,
         dept.setName(item.getName());
         dept.setCode(item.getCode());
         dept.setDescription(item.getDescription());
+        dept.setHrManagerId(item.getHrManagerId());
         dept.setIsActive(item.getIsActive());
         if (item.getCreatedAt() != null) {
             dept.setCreatedAt(TimestampUtils.parseTimestamp(item.getCreatedAt()));
@@ -143,6 +144,7 @@ public class DynamoDepartmentRepository extends DynamoRepository<DepartmentItem,
         item.setName(entity.getName());
         item.setCode(entity.getCode());
         item.setDescription(entity.getDescription());
+        item.setHrManagerId(entity.getHrManagerId());
         item.setIsActive(entity.getIsActive());
         if (entity.getCreatedAt() != null) {
             item.setCreatedAt(entity.getCreatedAt().format(ISO_FMT));

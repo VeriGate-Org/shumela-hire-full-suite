@@ -16,6 +16,9 @@ public class Department extends TenantAwareEntity {
 
     private String description;
 
+    /** User id of the HR Manager who approves this department's requisitions by default. */
+    private String hrManagerId;
+
     private Boolean isActive = true;
 
     private LocalDateTime createdAt;
@@ -49,6 +52,9 @@ public class Department extends TenantAwareEntity {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+
+    public String getHrManagerId() { return hrManagerId; }
+    public void setHrManagerId(String hrManagerId) { this.hrManagerId = hrManagerId; }
 
     public Boolean getIsActive() { return isActive; }
     public void setIsActive(Boolean isActive) { this.isActive = isActive; }

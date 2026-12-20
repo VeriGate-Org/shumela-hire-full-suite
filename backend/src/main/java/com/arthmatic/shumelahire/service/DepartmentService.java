@@ -1,5 +1,8 @@
 package com.arthmatic.shumelahire.service;
 
+import com.arthmatic.shumelahire.entity.User;
+import com.arthmatic.shumelahire.repository.UserDataRepository;
+
 import com.arthmatic.shumelahire.dto.DepartmentRequest;
 import com.arthmatic.shumelahire.entity.Department;
 import com.arthmatic.shumelahire.repository.DepartmentDataRepository;
@@ -22,6 +25,9 @@ public class DepartmentService {
     @Autowired
     private AuditLogService auditLogService;
 
+    @Autowired
+    private UserDataRepository userRepository;
+
     public Department create(DepartmentRequest request) {
         if (departmentRepository.existsByName(request.getName())) {
             throw new RuntimeException("Department with name '" + request.getName() + "' already exists");
@@ -30,6 +36,7 @@ public class DepartmentService {
         Department department = new Department();
         department.setName(request.getName());
         department.setDescription(request.getDescription());
+        department.setHrManagerId(validatedHrManagerId(request.getHrManagerId()));
         department.setCode(slugGeneratorService.generateUniqueSlug(
                 request.getName(), departmentRepository::existsByCode));
 
@@ -51,6 +58,7 @@ public class DepartmentService {
 
         department.setName(request.getName());
         department.setDescription(request.getDescription());
+        department.setHrManagerId(validatedHrManagerId(request.getHrManagerId()));
 
         if (nameChanged) {
             department.setCode(slugGeneratorService.generateUniqueSlug(
@@ -61,6 +69,23 @@ public class DepartmentService {
         auditLogService.logSystemAction("UPDATE", "DEPARTMENT",
                 "Updated department: " + saved.getName() + " (id=" + saved.getId() + ")");
         return saved;
+    }
+
+    /**
+     * The department's default requisition approver must be an HR Manager in this tenant: a
+     * requisition routed to anyone else would sit in a queue nobody can clear.
+     */
+    private String validatedHrManagerId(String hrManagerId) {
+        if (hrManagerId == null || hrManagerId.isBlank()) {
+            return null;
+        }
+        User user = userRepository.findById(hrManagerId)
+                .orElseThrow(() -> new IllegalArgumentException("HR Manager not found: " + hrManagerId));
+        if (user.getRole() != User.Role.HR_MANAGER) {
+            throw new IllegalArgumentException(
+                    user.getFirstName() + " " + user.getLastName() + " is not an HR Manager");
+        }
+        return hrManagerId;
     }
 
     @Transactional(readOnly = true)

@@ -18,6 +18,7 @@ import {
 import { departmentService, Department } from '@/services/departmentService';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { useHrManagers } from '@/hooks/useHrManagers';
 import ConfirmDialog from '@/components/ConfirmDialog';
 
 export default function AdminDepartmentsPage() {
@@ -29,6 +30,10 @@ export default function AdminDepartmentsPage() {
   const [editingDepartment, setEditingDepartment] = useState<Department | null>(null);
   const [formName, setFormName] = useState('');
   const [formDescription, setFormDescription] = useState('');
+  const [formHrManagerId, setFormHrManagerId] = useState('');
+  const { hrManagers } = useHrManagers();
+  const hrManagerName = (id?: string | null) =>
+    id ? hrManagers.find((h) => h.id === id)?.name ?? id : null;
   const [saving, setSaving] = useState(false);
   const [toggleDepartment, setToggleDepartment] = useState<Department | null>(null);
   const { toast } = useToast();
@@ -72,6 +77,7 @@ export default function AdminDepartmentsPage() {
   const openCreateModal = () => {
     setFormName('');
     setFormDescription('');
+    setFormHrManagerId('');
     setEditingDepartment(null);
     setShowCreateModal(true);
   };
@@ -79,6 +85,7 @@ export default function AdminDepartmentsPage() {
   const openEditModal = (department: Department) => {
     setFormName(department.name);
     setFormDescription(department.description || '');
+    setFormHrManagerId(department.hrManagerId || '');
     setEditingDepartment(department);
     setShowCreateModal(true);
   };
@@ -88,6 +95,7 @@ export default function AdminDepartmentsPage() {
     setEditingDepartment(null);
     setFormName('');
     setFormDescription('');
+    setFormHrManagerId('');
   };
 
   const handleSave = async () => {
@@ -102,12 +110,14 @@ export default function AdminDepartmentsPage() {
         await departmentService.update(editingDepartment.id, {
           name: formName.trim(),
           description: formDescription.trim() || undefined,
+          hrManagerId: formHrManagerId || null,
         });
         toast('Department updated', 'success');
       } else {
         await departmentService.create({
           name: formName.trim(),
           description: formDescription.trim() || undefined,
+          hrManagerId: formHrManagerId || null,
         });
         toast('Department created', 'success');
       }
@@ -299,6 +309,7 @@ export default function AdminDepartmentsPage() {
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">Name</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">Code</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">Description</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">HR Approver</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">Status</th>
                     {canManage && (
                       <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">Actions</th>
@@ -319,6 +330,9 @@ export default function AdminDepartmentsPage() {
                       </td>
                       <td className="px-4 py-3">
                         <span className="text-muted-foreground line-clamp-1">{department.description || '\u2014'}</span>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span className="text-muted-foreground">{hrManagerName(department.hrManagerId) || 'Any HR Manager'}</span>
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {department.isActive ? (
@@ -409,6 +423,25 @@ export default function AdminDepartmentsPage() {
                   rows={3}
                   className="w-full px-3.5 py-2.5 text-sm font-medium border border-border rounded-control bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-ring transition-all resize-y min-h-[80px]"
                 />
+              </div>
+              <div>
+                <label htmlFor="dept-hr-manager" className="block text-[0.8125rem] font-semibold text-foreground mb-1.5">
+                  HR Approver for requisitions
+                </label>
+                <select
+                  id="dept-hr-manager"
+                  value={formHrManagerId}
+                  onChange={(e) => setFormHrManagerId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm font-medium border border-border rounded-control bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-ring transition-all"
+                >
+                  <option value="">Any HR Manager</option>
+                  {hrManagers.map((h) => (
+                    <option key={h.id} value={h.id}>{h.name}</option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  New requisitions for this department are assigned to this HR Manager for approval.
+                </p>
               </div>
             </div>
             {/* Modal Footer */}
