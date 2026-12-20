@@ -7,10 +7,13 @@ import com.arthmatic.shumelahire.entity.Applicant;
 import com.arthmatic.shumelahire.dto.ApplicationSummaryResponse;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.PipelineStage;
+import com.arthmatic.shumelahire.entity.PipelineTransition;
 import com.arthmatic.shumelahire.entity.StatusStageAlignment;
 import com.arthmatic.shumelahire.entity.ApplicationStatus;
+import com.arthmatic.shumelahire.entity.TransitionType;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
+import com.arthmatic.shumelahire.repository.PipelineTransitionDataRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -21,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -64,6 +68,18 @@ public class ApplicationService {
      */
     @Autowired
     private ApplicationLifecycleGuard applicationLifecycleGuard;
+
+    /**
+     * Field-injected for the same reason as {@link #applicationLifecycleGuard} above. Register
+     * item #63 (IDC talent response): this endpoint — the one the record page's status buttons
+     * actually call — moved {@code pipelineStage} without ever writing a {@link PipelineTransition}
+     * row, so every pipeline analytics endpoint (bottlenecks, rejections, time-to-hire) was reading
+     * a table real usage never populated. {@code PipelineService} already builds this row correctly
+     * for its own (unused) move endpoint; this mirrors that shape rather than introducing a second
+     * one.
+     */
+    @Autowired
+    private PipelineTransitionDataRepository pipelineTransitionRepository;
 
     /** Optional for the same reason; without it applications are returned as stored. */
     @Autowired(required = false)
@@ -336,6 +352,7 @@ public class ApplicationService {
 
         ApplicationStatus oldStatus = application.getStatus();
         PipelineStage previousStage = application.getPipelineStage();
+        LocalDateTime previousStageEnteredAt = application.getPipelineStageEnteredAt();
         application.setStatus(newStatus);
         alignPipelineStage(application, newStatus);
 
@@ -394,9 +411,45 @@ public class ApplicationService {
                                      String.format("From %s to %s - %s", oldStatus, newStatus,
                                                   notes != null ? notes : "No notes"));
 
+        recordPipelineTransition(updatedApplication, previousStage, previousStageEnteredAt, newStatus,
+                                 notes, actorUserId);
+
         logger.info("Application {} status updated to {}", id, newStatus);
 
         return toResponse(updatedApplication);
+    }
+
+    /**
+     * Writes the structured history row the pipeline analytics endpoints actually read — see
+     * register item #63. Only written when the stage genuinely moved: a status update that leaves
+     * {@code pipelineStage} unchanged (e.g. attaching notes without progressing) isn't a transition.
+     */
+    private void recordPipelineTransition(Application application, PipelineStage fromStage,
+                                          LocalDateTime fromStageEnteredAt, ApplicationStatus newStatus,
+                                          String notes, String actorUserId) {
+        PipelineStage toStage = application.getPipelineStage();
+        if (Objects.equals(fromStage, toStage)) {
+            return;
+        }
+
+        TransitionType transitionType = switch (newStatus) {
+            case REJECTED -> TransitionType.REJECTION;
+            case WITHDRAWN -> TransitionType.WITHDRAWAL;
+            default -> TransitionType.PROGRESSION;
+        };
+
+        PipelineTransition transition = new PipelineTransition(
+                application, fromStage, toStage, transitionType, actor(actorUserId));
+        transition.setNotes(notes);
+        if (transitionType.requiresReason()) {
+            transition.setReason(notes);
+        }
+        if (fromStage != null && fromStageEnteredAt != null) {
+            transition.setDurationInPreviousStageHours(
+                    ChronoUnit.HOURS.between(fromStageEnteredAt, LocalDateTime.now()));
+        }
+
+        pipelineTransitionRepository.save(transition);
     }
 
     /**

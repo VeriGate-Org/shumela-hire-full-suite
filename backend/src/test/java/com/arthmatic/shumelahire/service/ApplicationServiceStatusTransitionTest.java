@@ -4,13 +4,17 @@ import com.arthmatic.shumelahire.entity.Applicant;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ApplicationStatus;
 import com.arthmatic.shumelahire.entity.PipelineStage;
+import com.arthmatic.shumelahire.entity.PipelineTransition;
+import com.arthmatic.shumelahire.entity.TransitionType;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
+import com.arthmatic.shumelahire.repository.PipelineTransitionDataRepository;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -38,6 +42,7 @@ class ApplicationServiceStatusTransitionTest {
     @Mock private AuditLogService auditLogService;
     @Mock private NotificationService notificationService;
     @Mock private ApplicationLifecycleGuard applicationLifecycleGuard;
+    @Mock private PipelineTransitionDataRepository pipelineTransitionRepository;
 
     private ApplicationService service;
 
@@ -45,6 +50,7 @@ class ApplicationServiceStatusTransitionTest {
     void setUp() {
         service = new ApplicationService(applicationRepository, applicantRepository, auditLogService, notificationService);
         ReflectionTestUtils.setField(service, "applicationLifecycleGuard", applicationLifecycleGuard);
+        ReflectionTestUtils.setField(service, "pipelineTransitionRepository", pipelineTransitionRepository);
     }
 
     private Application stored(ApplicationStatus status, PipelineStage stage) {
@@ -96,5 +102,62 @@ class ApplicationServiceStatusTransitionTest {
         service.updateApplicationStatus("app-1", ApplicationStatus.SCREENING, "notes", "hr-1");
 
         verify(applicationRepository).save(any(Application.class));
+    }
+
+    /**
+     * Register item #63 (IDC talent response): this endpoint moved {@code pipelineStage} without
+     * ever writing the {@link PipelineTransition} row the pipeline analytics endpoints actually
+     * read, so every dashboard built on top of it was reading a table real usage never populated.
+     * These pin that a real stage move now writes one, with the real from/to stages and actor.
+     */
+    @Test
+    @DisplayName("A real stage move writes a PipelineTransition naming the actor and the real from/to stages")
+    void realStageMoveWritesAPipelineTransition() {
+        Application app = stored(ApplicationStatus.REFERENCE_CHECK, PipelineStage.BACKGROUND_CHECK);
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(app));
+        when(applicationRepository.save(any(Application.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.updateApplicationStatus("app-1", ApplicationStatus.OFFER_PENDING, "cleared", "hr-1");
+
+        ArgumentCaptor<PipelineTransition> captor = ArgumentCaptor.forClass(PipelineTransition.class);
+        verify(pipelineTransitionRepository).save(captor.capture());
+        PipelineTransition transition = captor.getValue();
+        assertEquals(PipelineStage.BACKGROUND_CHECK, transition.getFromStage());
+        assertEquals(PipelineStage.OFFER_PREPARATION, transition.getToStage());
+        assertEquals("hr-1", transition.getCreatedBy());
+        assertEquals(TransitionType.PROGRESSION, transition.getTransitionType());
+    }
+
+    @Test
+    @DisplayName("A rejection writes a PipelineTransition typed REJECTION, with the notes carried as the reason")
+    void rejectionWritesAReasonedTransition() {
+        Application app = stored(ApplicationStatus.INTERVIEW_SCHEDULED, PipelineStage.FIRST_INTERVIEW);
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(app));
+        when(applicationRepository.save(any(Application.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.updateApplicationStatus("app-1", ApplicationStatus.REJECTED, "Not a culture fit", "hr-1");
+
+        ArgumentCaptor<PipelineTransition> captor = ArgumentCaptor.forClass(PipelineTransition.class);
+        verify(pipelineTransitionRepository).save(captor.capture());
+        PipelineTransition transition = captor.getValue();
+        assertEquals(TransitionType.REJECTION, transition.getTransitionType());
+        assertEquals("Not a culture fit", transition.getReason());
+    }
+
+    @Test
+    @DisplayName("A status update that doesn't move the pipeline stage writes no PipelineTransition")
+    void noStageChangeWritesNoTransition() {
+        // PANEL_INTERVIEW is a consistent stage for both INTERVIEW_SCHEDULED and
+        // INTERVIEW_COMPLETED (StatusStageAlignment), so this status change is real but the stage
+        // genuinely doesn't move — recruiters marking a panel interview done shouldn't demote the
+        // application back to FIRST_INTERVIEW, and shouldn't fabricate a transition either.
+        Application app = stored(ApplicationStatus.INTERVIEW_SCHEDULED, PipelineStage.PANEL_INTERVIEW);
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(app));
+        when(applicationRepository.save(any(Application.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.updateApplicationStatus("app-1", ApplicationStatus.INTERVIEW_COMPLETED, "notes", "hr-1");
+
+        assertEquals(PipelineStage.PANEL_INTERVIEW, app.getPipelineStage());
+        verify(pipelineTransitionRepository, never()).save(any(PipelineTransition.class));
     }
 }
