@@ -10,6 +10,7 @@ export interface ShortlistApplication {
   applicant: ShortlistApplicant;
   status: string;
   jobTitle: string;
+  jobPostingId: string | number;
   submittedAt: string;
   rating: number | null;
 }
