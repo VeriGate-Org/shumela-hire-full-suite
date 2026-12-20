@@ -4,6 +4,11 @@ import userEvent from '@testing-library/user-event';
 import ShortlistingPanel from '../ShortlistingPanel';
 import type { ShortlistScore, ShortlistingSummary } from '@/types/shortlisting';
 
+const mockPush = jest.fn();
+jest.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mockPush }),
+}));
+
 const mockToast = jest.fn();
 jest.mock('@/components/Toast', () => ({
   useToast: () => ({ toast: mockToast }),
@@ -164,5 +169,18 @@ describe('ShortlistingPanel — Hiring Manager approval', () => {
 
     expect(screen.getByText('Thandi Nkosi')).toBeInTheDocument();
     expect(screen.queryByText('Sipho Dube')).not.toBeInTheDocument();
+  });
+
+  it('expanding a candidate exposes links to their application and their applicant record', async () => {
+    const user = userEvent.setup();
+    render(<ShortlistingPanel jobPostingId="job-1" currentUserId="hm-1" />);
+
+    await user.click(await screen.findByRole('button', { name: /expand details/i }));
+
+    await user.click(screen.getByRole('button', { name: /^view application$/i }));
+    expect(mockPush).toHaveBeenCalledWith('/applications/app-1');
+
+    await user.click(screen.getByRole('button', { name: /view applicant details/i }));
+    expect(mockPush).toHaveBeenCalledWith('/applicants?applicantId=a1');
   });
 });

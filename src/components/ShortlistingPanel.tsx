@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/Toast';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import EmptyState from '@/components/EmptyState';
@@ -820,9 +821,12 @@ const DIMENSION_LABELS: Record<string, string> = {
 };
 
 function ScoreBreakdown({ score }: { score: ShortlistScore }) {
+  const router = useRouter();
   const parsed = parseBreakdown(score);
   const entries = Object.entries(parsed.dimensions);
   const unscorable = entries.filter(([, d]) => !d.scorable);
+  const applicationId = score.application?.id;
+  const applicantId = score.application?.applicant?.id;
 
   return (
     <div className="space-y-3">
@@ -836,6 +840,25 @@ function ScoreBreakdown({ score }: { score: ShortlistScore }) {
             {parsed.confidence}
           </p>
         )}
+      </div>
+
+      {/* The candidate row itself has no navigation — expanding it is the only way in, so this is
+          where "see more" lives. */}
+      <div className="flex items-center gap-1">
+        <button
+          onClick={() => router.push(`/applications/${applicationId}`)}
+          disabled={!applicationId}
+          className="text-xs text-blue-600 hover:text-blue-800 font-medium px-2 py-1 rounded hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          View application
+        </button>
+        <button
+          onClick={() => router.push(`/applicants?applicantId=${applicantId}`)}
+          disabled={!applicantId}
+          className="text-xs text-blue-600 hover:text-blue-800 font-medium px-2 py-1 rounded hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          View applicant details
+        </button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">

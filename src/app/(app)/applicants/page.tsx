@@ -231,6 +231,14 @@ export default function ApplicantsPage() {
     window.scrollTo(0, 0);
   };
 
+  // Lets other screens hand straight to one person's record — the Shortlisting card's "View
+  // applicant details" is the caller. Same window-read as the ?new=1 effect above, for the same
+  // reason: no Suspense boundary. Runs once, same seed-the-initial-view contract.
+  useEffect(() => {
+    const applicantId = new URLSearchParams(window.location.search).get('applicantId');
+    if (applicantId) handleOpen(applicantId);
+  }, []);
+
   const handleEdit = (applicantId: string | number) => {
     setSelectedApplicantId(applicantId);
     setView('edit');
