@@ -3,6 +3,7 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.entity.*;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.NotificationDataRepository;
+import com.arthmatic.shumelahire.repository.UserDataRepository;
 import com.arthmatic.shumelahire.service.integration.EmailService;
 import com.arthmatic.shumelahire.service.integration.MsTeamsService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,6 +36,9 @@ public class NotificationService {
 
     @Autowired
     private ApplicantDataRepository applicantRepository;
+
+    @Autowired
+    private UserDataRepository userRepository;
 
     @Autowired
     private AuditLogService auditLogService;
@@ -415,6 +419,61 @@ public class NotificationService {
             String.format("Your %s '%s' has been denied. Reason: %s", itemType, itemTitle,
                 reason != null ? reason : "Not specified"),
             NotificationType.APPROVAL_DENIED, NotificationPriority.HIGH);
+    }
+
+    // --- Shortlist approval notifications ---
+    //
+    // Separate from the three generic methods above rather than reusing them with email added:
+    // those are also called from unrelated approval flows (requisitions, offers), and this
+    // codebase's own established fix for this exact shape of bug — the shortlist-pack role
+    // override, see VacancyReportController — is to make the divergent case its own thing rather
+    // than silently changing a shared default's behaviour for every existing caller.
+
+    /** The Hiring Manager (or Admin standing in for one) whose sign-off a shortlist is waiting on. */
+    @Async
+    public void notifyShortlistApprovalRequired(String hiringManagerId, String candidateName, String jobTitle) {
+        String message = String.format("%s's shortlist for %s needs your approval.", candidateName, jobTitle);
+        sendInternalNotification(hiringManagerId, "Shortlist Approval Required", message,
+            NotificationType.APPROVAL_REQUIRED, NotificationPriority.HIGH);
+        sendStaffEmail(hiringManagerId, "Shortlist Approval Required", message);
+    }
+
+    /** Back to whoever made the original shortlist call, once the Hiring Manager approves it. */
+    @Async
+    public void notifyShortlistApproved(String recipientId, String candidateName, String jobTitle) {
+        String message = String.format(
+            "Your shortlist decision for %s (%s) has been approved by the Hiring Manager.",
+            candidateName, jobTitle);
+        sendInternalNotification(recipientId, "Shortlist Approved", message,
+            NotificationType.APPROVAL_GRANTED, NotificationPriority.MEDIUM);
+        sendStaffEmail(recipientId, "Shortlist Approved", message);
+    }
+
+    /** Back to whoever made the original shortlist call, once the Hiring Manager rejects it. */
+    @Async
+    public void notifyShortlistRejected(String recipientId, String candidateName, String jobTitle, String reason) {
+        String message = String.format(
+            "Your shortlist decision for %s (%s) was rejected by the Hiring Manager and the "
+                + "candidate has been removed from the shortlist. Reason: %s",
+            candidateName, jobTitle, reason != null && !reason.isBlank() ? reason : "Not specified");
+        sendInternalNotification(recipientId, "Shortlist Rejected", message,
+            NotificationType.APPROVAL_DENIED, NotificationPriority.HIGH);
+        sendStaffEmail(recipientId, "Shortlist Rejected", message);
+    }
+
+    /**
+     * Email for an internal user by id, resolved through {@link UserDataRepository} rather than a
+     * passed-in address — every other email in this class goes to a candidate whose email the
+     * caller already had off an {@code Applicant}; a Hiring Manager or Recruiter is reached by
+     * user id instead, so this is the one lookup specific to staff recipients.
+     */
+    private void sendStaffEmail(String userId, String subject, String message) {
+        if (userId == null) return;
+        userRepository.findById(userId).ifPresent(user -> {
+            if (user.getEmail() != null && !user.getEmail().isBlank()) {
+                sendEmail(user.getEmail(), subject, message);
+            }
+        });
     }
 
     // --- Pipeline notifications ---

@@ -48,6 +48,7 @@ public class ShortlistScoreItem {
     private String approvalStatus;
     private String approvedBy;
     private String approvedAt;
+    private String requestedBy;
     private String createdAt;
     private String updatedAt;
 
@@ -139,6 +140,9 @@ public class ShortlistScoreItem {
 
     public String getApprovedAt() { return approvedAt; }
     public void setApprovedAt(String approvedAt) { this.approvedAt = approvedAt; }
+
+    public String getRequestedBy() { return requestedBy; }
+    public void setRequestedBy(String requestedBy) { this.requestedBy = requestedBy; }
 
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }

@@ -508,6 +508,18 @@ public class ShortlistingService {
 
         logger.info("Hiring Manager {} on score {}: {}", approved ? "approval" : "rejection", scoreId, userId);
         ShortlistScore saved = shortlistScoreRepository.save(score);
+
+        // Back to whoever made the original call — null whenever the Hiring Manager self-approved
+        // their own shortlist, since there is nobody else to tell.
+        if (score.getRequestedBy() != null) {
+            String jobTitle = jobTitleFor(score.getApplication());
+            if (approved) {
+                notificationService.notifyShortlistApproved(score.getRequestedBy(), candidate, jobTitle);
+            } else {
+                notificationService.notifyShortlistRejected(score.getRequestedBy(), candidate, jobTitle, reason);
+            }
+        }
+
         hydrateApplicants(List.of(saved));
         return saved;
     }
@@ -525,16 +537,20 @@ public class ShortlistingService {
             score.setApprovalStatus(null);
             score.setApprovedBy(null);
             score.setApprovedAt(null);
+            score.setRequestedBy(null);
             return;
         }
         if (actorIsHiringManagerOrAdmin) {
             score.setApprovalStatus(ShortlistApprovalStatus.APPROVED);
             score.setApprovedBy(userId);
             score.setApprovedAt(LocalDateTime.now());
+            score.setRequestedBy(null);
         } else {
             score.setApprovalStatus(ShortlistApprovalStatus.PENDING_APPROVAL);
             score.setApprovedBy(null);
             score.setApprovedAt(null);
+            score.setRequestedBy(userId);
+            notifyHiringManagerApprovalNeeded(score);
         }
     }
 
@@ -542,6 +558,35 @@ public class ShortlistingService {
         return userRepository.findById(userId)
             .map(u -> u.getRole() == User.Role.HIRING_MANAGER || u.getRole() == User.Role.ADMIN)
             .orElse(false);
+    }
+
+    /**
+     * Tells the Hiring Manager who owns this candidacy's requisition that a shortlist needs their
+     * sign-off. Silently does nothing if the posting has no linked requisition or the requisition
+     * has no assigned Hiring Manager yet — nobody to notify is the honest outcome there, not a
+     * fault to raise an exception over and block the shortlist decision on.
+     */
+    private void notifyHiringManagerApprovalNeeded(ShortlistScore score) {
+        Application application = score.getApplication();
+        if (application == null || application.getJobPostingId() == null) return;
+        JobPosting posting = jobPostingRepository.findById(application.getJobPostingId()).orElse(null);
+        if (posting == null || posting.getRequisitionId() == null) return;
+        Requisition requisition = requisitionRepository.findById(posting.getRequisitionId()).orElse(null);
+        if (requisition == null || requisition.getHiringManagerId() == null) return;
+
+        String candidate = application.getCandidateName() != null ? application.getCandidateName() : "A candidate";
+        notificationService.notifyShortlistApprovalRequired(
+                requisition.getHiringManagerId(), candidate, posting.getTitle());
+    }
+
+    /** The application's own stub already carries {@code jobPostingId} (see
+     *  {@code DynamoShortlistScoreRepository.toEntity}), so this is a lookup, not a second fetch
+     *  of the application itself. */
+    private String jobTitleFor(Application application) {
+        if (application == null || application.getJobPostingId() == null) return "the role";
+        return jobPostingRepository.findById(application.getJobPostingId())
+                .map(JobPosting::getTitle)
+                .orElse("the role");
     }
 
     /**
