@@ -60,15 +60,6 @@ interface PipelineStage {
   candidates: PipelineCandidate[];
 }
 
-/**
- * How many applications the pipeline widget loads.
- *
- * Deliberately a named constant rather than an inline 50: it is a display cap, and the widget now
- * tells the user when the cap is doing something rather than presenting the truncated figure as a
- * complete count.
- */
-const PIPELINE_PAGE_SIZE = 500;
-
 // `color` is a CSS colour because CandidatePipeline feeds it to an inline style. It used to
 // hold Tailwind class names — `bg-gold-100` and friends — which the browser drops as an
 // invalid value, so every stage indicator rendered with no colour at all.
@@ -188,35 +179,34 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
     // /api/analytics/dashboard and /api/analytics/kpis are no longer called. Both answer with an
     // empty kpis map for the reason set out in hiringSignals.ts, and two requests per page load
     // that can only ever return nothing are worth removing along with what they fed.
+    //
+    // This band says "Your vacancies" — these four calls are the ones that actually mean that:
+    // each is a /mine endpoint scoped to requisitions this Hiring Manager (or Admin, standing in
+    // for one) is assigned to, not the tenant-wide default every other screen still uses. They
+    // return a plain, unpaginated list (there is no "first N of everything" cap to worry about,
+    // unlike the old tenant-wide fetches this replaced — a Hiring Manager's own requisitions are
+    // not a page-sized concern). 403s harmlessly for anyone else viewing this dashboard via the
+    // role switcher; allSettled already treats that as "no data" rather than a page-level failure.
     const [applicationsResult, positionsResult, interviewsResult, shortlistedResult] = await Promise.allSettled([
-      // size=50 against a tenant with 92 applications meant the widget silently showed just over
-      // half of them and labelled the result a total. The endpoint returns totalElements, which
-      // is used below to say so honestly when a cap is still in play.
-      apiFetch(`/api/applications/manage/search?size=${PIPELINE_PAGE_SIZE}`),
-      apiFetch('/api/job-postings/published'),
-      apiFetch('/api/interviews/upcoming'),
-      // Cross-requisition, not per-posting like ShortlistingPanel — scoped to requisitions this
-      // Hiring Manager (or Admin, standing in for one) actually owns. 403s harmlessly for anyone
-      // else viewing this dashboard via the role switcher; allSettled already treats that as "no
-      // data" rather than a page-level failure.
+      apiFetch('/api/applications/manage/mine'),
+      apiFetch('/api/job-postings/mine'),
+      apiFetch('/api/interviews/mine'),
       apiFetch('/api/shortlisting/mine'),
     ]);
 
     let allFailed = true;
 
-    // Process applications into pipeline stages
+    // Process applications into pipeline stages. /mine returns a plain, unpaginated list — there
+    // is no "first N of everything" cap here, so the total is simply how many came back.
     if (applicationsResult.status === 'fulfilled' && applicationsResult.value.ok) {
       allFailed = false;
       try {
         const data = await applicationsResult.value.json();
-        const items = Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [];
+        const items = Array.isArray(data) ? data : [];
         const stages = transformApplicationsToPipeline(items);
         setPipelineStages(stages);
         setApplications(items);
-        // The true figure, so the widget can distinguish "everything" from "the first N".
-        setTotalApplications(
-          typeof data?.totalElements === 'number' ? data.totalElements : items.length,
-        );
+        setTotalApplications(items.length);
       } catch {
         // Keep empty pipeline on parse error
       }
@@ -227,8 +217,7 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
       allFailed = false;
       try {
         const data = await positionsResult.value.json();
-        const items = Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [];
-        setOpenPositions(items);
+        setOpenPositions(Array.isArray(data) ? data : []);
       } catch {
         // Keep empty on parse error
       }

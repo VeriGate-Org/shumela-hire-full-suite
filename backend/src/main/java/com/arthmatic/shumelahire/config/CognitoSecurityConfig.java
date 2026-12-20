@@ -190,8 +190,21 @@ public class CognitoSecurityConfig {
                 // This rule must stay wide enough for them, or it silently overrides the annotation.
                 .requestMatchers(new AntPathRequestMatcher("/api/salary-recommendations/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "EXECUTIVE")
 
-                // Vacancy report endpoints
-                .requestMatchers(new AntPathRequestMatcher("/api/vacancy-reports/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER")
+                // Vacancy report endpoints. HIRING_MANAGER is included for the Shortlist Pack
+                // download specifically — the stricter demographics/pdf override (ADMIN,
+                // HR_MANAGER only) stays correctly narrower at the method level regardless. This
+                // rule runs BEFORE @PreAuthorize and silently overrides it, the same shape as
+                // issue #191 on /api/shortlisting — PR #430 added HIRING_MANAGER to the method
+                // annotation alone and the download still 403'd, because of exactly this rule.
+                .requestMatchers(new AntPathRequestMatcher("/api/vacancy-reports/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER")
+
+                // Job ad template endpoints. Previously absent entirely, which meant every
+                // request fell through to the generic "/api/**" -> authenticated() rule further
+                // down — any authenticated user of any role, including APPLICANT, could reach
+                // this controller. HIRING_MANAGER is included deliberately (commit 520e55a) so a
+                // hiring manager can pick pre-approved ad copy for their own posting; the other
+                // three roles match JobAdTemplateController's own class-level @PreAuthorize.
+                .requestMatchers(new AntPathRequestMatcher("/api/job-templates/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER")
 
                 // CV upload. APPLICANT is included so a candidate can attach their own CV;
                 // the controller restricts them to their own record, since a supplied applicantId

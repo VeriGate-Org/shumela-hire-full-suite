@@ -58,6 +58,21 @@ public class RequisitionController {
         return ResponseEntity.ok(requisitionService.findAll(pageable));
     }
 
+    /**
+     * Every requisition the calling Hiring Manager is assigned to — additive alongside {@link #list},
+     * which stays tenant-wide for every role exactly as today. The anchor for the dashboard's other
+     * "mine" views (Job Postings, Applications, Interviews), which all join off these ids.
+     */
+    @GetMapping("/mine")
+    @PreAuthorize("hasAnyRole('HIRING_MANAGER', 'ADMIN')")
+    public ResponseEntity<List<Requisition>> mine(Authentication authentication) {
+        String hiringManagerId = actorResolver.userId(authentication).orElse(null);
+        if (hiringManagerId == null) {
+            return ResponseEntity.ok(List.of());
+        }
+        return ResponseEntity.ok(requisitionService.findByHiringManagerId(hiringManagerId));
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<Requisition> getById(@PathVariable String id) {

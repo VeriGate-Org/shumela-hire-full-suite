@@ -12,6 +12,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.constraints.NotBlank;
@@ -28,6 +29,9 @@ public class InterviewController {
 
     @Autowired
     private InterviewService interviewService;
+
+    @Autowired
+    private com.arthmatic.shumelahire.security.ActorResolver actorResolver;
 
     // Create interview
     @PostMapping
@@ -342,6 +346,23 @@ public class InterviewController {
     public ResponseEntity<List<Interview>> getUpcomingInterviews(@RequestParam(defaultValue = "7") int days) {
         List<Interview> upcomingInterviews = interviewService.getUpcomingInterviews(days);
         return ResponseEntity.ok(upcomingInterviews);
+    }
+
+    /**
+     * Upcoming interviews for candidates under a requisition the calling Hiring Manager is
+     * assigned to — additive alongside {@link #getUpcomingInterviews}, which stays tenant-wide
+     * for every role.
+     */
+    @GetMapping("/mine")
+    @PreAuthorize("hasAnyRole('HIRING_MANAGER', 'ADMIN')")
+    public ResponseEntity<List<Interview>> getMyUpcomingInterviews(
+            @RequestParam(defaultValue = "7") int days,
+            Authentication authentication) {
+        String hiringManagerId = actorResolver.userId(authentication).orElse(null);
+        if (hiringManagerId == null) {
+            return ResponseEntity.ok(List.of());
+        }
+        return ResponseEntity.ok(interviewService.getMyUpcomingInterviews(hiringManagerId, days));
     }
 
     // Get overdue interviews

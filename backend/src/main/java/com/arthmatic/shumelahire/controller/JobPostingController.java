@@ -7,6 +7,7 @@ import com.arthmatic.shumelahire.dto.JobPostingSummaryResponse;
 import com.arthmatic.shumelahire.entity.EmploymentType;
 import com.arthmatic.shumelahire.entity.ExperienceLevel;
 import com.arthmatic.shumelahire.entity.JobPostingStatus;
+import com.arthmatic.shumelahire.security.ActorResolver;
 import com.arthmatic.shumelahire.service.JobPostingService;
 import jakarta.validation.Valid;
 import org.slf4j.Logger;
@@ -18,6 +19,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -29,15 +31,14 @@ public class JobPostingController {
     private static final Logger logger = LoggerFactory.getLogger(JobPostingController.class);
 
     private final JobPostingService jobPostingService;
+    private final ActorResolver actorResolver;
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.arthmatic.shumelahire.service.RequisitionPublishingService requisitionPublishingService;
 
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.arthmatic.shumelahire.security.ActorResolver actorResolver;
-
-    public JobPostingController(JobPostingService jobPostingService) {
+    public JobPostingController(JobPostingService jobPostingService, ActorResolver actorResolver) {
         this.jobPostingService = jobPostingService;
+        this.actorResolver = actorResolver;
     }
 
     /**
@@ -251,6 +252,21 @@ public class JobPostingController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(new ErrorResponse("Internal server error"));
         }
+    }
+
+    /**
+     * Every job posting linked to a requisition the calling Hiring Manager is assigned to —
+     * additive alongside {@link #getPublishedJobs}, which stays tenant-wide for every role.
+     * GET /api/job-postings/mine
+     */
+    @GetMapping("/mine")
+    @PreAuthorize("hasAnyRole('HIRING_MANAGER', 'ADMIN')")
+    public ResponseEntity<?> getMyJobPostings(Authentication authentication) {
+        String hiringManagerId = actorResolver.userId(authentication).orElse(null);
+        if (hiringManagerId == null) {
+            return ResponseEntity.ok(List.of());
+        }
+        return ResponseEntity.ok(jobPostingService.getMyJobPostings(hiringManagerId));
     }
 
     /**

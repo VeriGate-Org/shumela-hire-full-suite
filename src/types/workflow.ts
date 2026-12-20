@@ -23,7 +23,9 @@ export enum WorkflowAction {
 export enum ApprovalRole {
   HR = 'HR_MANAGER',
   HIRING_MANAGER = 'HIRING_MANAGER',
-  EXECUTIVE = 'EXECUTIVE'
+  EXECUTIVE = 'EXECUTIVE',
+  /** Raises requisitions, submits them, and forwards a pending stage for cover. Never approves. */
+  RECRUITER = 'RECRUITER'
 }
 
 export interface WorkflowTransition {
@@ -54,6 +56,8 @@ export interface RequisitionData {
   assignedRecruiterIds?: string[];
   /** User id a forward has assigned the current pending stage to, if any — register item #41. */
   pendingApproverId?: string;
+  /** HR Manager who decides the HR stage; null/absent means any HR Manager. */
+  hrApproverId?: string | null;
   justification?: string;
   jobProfileId?: string;
   jobProfileVersionNumber?: number;
