@@ -45,6 +45,9 @@ public class ShortlistScoreItem {
     private Boolean isShortlisted;
     private Boolean manuallyOverridden;
     private String overrideReason;
+    private String approvalStatus;
+    private String approvedBy;
+    private String approvedAt;
     private String createdAt;
     private String updatedAt;
 
@@ -127,6 +130,15 @@ public class ShortlistScoreItem {
 
     public String getOverrideReason() { return overrideReason; }
     public void setOverrideReason(String overrideReason) { this.overrideReason = overrideReason; }
+
+    public String getApprovalStatus() { return approvalStatus; }
+    public void setApprovalStatus(String approvalStatus) { this.approvalStatus = approvalStatus; }
+
+    public String getApprovedBy() { return approvedBy; }
+    public void setApprovedBy(String approvedBy) { this.approvedBy = approvedBy; }
+
+    public String getApprovedAt() { return approvedAt; }
+    public void setApprovedAt(String approvedAt) { this.approvedAt = approvedAt; }
 
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }

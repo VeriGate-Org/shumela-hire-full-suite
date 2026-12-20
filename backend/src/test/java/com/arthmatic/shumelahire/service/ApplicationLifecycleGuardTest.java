@@ -8,6 +8,7 @@ import com.arthmatic.shumelahire.entity.Interview;
 import com.arthmatic.shumelahire.entity.InterviewStatus;
 import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.entity.PipelineStage;
+import com.arthmatic.shumelahire.entity.ShortlistApprovalStatus;
 import com.arthmatic.shumelahire.entity.ShortlistScore;
 import com.arthmatic.shumelahire.repository.BackgroundCheckDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
@@ -176,9 +177,16 @@ class ApplicationLifecycleGuardTest {
 
     // ── requireTransitionPreconditions: shortlist ──────────────────────────────
 
+    /** A shortlisted candidate defaults to already-approved — most existing tests here are about
+     *  whether shortlisted-at-all gates entry, not the approval dimension specifically. */
     private ShortlistScore scoreWith(boolean shortlisted) {
+        return scoreWith(shortlisted, shortlisted ? ShortlistApprovalStatus.APPROVED : null);
+    }
+
+    private ShortlistScore scoreWith(boolean shortlisted, ShortlistApprovalStatus approvalStatus) {
         ShortlistScore score = new ShortlistScore();
         score.setIsShortlisted(shortlisted);
+        score.setApprovalStatus(approvalStatus);
         return score;
     }
 
@@ -195,12 +203,34 @@ class ApplicationLifecycleGuardTest {
     }
 
     @Test
-    @DisplayName("Entering an interview stage succeeds once the candidate is shortlisted")
+    @DisplayName("Entering an interview stage succeeds once the candidate is shortlisted and approved")
     void allowsEnteringInterviewWhenShortlisted() {
         when(shortlistScoreRepository.findByApplicationId("app-1"))
                 .thenReturn(Optional.of(scoreWith(true)));
 
         assertDoesNotThrow(() ->
+                guard.requireTransitionPreconditions(application, PipelineStage.PHONE_SCREENING, PipelineStage.FIRST_INTERVIEW));
+    }
+
+    @Test
+    @DisplayName("Entering an interview stage is refused while the shortlist is still pending Hiring Manager approval")
+    void refusesEnteringInterviewWhenApprovalPending() {
+        when(shortlistScoreRepository.findByApplicationId("app-1"))
+                .thenReturn(Optional.of(scoreWith(true, ShortlistApprovalStatus.PENDING_APPROVAL)));
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
+                guard.requireTransitionPreconditions(application, PipelineStage.PHONE_SCREENING, PipelineStage.FIRST_INTERVIEW));
+
+        assertTrue(ex.getMessage().contains("approved"));
+    }
+
+    @Test
+    @DisplayName("Entering an interview stage is refused if the shortlist was rejected, even if isShortlisted is somehow still true")
+    void refusesEnteringInterviewWhenRejected() {
+        when(shortlistScoreRepository.findByApplicationId("app-1"))
+                .thenReturn(Optional.of(scoreWith(true, ShortlistApprovalStatus.REJECTED)));
+
+        assertThrows(IllegalStateException.class, () ->
                 guard.requireTransitionPreconditions(application, PipelineStage.PHONE_SCREENING, PipelineStage.FIRST_INTERVIEW));
     }
 

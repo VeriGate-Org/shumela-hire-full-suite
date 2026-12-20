@@ -15,7 +15,8 @@ import {
   type PostingLike,
 } from './hiringSignals';
 import EmptyState from '@/components/EmptyState';
-import { BriefcaseIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
+import { BriefcaseIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, StarIcon } from '@heroicons/react/24/outline';
+import type { ShortlistScore } from '@/types/shortlisting';
 
 interface HiringManagerDashboardProps {
   /** The role being viewed, as the switcher names it. */
@@ -174,6 +175,7 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
   const [pipelineStages, setPipelineStages] = useState<PipelineStage[]>([]);
   const [openPositions, setOpenPositions] = useState<any[]>([]);
   const [upcomingInterviews, setUpcomingInterviews] = useState<any[]>([]);
+  const [myShortlisted, setMyShortlisted] = useState<ShortlistScore[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [positionsPage, setPositionsPage] = useState(0);
@@ -186,13 +188,18 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
     // /api/analytics/dashboard and /api/analytics/kpis are no longer called. Both answer with an
     // empty kpis map for the reason set out in hiringSignals.ts, and two requests per page load
     // that can only ever return nothing are worth removing along with what they fed.
-    const [applicationsResult, positionsResult, interviewsResult] = await Promise.allSettled([
+    const [applicationsResult, positionsResult, interviewsResult, shortlistedResult] = await Promise.allSettled([
       // size=50 against a tenant with 92 applications meant the widget silently showed just over
       // half of them and labelled the result a total. The endpoint returns totalElements, which
       // is used below to say so honestly when a cap is still in play.
       apiFetch(`/api/applications/manage/search?size=${PIPELINE_PAGE_SIZE}`),
       apiFetch('/api/job-postings/published'),
       apiFetch('/api/interviews/upcoming'),
+      // Cross-requisition, not per-posting like ShortlistingPanel — scoped to requisitions this
+      // Hiring Manager (or Admin, standing in for one) actually owns. 403s harmlessly for anyone
+      // else viewing this dashboard via the role switcher; allSettled already treats that as "no
+      // data" rather than a page-level failure.
+      apiFetch('/api/shortlisting/mine'),
     ]);
 
     let allFailed = true;
@@ -234,6 +241,19 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
         const data = await interviewsResult.value.json();
         const items = Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [];
         setUpcomingInterviews(items);
+      } catch {
+        // Keep empty on parse error
+      }
+    }
+
+    // Process shortlisted candidates. Not counted toward allFailed: a 403 here (anyone viewing
+    // this dashboard who isn't a Hiring Manager or Admin) is an expected, silent empty state, not
+    // a page-level failure the other three widgets should be blamed for.
+    if (shortlistedResult.status === 'fulfilled' && shortlistedResult.value.ok) {
+      allFailed = false;
+      try {
+        const data = await shortlistedResult.value.json();
+        setMyShortlisted(Array.isArray(data) ? data : []);
       } catch {
         // Keep empty on parse error
       }
@@ -447,6 +467,53 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
         subtitle="Drag to move candidates between stages"
         totalAvailable={totalApplications}
       />
+
+      {/* My Shortlisted Candidates — cross-requisition, unlike ShortlistingPanel which is scoped
+          to one job posting at a time. Empty and silent for anyone who isn't a Hiring Manager or
+          Admin (the endpoint 403s for them), which is the correct state: this section is "yours",
+          not "everyone's". */}
+      {myShortlisted.length > 0 && (
+        <div className="bg-card border border-border rounded-card p-4">
+          <h2 className="text-[1.0625rem] font-bold text-foreground">My Shortlisted Candidates</h2>
+          <p className="text-[0.8125rem] text-muted-foreground mt-0.5">
+            Across every requisition you own
+          </p>
+
+          <div className="mt-3">
+            {myShortlisted.map((score) => {
+              const applicant = score.application?.applicant;
+              const name = [applicant?.name, applicant?.surname].filter(Boolean).join(' ').trim() || 'Unknown';
+              return (
+                <button
+                  key={score.id}
+                  onClick={() => router.push(`/applications/${score.application?.id}`)}
+                  className="flex w-full items-center justify-between gap-3 py-2.5 border-b border-border last:border-b-0 text-left hover:bg-accent/50 rounded-control px-1 -mx-1"
+                >
+                  <div className="min-w-0 flex items-center gap-2">
+                    <StarIcon className="w-4 h-4 flex-none text-accent-gold" />
+                    <div className="min-w-0">
+                      <p className="text-[0.8125rem] font-semibold text-foreground truncate">{name}</p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {score.application?.jobTitle || 'Unknown role'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex-none flex items-center gap-2">
+                    {score.approvalStatus === 'PENDING_APPROVAL' && (
+                      <span className="px-2 py-0.5 rounded-full text-[0.6875rem] font-bold bg-surface-gold text-accent-gold-on-tint">
+                        Pending your approval
+                      </span>
+                    )}
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {Math.round(score.totalScore)}%
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Where six indicators used to be. Saying nothing would leave the reader assuming this
           screen has no view on hiring performance; saying why is the difference between a gap and

@@ -43,6 +43,17 @@ public interface RequisitionDataRepository {
     /** Find requisitions created by a specific user. */
     List<Requisition> findByCreatedBy(String createdBy);
 
+    /**
+     * Find requisitions where the given user is the assigned Hiring Manager.
+     *
+     * <p>No dedicated index backs this — {@code hiringManagerId} has no GSI, unlike
+     * {@code createdBy}'s GSI2 above. Implemented as a tenant-scoped query plus an in-memory
+     * filter, which is the same order of cost {@code findAll()} already is. Fine at today's scale
+     * (a tenant's requisition count, not a cross-tenant scan); worth a real GSI if this becomes a
+     * hot path.
+     */
+    List<Requisition> findByHiringManagerId(String hiringManagerId);
+
     /** Count requisitions with a given status. */
     long countByStatus(RequisitionStatus status);
 

@@ -4,13 +4,18 @@ import com.arthmatic.shumelahire.entity.Applicant;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ApplicationStatus;
 import com.arthmatic.shumelahire.entity.JobPosting;
+import com.arthmatic.shumelahire.entity.Requisition;
+import com.arthmatic.shumelahire.entity.ShortlistApprovalStatus;
 import com.arthmatic.shumelahire.entity.ShortlistScore;
+import com.arthmatic.shumelahire.entity.User;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.entity.Document;
 import com.arthmatic.shumelahire.repository.DocumentDataRepository;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
+import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 import com.arthmatic.shumelahire.repository.ShortlistScoreDataRepository;
+import com.arthmatic.shumelahire.repository.UserDataRepository;
 import com.arthmatic.shumelahire.service.shortlisting.CandidateScoring;
 import com.arthmatic.shumelahire.service.shortlisting.CandidateScoring.Dimension;
 import com.arthmatic.shumelahire.service.shortlisting.ScoreCard;
@@ -24,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -74,6 +80,12 @@ public class ShortlistingService {
 
     @Autowired
     private ApplicantDataRepository applicantRepository;
+
+    @Autowired
+    private UserDataRepository userRepository;
+
+    @Autowired
+    private RequisitionDataRepository requisitionRepository;
 
     @Autowired(required = false)
     private CvScreeningAiService cvScreeningAiService;
@@ -356,9 +368,11 @@ public class ShortlistingService {
 
         List<ShortlistScore> scores = shortlistScoreRepository.findByJobPostingIdOrderByScore(jobPostingId);
         int advanced = 0;
+        boolean runnerIsHiringManagerOrAdmin = actsAsHiringManagerOrAdmin(userId);
         for (ShortlistScore score : scores) {
             boolean shortlisted = score.getTotalScore() >= threshold;
             score.setIsShortlisted(shortlisted);
+            applyApprovalRule(score, shortlisted, userId, runnerIsHiringManagerOrAdmin);
 
             if (shortlisted) {
                 // Load the real application. The one hanging off the score is a stub carrying ids
@@ -429,6 +443,7 @@ public class ShortlistingService {
         score.setIsShortlisted(include);
         score.setManuallyOverridden(true);
         score.setOverrideReason(reason);
+        applyApprovalRule(score, include, userId);
 
         String candidate = score.getApplication() != null && score.getApplication().getCandidateName() != null
             ? score.getApplication().getCandidateName() : "candidate " + scoreId;
@@ -453,6 +468,83 @@ public class ShortlistingService {
     }
 
     /**
+     * The Hiring Manager's own sign-off on a shortlist, separate from {@link #overrideShortlistDecision}:
+     * that method is "include or exclude this candidate", this one is "I have reviewed someone
+     * else's shortlist call". Gated to HIRING_MANAGER/ADMIN at the controller
+     * ({@code @PreAuthorize}), not re-checked here.
+     *
+     * <p>A rejection also clears {@code isShortlisted} rather than leaving two facts — approved
+     * false, shortlisted true — for a Recruiter to notice and reconcile later. If they still think
+     * the candidate belongs on the shortlist, that is a fresh decision through
+     * {@link #overrideShortlistDecision}, which lands back at {@code PENDING_APPROVAL} for another
+     * look.
+     */
+    @Transactional
+    public ShortlistScore recordHiringManagerApproval(String scoreId, boolean approved, String reason, String userId) {
+        ShortlistScore score = shortlistScoreRepository.findById(scoreId)
+            .orElseThrow(() -> new RuntimeException("Score not found: " + scoreId));
+
+        if (score.getApplication() != null && score.getApplication().getId() != null) {
+            applicationRepository.findById(score.getApplication().getId())
+                    .ifPresent(application -> applicationLifecycleGuard.requireNotTerminal(application, "approve a shortlist"));
+        }
+
+        score.setApprovalStatus(approved ? ShortlistApprovalStatus.APPROVED : ShortlistApprovalStatus.REJECTED);
+        score.setApprovedBy(userId);
+        score.setApprovedAt(LocalDateTime.now());
+        if (!approved) {
+            score.setIsShortlisted(false);
+        }
+
+        String candidate = score.getApplication() != null && score.getApplication().getCandidateName() != null
+            ? score.getApplication().getCandidateName() : "candidate " + scoreId;
+
+        auditLogService.logUserAction(userId, approved ? "SHORTLIST_APPROVED" : "SHORTLIST_REJECTED",
+            "SHORTLIST_SCORE", scoreId,
+            String.format("%s's shortlist %s by the Hiring Manager. Reason: %s",
+                candidate,
+                approved ? "approved" : "rejected and removed from the shortlist",
+                reason == null || reason.isBlank() ? "not stated" : reason));
+
+        logger.info("Hiring Manager {} on score {}: {}", approved ? "approval" : "rejection", scoreId, userId);
+        ShortlistScore saved = shortlistScoreRepository.save(score);
+        hydrateApplicants(List.of(saved));
+        return saved;
+    }
+
+    /** Whether, and how, a shortlisted score becomes effective immediately rather than needing
+     *  Hiring Manager sign-off first — see {@link ShortlistApprovalStatus}. Excluding a candidate
+     *  clears any prior approval state rather than leaving a stale one behind. */
+    private void applyApprovalRule(ShortlistScore score, boolean shortlisted, String userId) {
+        applyApprovalRule(score, shortlisted, userId, actsAsHiringManagerOrAdmin(userId));
+    }
+
+    private void applyApprovalRule(ShortlistScore score, boolean shortlisted, String userId,
+                                    boolean actorIsHiringManagerOrAdmin) {
+        if (!shortlisted) {
+            score.setApprovalStatus(null);
+            score.setApprovedBy(null);
+            score.setApprovedAt(null);
+            return;
+        }
+        if (actorIsHiringManagerOrAdmin) {
+            score.setApprovalStatus(ShortlistApprovalStatus.APPROVED);
+            score.setApprovedBy(userId);
+            score.setApprovedAt(LocalDateTime.now());
+        } else {
+            score.setApprovalStatus(ShortlistApprovalStatus.PENDING_APPROVAL);
+            score.setApprovedBy(null);
+            score.setApprovedAt(null);
+        }
+    }
+
+    private boolean actsAsHiringManagerOrAdmin(String userId) {
+        return userRepository.findById(userId)
+            .map(u -> u.getRole() == User.Role.HIRING_MANAGER || u.getRole() == User.Role.ADMIN)
+            .orElse(false);
+    }
+
+    /**
      * The stored shortlist state for one application, so a control can show what is true rather
      * than what was last clicked.
      *
@@ -469,6 +561,7 @@ public class ShortlistingService {
                 state.put("shortlisted", Boolean.TRUE.equals(score.getIsShortlisted()));
                 state.put("manuallyOverridden", Boolean.TRUE.equals(score.getManuallyOverridden()));
                 state.put("totalScore", score.getTotalScore() == null ? 0.0 : score.getTotalScore());
+                state.put("approvalStatus", score.getApprovalStatus() == null ? null : score.getApprovalStatus().name());
                 return state;
             })
             .orElseGet(() -> {
@@ -568,6 +661,39 @@ public class ShortlistingService {
         summary.put("vacancyFullyConfigured", notConfigured.isEmpty());
 
         return summary;
+    }
+
+    /**
+     * Every shortlisted candidate across every requisition this Hiring Manager owns — the
+     * cross-requisition view the Hiring Manager dashboard shows, as opposed to
+     * {@link #getShortlistingSummary} and the rest of this class, which are all scoped to one
+     * job posting at a time.
+     *
+     * <p>Two tenant-scoped queries (requisitions, then their postings), each followed by an
+     * in-memory filter — see {@code RequisitionDataRepository#findByHiringManagerId} and
+     * {@code JobPostingDataRepository#findByRequisitionIdIn} for why: neither
+     * {@code hiringManagerId} nor {@code requisitionId} has a dedicated index. Fine at today's
+     * scale; a real GSI is the next step if this becomes a hot path.
+     */
+    @Transactional(readOnly = true)
+    public List<ShortlistScore> getMyShortlistedCandidates(String hiringManagerId) {
+        List<String> requisitionIds = requisitionRepository.findByHiringManagerId(hiringManagerId).stream()
+                .map(Requisition::getId)
+                .toList();
+        if (requisitionIds.isEmpty()) return List.of();
+
+        List<String> jobPostingIds = jobPostingRepository.findByRequisitionIdIn(requisitionIds).stream()
+                .map(JobPosting::getId)
+                .toList();
+        if (jobPostingIds.isEmpty()) return List.of();
+
+        List<ShortlistScore> shortlisted = jobPostingIds.stream()
+                .flatMap(id -> shortlistScoreRepository.findByJobPostingIdOrderByScore(id).stream())
+                .filter(s -> Boolean.TRUE.equals(s.getIsShortlisted()))
+                .collect(Collectors.toList());
+
+        hydrateApplicants(shortlisted);
+        return shortlisted;
     }
 
 }

@@ -30,6 +30,19 @@ public class ShortlistScore extends TenantAwareEntity {
     private String overrideReason;
 
     /**
+     * Whether a Hiring Manager has signed off on this shortlist — see
+     * {@link ShortlistApprovalStatus}. Null until the first time {@code isShortlisted} is set to
+     * {@code true}; cleared back to null if the candidate is excluded again.
+     */
+    private ShortlistApprovalStatus approvalStatus;
+
+    /** The user id that approved or rejected this shortlist — self-set when a Hiring Manager or
+     *  Admin makes the shortlist call themselves. */
+    private String approvedBy;
+
+    private LocalDateTime approvedAt;
+
+    /**
      * The model's written assessment, when AI screening ran.
      *
      * <p>Stored alongside the deterministic score, never in place of it. The number a recruiter
@@ -93,6 +106,15 @@ public class ShortlistScore extends TenantAwareEntity {
 
     public String getOverrideReason() { return overrideReason; }
     public void setOverrideReason(String overrideReason) { this.overrideReason = overrideReason; }
+
+    public ShortlistApprovalStatus getApprovalStatus() { return approvalStatus; }
+    public void setApprovalStatus(ShortlistApprovalStatus approvalStatus) { this.approvalStatus = approvalStatus; }
+
+    public String getApprovedBy() { return approvedBy; }
+    public void setApprovedBy(String approvedBy) { this.approvedBy = approvedBy; }
+
+    public LocalDateTime getApprovedAt() { return approvedAt; }
+    public void setApprovedAt(LocalDateTime approvedAt) { this.approvedAt = approvedAt; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

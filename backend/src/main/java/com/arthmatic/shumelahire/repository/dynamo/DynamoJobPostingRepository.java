@@ -186,6 +186,14 @@ public class DynamoJobPostingRepository extends DynamoRepository<JobPostingItem,
         return queryGsi("GSI2", "POSTING_CREATOR#" + createdBy, "JOB_POSTING#", cursor, pageSize);
     }
 
+    @Override
+    public List<JobPosting> findByRequisitionIdIn(List<String> requisitionIds) {
+        if (requisitionIds == null || requisitionIds.isEmpty()) return List.of();
+        return findAll().stream()
+                .filter(p -> p.getRequisitionId() != null && requisitionIds.contains(p.getRequisitionId()))
+                .collect(Collectors.toList());
+    }
+
     // ── Approval workflow ────────────────────────────────────────────────────
 
     @Override

@@ -64,6 +64,39 @@ public class ShortlistingController {
     }
 
     /**
+     * The Hiring Manager's sign-off on a shortlist someone else decided — separate from
+     * {@code /scores/{id}/override}, which is "include or exclude this candidate". Restricted to
+     * HIRING_MANAGER/ADMIN: the whole point is that a Recruiter or HR Manager's own shortlist call
+     * cannot self-approve.
+     */
+    @PostMapping("/scores/{id}/approval")
+    @PreAuthorize("hasAnyRole('HIRING_MANAGER', 'ADMIN')")
+    public ResponseEntity<?> recordApproval(
+            @PathVariable String id,
+            @RequestBody Map<String, Object> request,
+            Authentication authentication) {
+        boolean approved = Boolean.TRUE.equals(request.get("approved"));
+        String reason = (String) request.get("reason");
+
+        return ResponseEntity.ok(shortlistingService.recordHiringManagerApproval(
+                id, approved, reason, resolveUserId(authentication)));
+    }
+
+    /**
+     * Every shortlisted candidate across every requisition the calling Hiring Manager owns — the
+     * cross-requisition view the Hiring Manager dashboard shows, as opposed to every other
+     * endpoint on this controller, which is scoped to one job posting at a time. Narrower than
+     * the rest of this controller on purpose: this is "my requisitions", not shortlisting
+     * generally.
+     */
+    @GetMapping("/mine")
+    @PreAuthorize("hasAnyRole('HIRING_MANAGER', 'ADMIN')")
+    public ResponseEntity<?> getMyShortlistedCandidates(Authentication authentication) {
+        return ResponseEntity.ok(
+                shortlistingService.getMyShortlistedCandidates(resolveUserId(authentication)));
+    }
+
+    /**
      * Stored shortlist state for many applications at once.
      *
      * <p>A board or list renders a shortlist control per candidate. Letting each one read its own
