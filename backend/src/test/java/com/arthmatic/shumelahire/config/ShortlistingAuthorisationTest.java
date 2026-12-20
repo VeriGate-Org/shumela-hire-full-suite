@@ -6,7 +6,9 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.Set;
@@ -67,12 +69,22 @@ class ShortlistingAuthorisationTest {
                 .matcher(source).results().count();
     }
 
-    /** Roles named on each @PreAuthorize in the controller. */
-    private List<Set<String>> annotationRoles(String source) {
-        return Pattern.compile("@PreAuthorize\\(\"hasAnyRole\\(([^)]*)\\)").matcher(source).results()
-                .map(r -> Pattern.compile("'([A-Z_]+)'").matcher(r.group(1)).results()
-                        .map(x -> x.group(1)).collect(Collectors.toSet()))
-                .collect(Collectors.toList());
+    /**
+     * Each {@code @PreAuthorize}, paired with the name of the method it sits directly above —
+     * keyed by name rather than position so a reordered or inserted endpoint doesn't shift every
+     * other index out from under this test.
+     */
+    private Map<String, Set<String>> annotationRolesByMethod(String source) {
+        Matcher m = Pattern.compile(
+                "@PreAuthorize\\(\"hasAnyRole\\(([^)]*)\\)\"\\)\\s*\\n\\s*public ResponseEntity<\\?> (\\w+)\\(")
+                .matcher(source);
+        Map<String, Set<String>> result = new LinkedHashMap<>();
+        while (m.find()) {
+            Set<String> roles = Pattern.compile("'([A-Z_]+)'").matcher(m.group(1)).results()
+                    .map(r -> r.group(1)).collect(Collectors.toSet());
+            result.put(m.group(2), roles);
+        }
+        return result;
     }
 
     @Test
@@ -93,12 +105,27 @@ class ShortlistingAuthorisationTest {
         }
     }
 
+    /**
+     * {@code recordApproval} and {@code getMyShortlistedCandidates} are the deliberate exceptions:
+     * narrower than the URL rule on purpose, not a divergence that silently loses. The URL rule
+     * and {@code @PreAuthorize} are both enforced ({@code @EnableMethodSecurity(prePostEnabled =
+     * true)} is on in both configs — confirmed in {@code SecurityConfig}/{@code CognitoSecurityConfig}
+     * — so they intersect rather than one winning outright); a role the URL rule admits but the
+     * narrower annotation excludes is still correctly refused at the method layer. That is the
+     * opposite failure shape from Yolanda's 403: there, the URL rule was the narrower,
+     * unintentional one. Here the method annotations are narrower, and intentionally so — only a
+     * Hiring Manager (or Admin) may approve a shortlist someone else decided, or see the
+     * cross-requisition "my shortlisted candidates" view.
+     */
+    private static final Set<String> DELIBERATELY_NARROWER_THAN_URL_RULE =
+            Set.of("recordApproval", "getMyShortlistedCandidates");
+
     @Test
-    @DisplayName("Every shortlisting endpoint grants the same roles as the URL rule")
+    @DisplayName("Every other shortlisting endpoint grants the same roles as the URL rule")
     void annotationsMatchTheUrlRule() throws IOException {
         String controller = read(CONTROLLER);
         Set<String> urlRule = urlRuleRoles(read(CONFIGS.get(0)));
-        List<Set<String>> annotations = annotationRoles(controller);
+        Map<String, Set<String>> annotations = annotationRolesByMethod(controller);
 
         // Compare against the number of endpoints actually declared rather than a literal. The
         // point of this assertion is "no endpoint is unguarded", and a hardcoded count only says
@@ -108,11 +135,28 @@ class ShortlistingAuthorisationTest {
                 "every shortlisting endpoint must carry @PreAuthorize — an unguarded one would be "
                         + "worse than a mismatched one");
 
-        for (int i = 0; i < annotations.size(); i++) {
-            assertEquals(urlRule, annotations.get(i),
-                    "endpoint " + i + " disagrees with the URL rule; the URL rule wins at runtime, "
+        for (Map.Entry<String, Set<String>> entry : annotations.entrySet()) {
+            if (DELIBERATELY_NARROWER_THAN_URL_RULE.contains(entry.getKey())) continue;
+            assertEquals(urlRule, entry.getValue(),
+                    entry.getKey() + " disagrees with the URL rule; the URL rule wins at runtime, "
                             + "so the annotation would be a lie");
         }
+    }
+
+    @Test
+    @DisplayName("Every deliberate exception narrows, it never broadens, beyond the URL rule")
+    void theExceptionsAreASubsetNeverASuperset() throws IOException {
+        Set<String> urlRule = urlRuleRoles(read(CONFIGS.get(0)));
+        Map<String, Set<String>> annotations = annotationRolesByMethod(read(CONTROLLER));
+
+        for (String method : DELIBERATELY_NARROWER_THAN_URL_RULE) {
+            Set<String> exceptionRoles = annotations.get(method);
+            assertTrue(urlRule.containsAll(exceptionRoles),
+                    method + " claims a role absent from the URL rule — it would never actually "
+                            + "reach this endpoint, so the annotation would be a lie in the other direction");
+        }
+        assertEquals(Set.of("HIRING_MANAGER", "ADMIN"), annotations.get("recordApproval"));
+        assertEquals(Set.of("HIRING_MANAGER", "ADMIN"), annotations.get("getMyShortlistedCandidates"));
     }
 
     @Test

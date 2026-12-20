@@ -96,6 +96,16 @@ public interface JobPostingDataRepository {
     /** Find by creator, ordered by createdAt DESC. */
     List<JobPosting> findByCreatedByOrderByCreatedAtDesc(String createdBy);
 
+    /**
+     * Find job postings linked to any of the given requisitions.
+     *
+     * <p>No dedicated index backs {@code requisitionId} — one tenant-scoped query plus an
+     * in-memory filter, same cost class as {@code findAll()}. Takes a list rather than one id at a
+     * time so a caller with several requisitions (a Hiring Manager's own) pays for one scan, not
+     * one per requisition.
+     */
+    List<JobPosting> findByRequisitionIdIn(List<String> requisitionIds);
+
     /** Find by creator (paginated). */
     CursorPage<JobPosting> findByCreatedByPaginated(String createdBy, String cursor, int pageSize);
 

@@ -98,6 +98,13 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
     }
 
     @Override
+    public List<Requisition> findByHiringManagerId(String hiringManagerId) {
+        return findAll().stream()
+                .filter(r -> hiringManagerId.equals(r.getHiringManagerId()))
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public long countByStatus(RequisitionStatus status) {
         String tenantId = currentTenantId();
         return queryGsiAll("GSI1", "REQ_STATUS#" + tenantId + "#" + status.name()).size();

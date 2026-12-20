@@ -1,5 +1,6 @@
 package com.arthmatic.shumelahire.repository.dynamo;
 
+import com.arthmatic.shumelahire.entity.ShortlistApprovalStatus;
 import com.arthmatic.shumelahire.entity.ShortlistScore;
 import com.arthmatic.shumelahire.repository.ShortlistScoreDataRepository;
 import com.arthmatic.shumelahire.repository.dynamo.items.ShortlistScoreItem;
@@ -94,6 +95,13 @@ public class DynamoShortlistScoreRepository extends DynamoRepository<ShortlistSc
         entity.setIsShortlisted(item.getIsShortlisted());
         entity.setManuallyOverridden(item.getManuallyOverridden());
         entity.setOverrideReason(item.getOverrideReason());
+        if (item.getApprovalStatus() != null) {
+            entity.setApprovalStatus(ShortlistApprovalStatus.valueOf(item.getApprovalStatus()));
+        }
+        entity.setApprovedBy(item.getApprovedBy());
+        if (item.getApprovedAt() != null) {
+            entity.setApprovedAt(TimestampUtils.parseTimestamp(item.getApprovedAt()));
+        }
 
         // Rebuild the association. Leaving it null is not merely incomplete — it is destructive:
         // toItem() derives applicationId and jobPostingId FROM this object, so loading a score and
@@ -170,6 +178,11 @@ public class DynamoShortlistScoreRepository extends DynamoRepository<ShortlistSc
         item.setIsShortlisted(entity.getIsShortlisted());
         item.setManuallyOverridden(entity.getManuallyOverridden());
         item.setOverrideReason(entity.getOverrideReason());
+        item.setApprovalStatus(entity.getApprovalStatus() != null ? entity.getApprovalStatus().name() : null);
+        item.setApprovedBy(entity.getApprovedBy());
+        if (entity.getApprovedAt() != null) {
+            item.setApprovedAt(entity.getApprovedAt().format(ISO_FMT));
+        }
         if (entity.getCreatedAt() != null) {
             item.setCreatedAt(entity.getCreatedAt().format(ISO_FMT));
         }

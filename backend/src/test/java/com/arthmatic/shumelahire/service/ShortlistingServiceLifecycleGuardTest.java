@@ -4,6 +4,7 @@ import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ShortlistScore;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ShortlistScoreDataRepository;
+import com.arthmatic.shumelahire.repository.UserDataRepository;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -35,6 +36,7 @@ class ShortlistingServiceLifecycleGuardTest {
     @Mock private ApplicationDataRepository applicationRepository;
     @Mock private AuditLogService auditLogService;
     @Mock private ApplicationLifecycleGuard applicationLifecycleGuard;
+    @Mock private UserDataRepository userRepository;
 
     private ShortlistingService service;
 
@@ -45,6 +47,7 @@ class ShortlistingServiceLifecycleGuardTest {
         ReflectionTestUtils.setField(service, "applicationRepository", applicationRepository);
         ReflectionTestUtils.setField(service, "auditLogService", auditLogService);
         ReflectionTestUtils.setField(service, "applicationLifecycleGuard", applicationLifecycleGuard);
+        ReflectionTestUtils.setField(service, "userRepository", userRepository);
     }
 
     private ShortlistScore scoreFor(String scoreId, String applicationId) {

@@ -14,6 +14,8 @@ export interface ShortlistApplication {
   rating: number | null;
 }
 
+export type ShortlistApprovalStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+
 export interface ShortlistScore {
   id: string | number;
   application: ShortlistApplication;
@@ -27,6 +29,12 @@ export interface ShortlistScore {
   isShortlisted: boolean;
   manuallyOverridden: boolean;
   overrideReason: string | null;
+  /** Null until the first time this candidate is shortlisted — see ApplicationLifecycleGuard's
+   *  decision-time rule: self-approved immediately when a Hiring Manager (or Admin) makes the
+   *  shortlist call themselves, otherwise pending their sign-off before an interview can start. */
+  approvalStatus: ShortlistApprovalStatus | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
   createdAt: string;
 }
 
@@ -46,4 +54,9 @@ export interface ShortlistOverrideRequest {
   include: boolean;
   reason: string;
   userId: string | null;
+}
+
+export interface ShortlistApprovalRequest {
+  approved: boolean;
+  reason?: string;
 }

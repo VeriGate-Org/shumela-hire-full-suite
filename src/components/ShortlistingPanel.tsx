@@ -43,6 +43,11 @@ const displayName = (
 const MANAGE_ROLES = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER'];
 const VIEW_ROLES = [...MANAGE_ROLES];
 
+// Must match ShortlistingController's /scores/{id}/approval @PreAuthorize exactly — narrower than
+// MANAGE_ROLES on purpose, since the whole point of the approval step is that a Recruiter or HR
+// Manager's own shortlist call cannot self-approve.
+const APPROVAL_ROLES = ['ADMIN', 'HIRING_MANAGER'];
+
 function ScoreBar({ score }: { score: number }) {
   const color =
     score >= 70 ? 'bg-emerald-500' : score >= 50 ? 'bg-amber-500' : 'bg-red-400';
@@ -82,6 +87,20 @@ function StatusBadge({ score }: { score: ShortlistScore }) {
           by hand
         </span>
       )}
+      {/* APPROVED carries no badge of its own — "Shortlisted" already says that, and a second
+          badge for the common case would just be noise. PENDING/REJECTED are the states worth
+          calling out: one still blocks an interview, the other explains why a candidate who
+          looks "Not Shortlisted" was in fact reviewed and turned down. */}
+      {score.approvalStatus === 'PENDING_APPROVAL' && (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+          Pending HM approval
+        </span>
+      )}
+      {score.approvalStatus === 'REJECTED' && (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
+          HM rejected
+        </span>
+      )}
     </span>
   );
 }
@@ -99,6 +118,7 @@ export default function ShortlistingPanel({ jobPostingId, currentUserId }: Short
   const [sortField, setSortField] = useState<SortField>('score');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [expandedRow, setExpandedRow] = useState<string | number | null>(null);
+  const [shortlistedOnly, setShortlistedOnly] = useState(false);
 
   // Auto-shortlist confirm dialog
   const [showAutoShortlistConfirm, setShowAutoShortlistConfirm] = useState(false);
@@ -109,12 +129,23 @@ export default function ShortlistingPanel({ jobPostingId, currentUserId }: Short
   const [overrideReason, setOverrideReason] = useState('');
   const [overriding, setOverriding] = useState(false);
 
+  // Approval state — approving is a one-click action (no justification needed to agree with a
+  // shortlist); rejecting opens a small modal, the same reason requirement as an override.
+  const [approvingId, setApprovingId] = useState<string | number | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<ShortlistScore | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
+
   const canManage = useMemo(
     () => user?.role != null && MANAGE_ROLES.includes(user.role),
     [user?.role],
   );
   const canView = useMemo(
     () => user?.role != null && VIEW_ROLES.includes(user.role),
+    [user?.role],
+  );
+  const canApprove = useMemo(
+    () => user?.role != null && APPROVAL_ROLES.includes(user.role),
     [user?.role],
   );
 
@@ -195,8 +226,47 @@ export default function ShortlistingPanel({ jobPostingId, currentUserId }: Short
     }
   };
 
+  const handleApprove = async (score: ShortlistScore) => {
+    setApprovingId(score.id);
+    try {
+      const updated = await shortlistingService.recordApproval(String(score.id), { approved: true });
+      setScores((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+      const name = displayName(score.application?.applicant, 'candidate');
+      toast(`Shortlist approved for ${name}`, 'success');
+    } catch (err) {
+      console.error('Failed to approve shortlist:', err);
+      toast('Failed to approve the shortlist. Please try again.', 'error');
+    } finally {
+      setApprovingId(null);
+    }
+  };
+
+  const handleReject = async () => {
+    if (!rejectTarget || !rejectReason.trim()) return;
+    setRejecting(true);
+    try {
+      const updated = await shortlistingService.recordApproval(String(rejectTarget.id), {
+        approved: false,
+        reason: rejectReason.trim(),
+      });
+      setScores((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+      const summaryData = await shortlistingService.getSummary(jobPostingId);
+      setSummary(summaryData);
+      const name = displayName(rejectTarget.application?.applicant, 'candidate');
+      toast(`Shortlist rejected for ${name}`, 'success');
+      setRejectTarget(null);
+      setRejectReason('');
+    } catch (err) {
+      console.error('Failed to reject shortlist:', err);
+      toast('Failed to reject the shortlist. Please try again.', 'error');
+    } finally {
+      setRejecting(false);
+    }
+  };
+
   const sortedScores = useMemo(() => {
-    const sorted = [...scores];
+    const filtered = shortlistedOnly ? scores.filter((s) => s.isShortlisted) : scores;
+    const sorted = [...filtered];
     sorted.sort((a, b) => {
       if (sortField === 'score') {
         return sortDirection === 'desc'
@@ -210,7 +280,7 @@ export default function ShortlistingPanel({ jobPostingId, currentUserId }: Short
         : nameA.localeCompare(nameB);
     });
     return sorted;
-  }, [scores, sortField, sortDirection]);
+  }, [scores, sortField, sortDirection, shortlistedOnly]);
 
   const toggleSort = (field: SortField) => {
     if (sortField === field) {
@@ -334,6 +404,24 @@ export default function ShortlistingPanel({ jobPostingId, currentUserId }: Short
         </div>
       )}
 
+      <label className="inline-flex items-center gap-2 text-sm text-gray-700 select-none">
+        <input
+          type="checkbox"
+          checked={shortlistedOnly}
+          onChange={(e) => setShortlistedOnly(e.target.checked)}
+          className="rounded border-gray-300 text-violet-600 focus:ring-violet-400"
+        />
+        Shortlisted only
+      </label>
+
+      {shortlistedOnly && sortedScores.length === 0 ? (
+        <EmptyState
+          icon={ChartBarIcon}
+          title="No Shortlisted Candidates"
+          description="Nobody has been shortlisted for this vacancy yet."
+        />
+      ) : (
+      <>
       {/* Ranked Candidates Table */}
       <div className="overflow-x-auto rounded-md border border-gray-200">
         <table className="min-w-full divide-y divide-gray-200">
@@ -427,6 +515,30 @@ export default function ShortlistingPanel({ jobPostingId, currentUserId }: Short
                     </td>
                     <td className="px-3 py-2.5 text-right">
                       <div className="flex items-center justify-end gap-1">
+                        {canApprove && score.approvalStatus === 'PENDING_APPROVAL' && (
+                          <>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleApprove(score);
+                              }}
+                              disabled={approvingId === score.id}
+                              className="text-xs text-green-700 hover:text-green-900 font-medium px-2 py-1 rounded hover:bg-green-50 disabled:opacity-50"
+                            >
+                              {approvingId === score.id ? 'Approving...' : 'Approve'}
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setRejectTarget(score);
+                                setRejectReason('');
+                              }}
+                              className="text-xs text-red-600 hover:text-red-800 font-medium px-2 py-1 rounded hover:bg-red-50"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
                         {canManage && (
                           <button
                             onClick={(e) => {
@@ -472,6 +584,8 @@ export default function ShortlistingPanel({ jobPostingId, currentUserId }: Short
           </tbody>
         </table>
       </div>
+      </>
+      )}
 
       {/* Auto-Shortlist Confirm Dialog */}
       <ConfirmDialog
@@ -557,6 +671,57 @@ export default function ShortlistingPanel({ jobPostingId, currentUserId }: Short
                 className="px-4 py-2 text-sm font-medium rounded-full bg-cta text-cta-foreground hover:bg-cta/90 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {overriding ? 'Applying...' : 'Apply Override'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Modal — approving is one click (see the Approve button); rejecting is the
+          consequential direction and needs the same stated reason an override does. */}
+      {rejectTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div
+            className="mx-4 w-full max-w-md rounded-card border border-gray-200 bg-white p-6 shadow-lg"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reject-dialog-title"
+          >
+            <h3 id="reject-dialog-title" className="text-lg font-medium text-foreground">
+              Reject Shortlist
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {displayName(rejectTarget.application?.applicant, 'Candidate')} will be removed from
+              the shortlist.
+            </p>
+
+            <div className="mt-4">
+              <label htmlFor="reject-reason" className="block text-sm font-medium text-gray-700">
+                Reason <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                id="reject-reason"
+                rows={3}
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Provide a reason for rejecting this shortlist..."
+                className="mt-1 block w-full rounded-control border border-gray-300 px-3 py-2 text-sm focus:border-violet-400 focus:outline-none focus:ring-1 focus:ring-violet-400"
+              />
+            </div>
+
+            <div className="mt-6 flex justify-end space-x-3">
+              <button
+                onClick={() => setRejectTarget(null)}
+                className="px-4 py-2 text-sm font-medium text-foreground border border-border rounded-full hover:bg-accent"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleReject}
+                disabled={!rejectReason.trim() || rejecting}
+                className="px-4 py-2 text-sm font-medium rounded-full bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {rejecting ? 'Rejecting...' : 'Reject'}
               </button>
             </div>
           </div>

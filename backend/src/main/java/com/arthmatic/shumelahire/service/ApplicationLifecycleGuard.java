@@ -7,6 +7,7 @@ import com.arthmatic.shumelahire.entity.BackgroundCheckStatus;
 import com.arthmatic.shumelahire.entity.InterviewStatus;
 import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.entity.PipelineStage;
+import com.arthmatic.shumelahire.entity.ShortlistApprovalStatus;
 import com.arthmatic.shumelahire.entity.ShortlistScore;
 import com.arthmatic.shumelahire.repository.BackgroundCheckDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
@@ -124,10 +125,10 @@ public class ApplicationLifecycleGuard {
         }
 
         boolean enteringInterview = INTERVIEW_STAGES.contains(toStage) && !INTERVIEW_STAGES.contains(fromStage);
-        if (enteringInterview && !isShortlisted(application)) {
+        if (enteringInterview && !isApprovedShortlist(application)) {
             throw new IllegalStateException(
                     "Cannot move to " + toStage.getDisplayName()
-                            + " — this candidate has not been shortlisted yet.");
+                            + " — this candidate has not been shortlisted and approved yet.");
         }
 
         // Rejecting/withdrawing out of an interview stage must never be blocked by a missing
@@ -145,10 +146,17 @@ public class ApplicationLifecycleGuard {
         }
     }
 
-    private boolean isShortlisted(Application application) {
+    /**
+     * Shortlisted is not enough on its own: a shortlist set by anyone other than a Hiring Manager
+     * (or Admin) needs the Hiring Manager's own sign-off before the candidate can enter an
+     * interview stage — see {@code ShortlistingService}'s decision-time rule, which is what sets
+     * {@link ShortlistApprovalStatus#APPROVED} immediately when the Hiring Manager makes the call
+     * themselves, and {@code PENDING_APPROVAL} otherwise.
+     */
+    private boolean isApprovedShortlist(Application application) {
         return shortlistScoreRepository.findByApplicationId(application.getId())
-                .map(ShortlistScore::getIsShortlisted)
-                .map(Boolean.TRUE::equals)
+                .filter(score -> Boolean.TRUE.equals(score.getIsShortlisted()))
+                .map(score -> score.getApprovalStatus() == ShortlistApprovalStatus.APPROVED)
                 .orElse(false);
     }
 
