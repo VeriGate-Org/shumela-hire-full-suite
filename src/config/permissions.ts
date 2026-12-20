@@ -87,6 +87,10 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'manage_pipeline', 'view_interviews', 'view_internal_jobs',
     'manage_applications', 'view_salary_data', 'manage_offers',
     'view_analytics', 'view_recruiter_analytics',
+    // Raising requisitions is the recruiter's job. RequisitionController admits RECRUITER to
+    // create/edit/submit and the reads; approve, reject and delete stay with ADMIN/HR_MANAGER/
+    // EXECUTIVE, so whoever raises a requisition still cannot approve it.
+    'manage_requisitions',
   ],
   INTERVIEWER: [
     'view_dashboard', 'view_interviews', 'view_internal_jobs',

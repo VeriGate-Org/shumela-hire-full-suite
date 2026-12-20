@@ -180,4 +180,110 @@ class RequisitionVerificationRequirementsTest {
         assertFalse(approved.getEnforceCheckCompletion());
         verify(auditLogService).saveLog(anyString(), anyString(), anyString(), anyString(), anyString());
     }
+
+    @Test
+    @DisplayName("a recruiter can set requirements while the requisition is a DRAFT")
+    void recruiterSetsRequirementsOnDraft() {
+        approved.setStatus(RequisitionStatus.DRAFT);
+
+        service.updateVerificationRequirements("req-1",
+                new VerificationRequirementsRequest(true, List.of("CRIMINAL_CHECK")), "recruiter-1", true);
+
+        assertTrue(approved.getEnforceCheckCompletion());
+        assertEquals("[\"CRIMINAL_CHECK\"]", approved.getRequiredCheckTypes());
+    }
+
+    @Test
+    @DisplayName("once submitted, a recruiter cannot switch the control off")
+    void recruiterCannotChangeRequirementsAfterSubmission() {
+        approved.setRequiredCheckTypes("[\"CRIMINAL_CHECK\"]");
+        approved.setEnforceCheckCompletion(true);
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () ->
+                service.updateVerificationRequirements("req-1",
+                        new VerificationRequirementsRequest(false, null), "recruiter-1", true));
+
+        assertTrue(approved.getEnforceCheckCompletion());
+        assertEquals("[\"CRIMINAL_CHECK\"]", approved.getRequiredCheckTypes());
+        verify(requisitionRepository, never()).save(any(Requisition.class));
+    }
+
+    @Test
+    @DisplayName("creating a requisition with an unknown check code is refused, not stored")
+    void createRefusesAnUnknownCheckCode() {
+        ReflectionTestUtils.setField(service, "htmlSanitizerService", new HtmlSanitizerService());
+        Requisition draft = new Requisition();
+        draft.setJobTitle("Analyst");
+        draft.setRequiredCheckTypes("[\"CRIMINAL_CHEK\"]");
+        draft.setEnforceCheckCompletion(true);
+
+        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class, () -> service.create(draft));
+
+        assertTrue(thrown.getMessage().contains("CRIMINAL_CHEK"), thrown.getMessage());
+        verify(requisitionRepository, never()).save(any(Requisition.class));
+    }
+
+    @Test
+    @DisplayName("creating a requisition keeps valid requirements set in the form")
+    void createKeepsValidRequirements() {
+        ReflectionTestUtils.setField(service, "htmlSanitizerService", new HtmlSanitizerService());
+        Requisition draft = new Requisition();
+        draft.setJobTitle("Analyst");
+        draft.setRequiredCheckTypes("[\"CREDIT_CHECK\",\"CREDIT_CHECK\"]");
+        draft.setEnforceCheckCompletion(true);
+
+        Requisition saved = service.create(draft);
+
+        assertEquals("[\"CREDIT_CHECK\"]", saved.getRequiredCheckTypes());
+        assertTrue(saved.getEnforceCheckCompletion());
+    }
+
+    private Requisition draftEdit(String requiredCheckTypes, Boolean enforce) {
+        ReflectionTestUtils.setField(service, "htmlSanitizerService", new HtmlSanitizerService());
+        approved.setStatus(RequisitionStatus.DRAFT);
+        Requisition edit = new Requisition();
+        edit.setJobTitle(approved.getJobTitle());
+        edit.setRequiredCheckTypes(requiredCheckTypes);
+        edit.setEnforceCheckCompletion(enforce);
+        return edit;
+    }
+
+    @Test
+    @DisplayName("editing a draft through the form stores its verification step, and audits it")
+    void draftEditStoresVerificationRequirements() {
+        Requisition edit = draftEdit("[\"CRIMINAL_CHECK\"]", true);
+
+        service.update("req-1", edit, "recruiter-1");
+
+        assertEquals("[\"CRIMINAL_CHECK\"]", approved.getRequiredCheckTypes());
+        assertTrue(approved.getEnforceCheckCompletion());
+        ArgumentCaptor<String> details = ArgumentCaptor.forClass(String.class);
+        verify(auditLogService).saveLog(anyString(), eq("REQUISITION_UPDATED"), anyString(), anyString(), details.capture());
+        assertTrue(details.getValue().contains("required checks: [] -> [CRIMINAL_CHECK]"), details.getValue());
+        assertTrue(details.getValue().contains("check enforcement: off -> on"), details.getValue());
+    }
+
+    @Test
+    @DisplayName("a draft edit that does not send the verification fields leaves them alone")
+    void draftEditWithoutVerificationFieldsKeepsThem() {
+        approved.setRequiredCheckTypes("[\"CREDIT_CHECK\"]");
+        approved.setEnforceCheckCompletion(true);
+        Requisition edit = draftEdit(null, null);
+
+        service.update("req-1", edit, "recruiter-1");
+
+        assertEquals("[\"CREDIT_CHECK\"]", approved.getRequiredCheckTypes());
+        assertTrue(approved.getEnforceCheckCompletion());
+    }
+
+    @Test
+    @DisplayName("a draft edit with an unknown check code is refused as a whole")
+    void draftEditRefusesAnUnknownCheckCode() {
+        Requisition edit = draftEdit("[\"CRIMINAL_CHEK\"]", true);
+        edit.setJobTitle("Renamed");
+
+        assertThrows(IllegalArgumentException.class, () -> service.update("req-1", edit, "recruiter-1"));
+
+        verify(requisitionRepository, never()).save(any(Requisition.class));
+    }
 }

@@ -509,7 +509,13 @@ export default function RequisitionDetailPage() {
               requisitionId={requisition.id}
               requiredCheckTypes={requisition.requiredCheckTypes}
               enforceCheckCompletion={requisition.enforceCheckCompletion}
-              canEdit={user.role === 'ADMIN' || user.role === 'HR_MANAGER'}
+              // A recruiter sets these while drafting the requisition; once it is submitted only
+              // HR may change them (the endpoint enforces the same rule).
+              canEdit={
+                user.role === 'ADMIN' ||
+                user.role === 'HR_MANAGER' ||
+                (user.role === 'RECRUITER' && requisition.status === 'DRAFT')
+              }
               updatedBy={String(user.id)}
               onSaved={(next) =>
                 setRequisition((prev) =>
