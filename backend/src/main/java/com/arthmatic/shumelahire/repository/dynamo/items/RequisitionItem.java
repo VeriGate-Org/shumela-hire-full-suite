@@ -52,6 +52,7 @@ public class RequisitionItem {
     // Stored as a native DynamoDB list, following JobPostingItem/ReportScheduleItem — no JSON encoding.
     private List<String> assignedRecruiterIds;
     private String pendingApproverId;
+    private String hrApproverId;
     private String jobProfileDocumentKey;
     private String jobProfileDocumentFilename;
     private String jobProfileId;
@@ -165,6 +166,8 @@ public class RequisitionItem {
 
     public String getPendingApproverId() { return pendingApproverId; }
     public void setPendingApproverId(String pendingApproverId) { this.pendingApproverId = pendingApproverId; }
+    public String getHrApproverId() { return hrApproverId; }
+    public void setHrApproverId(String hrApproverId) { this.hrApproverId = hrApproverId; }
 
     public String getJobProfileDocumentKey() { return jobProfileDocumentKey; }
     public void setJobProfileDocumentKey(String jobProfileDocumentKey) { this.jobProfileDocumentKey = jobProfileDocumentKey; }

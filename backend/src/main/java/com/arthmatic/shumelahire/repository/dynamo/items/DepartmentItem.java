@@ -33,6 +33,7 @@ public class DepartmentItem {
     private String name;
     private String code;
     private String description;
+    private String hrManagerId;
     private Boolean isActive;
     private String createdAt;
     private String updatedAt;
@@ -89,6 +90,8 @@ public class DepartmentItem {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public String getHrManagerId() { return hrManagerId; }
+    public void setHrManagerId(String hrManagerId) { this.hrManagerId = hrManagerId; }
 
     public Boolean getIsActive() { return isActive; }
     public void setIsActive(Boolean isActive) { this.isActive = isActive; }

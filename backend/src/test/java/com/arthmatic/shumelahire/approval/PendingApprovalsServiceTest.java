@@ -47,6 +47,7 @@ class PendingApprovalsServiceTest {
     @Mock private OfferDataRepository offerRepository;
     @Mock private SalaryRecommendationService salaryRecommendationService;
     @Mock private ApprovalAuthority approvalAuthority;
+    @Mock private com.arthmatic.shumelahire.security.ActorResolver actorResolver;
 
     /**
      * A stand-in for the signed-in caller.
@@ -66,7 +67,7 @@ class PendingApprovalsServiceTest {
     @BeforeEach
     void setUp() {
         service = new PendingApprovalsService(requisitionRepository, jobPostingRepository,
-                offerRepository, salaryRecommendationService, approvalAuthority);
+                offerRepository, salaryRecommendationService, approvalAuthority, actorResolver);
         approvalLevel(0);
         // Default: every source answers with nothing.
         when(requisitionRepository.findByStatusOrderByCreatedAtDesc(any()))
@@ -303,5 +304,63 @@ class PendingApprovalsServiceTest {
         assertTrue(stages.contains("EXECUTIVE"));
         // Both items describe the same requisition.
         assertTrue(result.getItems().stream().allMatch(item -> "r3".equals(item.getId())));
+    }
+
+    // ── HR approver assignment ──────────────────────────────────────────────────────────────
+
+    private Authentication signedInAs(String userId, String role) {
+        Authentication auth = new UsernamePasswordAuthenticationToken(userId, "x",
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority(role)));
+        when(actorResolver.userId(auth)).thenReturn(java.util.Optional.of(userId));
+        return auth;
+    }
+
+    private void pendingHr(String id, String hrApproverId) {
+        Requisition r = requisition(id, "Analyst " + id, new BigDecimal("500000"), LocalDateTime.of(2026, 9, 1, 9, 0));
+        r.setHrApproverId(hrApproverId);
+        when(requisitionRepository.findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_HR_APPROVAL))
+                .thenReturn(List.of(r));
+    }
+
+    @Test
+    @DisplayName("An HR Manager's queue holds a requisition assigned to them, marked as theirs")
+    void hrManagerSeesTheirOwnAssignment() {
+        pendingHr("r1", "hr-1");
+
+        PendingApprovalsResult result = service.pendingFor(signedInAs("hr-1", "ROLE_HR_MANAGER"));
+
+        assertEquals(1, result.getTotal());
+        assertEquals(PendingApproval.Assignment.YOURS, result.getItems().get(0).getAssignment());
+    }
+
+    @Test
+    @DisplayName("An HR Manager does not see a requisition assigned to another HR Manager")
+    void hrManagerDoesNotSeeAnotherAssignment() {
+        pendingHr("r1", "hr-1");
+
+        PendingApprovalsResult result = service.pendingFor(signedInAs("hr-2", "ROLE_HR_MANAGER"));
+
+        assertEquals(0, result.getTotal());
+    }
+
+    @Test
+    @DisplayName("An unassigned requisition is still offered to every HR Manager")
+    void unassignedStaysOpen() {
+        pendingHr("r1", null);
+
+        PendingApprovalsResult result = service.pendingFor(signedInAs("hr-2", "ROLE_HR_MANAGER"));
+
+        assertEquals(1, result.getTotal());
+        assertEquals(PendingApproval.Assignment.UNCONFIRMED, result.getItems().get(0).getAssignment());
+    }
+
+    @Test
+    @DisplayName("An administrator still sees every pending requisition")
+    void adminSeesEverything() {
+        pendingHr("r1", "hr-1");
+
+        PendingApprovalsResult result = service.pendingFor(signedInAs("admin-1", "ROLE_ADMIN"));
+
+        assertEquals(1, result.getTotal());
     }
 }

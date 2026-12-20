@@ -54,6 +54,15 @@ public class Requisition extends TenantAwareEntity {
     private String pendingApproverId;
 
     /**
+     * The HR Manager who approves this requisition at the HR stage. Defaults to the department's
+     * designated HR Manager when the requisition is created, can be changed on the form while it is
+     * a DRAFT, and moves with a {@code forward} during the HR stage. Unlike
+     * {@link #pendingApproverId} it is not cleared between stages: it names who owns the HR
+     * decision, not who holds the stage currently open. Null means any HR Manager may approve.
+     */
+    private String hrApproverId;
+
+    /**
      * Storage key and original filename of an uploaded job profile document, if one has been
      * attached. One file per requisition — no version history asked for, so two strings rather
      * than a document-attachment subsystem.
@@ -190,6 +199,8 @@ public class Requisition extends TenantAwareEntity {
 
     public String getPendingApproverId() { return pendingApproverId; }
     public void setPendingApproverId(String pendingApproverId) { this.pendingApproverId = pendingApproverId; }
+    public String getHrApproverId() { return hrApproverId; }
+    public void setHrApproverId(String hrApproverId) { this.hrApproverId = hrApproverId; }
 
     public String getJobProfileDocumentKey() { return jobProfileDocumentKey; }
     public void setJobProfileDocumentKey(String jobProfileDocumentKey) { this.jobProfileDocumentKey = jobProfileDocumentKey; }

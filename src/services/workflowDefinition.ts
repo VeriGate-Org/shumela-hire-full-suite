@@ -18,7 +18,7 @@ export const REQUISITION_WORKFLOW_TRANSITIONS: WorkflowTransition[] = [
     from: RequisitionStatus.DRAFT,
     to: RequisitionStatus.PENDING_HR_APPROVAL,
     action: WorkflowAction.SUBMIT,
-    allowedRoles: [ApprovalRole.HR, ApprovalRole.HIRING_MANAGER],
+    allowedRoles: [ApprovalRole.HR, ApprovalRole.HIRING_MANAGER, ApprovalRole.RECRUITER],
     requiresComment: false
   },
 
@@ -189,7 +189,24 @@ export function canResendOrForward(status: RequisitionStatus, userRole: Approval
     status === RequisitionStatus.PENDING_HR_APPROVAL ||
     status === RequisitionStatus.PENDING_EXECUTIVE_APPROVAL;
   return isPendingStage &&
-    [ApprovalRole.HR, ApprovalRole.HIRING_MANAGER, ApprovalRole.EXECUTIVE].includes(userRole);
+    [ApprovalRole.HR, ApprovalRole.HIRING_MANAGER, ApprovalRole.EXECUTIVE, ApprovalRole.RECRUITER].includes(userRole);
+}
+
+/**
+ * Whether an HR Manager is shut out of deciding a requisition's HR stage because it is assigned to
+ * another HR Manager. Mirrors RequisitionService.assertMayDecideHrStage: only HR Managers are
+ * restricted, and an unassigned requisition is open to all of them.
+ */
+export function isHrStageAssignedElsewhere(
+  status: RequisitionStatus,
+  userRole: ApprovalRole,
+  hrApproverId: string | null | undefined,
+  currentUserId: string | null | undefined
+): boolean {
+  const hrStageOpen =
+    status === RequisitionStatus.PENDING_HR_APPROVAL ||
+    status === RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL;
+  return hrStageOpen && userRole === ApprovalRole.HR && !!hrApproverId && hrApproverId !== currentUserId;
 }
 
 /**
