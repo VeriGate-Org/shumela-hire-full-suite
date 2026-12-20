@@ -1403,7 +1403,6 @@ export default function PipelinePage() {
                               className="!w-5 !h-5"
                             />
                           ) : undefined}
-                          quickActionActive={shortlistStates[application.id] ?? false}
                         />
                       );
                     })}
