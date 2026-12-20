@@ -48,7 +48,11 @@ public class VacancyReportController {
         }
     }
 
+    // Overrides the class-level role list: a Hiring Manager is already shown this download on the
+    // job posting page with no client-side role check, so the class-level default (which excludes
+    // them) meant the button was visible but every click 403'd.
     @GetMapping("/{jobId}/shortlist-pack/pdf")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
     public ResponseEntity<?> downloadShortlistPackPdf(@PathVariable String jobId) {
         try {
             byte[] pdf = vacancyReportService.generateShortlistPackPdf(jobId);
