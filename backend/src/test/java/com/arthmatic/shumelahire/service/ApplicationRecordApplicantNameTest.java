@@ -9,11 +9,13 @@ import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.BeforeEach;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
 
@@ -37,9 +39,19 @@ class ApplicationRecordApplicantNameTest {
     @Mock private ApplicantDataRepository applicantRepository;
     @Mock private AuditLogService auditLogService;
     @Mock private NotificationService notificationService;
+    @Mock private ApplicationLifecycleGuard applicationLifecycleGuard;
 
     @InjectMocks
     private ApplicationService service;
+
+    @BeforeEach
+    void wireGuard() {
+        // @InjectMocks doesn't reliably field-inject this one (it's the only field of its type
+        // not covered by the constructor, but Mockito's injection order left it null here) —
+        // set it explicitly rather than depend on that mechanism for a field every response path
+        // now reads.
+        ReflectionTestUtils.setField(service, "applicationLifecycleGuard", applicationLifecycleGuard);
+    }
 
     @Test
     @DisplayName("getApplication hydrates the id-only applicant stub")

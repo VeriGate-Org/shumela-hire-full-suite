@@ -126,7 +126,10 @@ public class ApplicationService {
 
         logger.info("Application submitted with ID: {}", savedApplication.getId());
 
-        return ApplicationResponse.fromEntity(savedApplication);
+        ApplicationResponse response = ApplicationResponse.fromEntity(savedApplication);
+        response.setCanCreateOffer(applicationLifecycleGuard.canTransitionWithin(
+                savedApplication, PipelineStage.REFERENCE_CHECK, PipelineStage.OFFER_NEGOTIATION));
+        return response;
     }
 
     /**
@@ -603,7 +606,10 @@ public class ApplicationService {
      */
     private ApplicationResponse toResponse(Application application) {
         hydrateApplicants(List.of(application));
-        return ApplicationResponse.fromEntity(application);
+        ApplicationResponse response = ApplicationResponse.fromEntity(application);
+        response.setCanCreateOffer(applicationLifecycleGuard.canTransitionWithin(
+                application, PipelineStage.REFERENCE_CHECK, PipelineStage.OFFER_NEGOTIATION));
+        return response;
     }
 
     /**

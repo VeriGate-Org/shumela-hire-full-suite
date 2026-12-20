@@ -22,6 +22,13 @@ interface OfferSummaryPanelProps {
   applicationId: string;
   readOnly?: boolean;
   onAction?: () => void;
+  /**
+   * Whether the backend would currently accept a new offer for this application — the same
+   * `ApplicationLifecycleGuard` range `OfferService.createOffer` enforces. Omitted/false hides
+   * the control: the API would otherwise refuse the offer with a clean 400 after a click, which
+   * is a dead end, not a different way to reach the same place.
+   */
+  canCreateOffer?: boolean;
 }
 
 export default function OfferSummaryPanel({
@@ -29,6 +36,7 @@ export default function OfferSummaryPanel({
   applicationId,
   readOnly = false,
   onAction,
+  canCreateOffer = false,
 }: OfferSummaryPanelProps) {
   const { user } = useAuth();
   // A recruiter prepares and sends offers but does not decide them: approve, reject and the
@@ -44,7 +52,7 @@ export default function OfferSummaryPanel({
       <div className="border border-dashed border-gray-300 rounded-control p-6 text-center">
         <DocumentTextIcon className="w-10 h-10 text-gray-300 mx-auto mb-3" />
         <p className="text-sm text-gray-500 mb-4">No offer has been created for this application yet.</p>
-        {!readOnly && (
+        {!readOnly && canCreateOffer && (
           <a
             href={`/offers?create=true&applicationId=${applicationId}`}
             className="inline-flex items-center gap-2 px-4 py-2 bg-cta text-cta-foreground text-sm font-medium rounded-full hover:opacity-90 transition-opacity"
@@ -52,6 +60,11 @@ export default function OfferSummaryPanel({
             <PlusIcon className="w-4 h-4" />
             Create Offer
           </a>
+        )}
+        {!readOnly && !canCreateOffer && (
+          <p className="text-xs text-gray-400">
+            An offer can be created once this candidacy reaches Reference Check.
+          </p>
         )}
       </div>
     );

@@ -34,6 +34,12 @@ export interface ApplicationRecord {
   withdrawalReason?: string;
   rating?: number;
   allowedTransitions?: string[];
+  /**
+   * Whether the backend would currently accept a new offer for this application — mirrors the
+   * same `ApplicationLifecycleGuard` range `OfferService.createOffer` enforces, computed
+   * server-side so this page can't hold its own copy of that range and drift from it.
+   */
+  canCreateOffer?: boolean;
 }
 
 /**

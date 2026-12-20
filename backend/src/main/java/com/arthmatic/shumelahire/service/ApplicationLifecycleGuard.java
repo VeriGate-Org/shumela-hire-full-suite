@@ -86,14 +86,29 @@ public class ApplicationLifecycleGuard {
 
     public void requireStageWithin(Application application, PipelineStage min, PipelineStage max, String action) {
         requireNotTerminal(application, action);
-        PipelineStage stage = application.getPipelineStage();
-        if (stage == null || stage.getOrder() < min.getOrder() || stage.getOrder() > max.getOrder()) {
+        if (!canTransitionWithin(application, min, max)) {
+            PipelineStage stage = application.getPipelineStage();
             throw new IllegalStateException(
                     "Cannot " + action + " while the application is at "
                             + (stage != null ? stage.getDisplayName() : "no stage")
                             + " — this is only available between " + min.getDisplayName()
                             + " and " + max.getDisplayName() + ".");
         }
+    }
+
+    /**
+     * The non-throwing half of {@link #requireStageWithin} — for a screen deciding whether to
+     * offer a control at all, not refusing one already clicked. Kept as one rule rather than two:
+     * an action-eligibility button that re-implemented this range check independently is exactly
+     * how the "Create Offer" button on the application record page came to render at every stage,
+     * including stages the write path itself already refused.
+     */
+    public boolean canTransitionWithin(Application application, PipelineStage min, PipelineStage max) {
+        PipelineStage stage = application.getPipelineStage();
+        if (stage == null || stage.isTerminal()) {
+            return false;
+        }
+        return stage.getOrder() >= min.getOrder() && stage.getOrder() <= max.getOrder();
     }
 
     /**

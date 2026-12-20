@@ -133,6 +133,47 @@ class ApplicationLifecycleGuardTest {
                 "schedule an interview"));
     }
 
+    // ── canTransitionWithin (the non-throwing half, for eligibility display) ──────────────────────────────
+
+    @Test
+    @DisplayName("canTransitionWithin reports false below the minimum stage, matching requireStageWithin's refusal")
+    void canTransitionWithinFalseBelowMin() {
+        stage(PipelineStage.APPLICATION_RECEIVED);
+
+        assertFalse(guard.canTransitionWithin(
+                application, PipelineStage.REFERENCE_CHECK, PipelineStage.OFFER_NEGOTIATION));
+    }
+
+    @Test
+    @DisplayName("canTransitionWithin reports true anywhere inside the range, inclusive of both ends")
+    void canTransitionWithinTrueInsideRange() {
+        stage(PipelineStage.REFERENCE_CHECK);
+        assertTrue(guard.canTransitionWithin(
+                application, PipelineStage.REFERENCE_CHECK, PipelineStage.OFFER_NEGOTIATION));
+
+        stage(PipelineStage.OFFER_NEGOTIATION);
+        assertTrue(guard.canTransitionWithin(
+                application, PipelineStage.REFERENCE_CHECK, PipelineStage.OFFER_NEGOTIATION));
+    }
+
+    @Test
+    @DisplayName("canTransitionWithin reports false once the application is terminal, even if nominally in range")
+    void canTransitionWithinFalseWhenTerminal() {
+        stage(PipelineStage.REJECTED);
+
+        assertFalse(guard.canTransitionWithin(
+                application, PipelineStage.APPLICATION_RECEIVED, PipelineStage.HIRED));
+    }
+
+    @Test
+    @DisplayName("canTransitionWithin reports false rather than throwing when there is no stage at all")
+    void canTransitionWithinFalseWhenStageAbsent() {
+        stage(null);
+
+        assertFalse(guard.canTransitionWithin(
+                application, PipelineStage.APPLICATION_RECEIVED, PipelineStage.HIRED));
+    }
+
     // ── requireTransitionPreconditions: shortlist ──────────────────────────────
 
     private ShortlistScore scoreWith(boolean shortlisted) {

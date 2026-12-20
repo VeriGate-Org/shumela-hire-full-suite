@@ -12,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -36,6 +37,7 @@ class ApplicationServiceJobDetailsTest {
     @Mock private AuditLogService auditLogService;
     @Mock private NotificationService notificationService;
     @Mock private ApplicationJobDetailsResolver resolver;
+    @Mock private ApplicationLifecycleGuard applicationLifecycleGuard;
 
     private ApplicationService service;
 
@@ -47,6 +49,7 @@ class ApplicationServiceJobDetailsTest {
     void setUp() {
         service = new ApplicationService(applicationRepository, applicantRepository, auditLogService, notificationService);
         service.setJobDetailsResolver(resolver);
+        ReflectionTestUtils.setField(service, "applicationLifecycleGuard", applicationLifecycleGuard);
     }
 
     private static Application stored(String id, String jobId, String title) {
