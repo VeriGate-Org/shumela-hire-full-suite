@@ -32,6 +32,13 @@ export interface StageCardProps {
   onToggleSelect: (checked: boolean) => void;
   /** Rendered in the footer, revealed on hover. Usually the shortlist control. */
   quickAction?: ReactNode;
+  /**
+   * Keeps `quickAction` visible even without hover or focus — the same reasoning as `selected` for
+   * the checkbox below. Without it, whether a candidate is already shortlisted was only ever
+   * visible mid-hover, so there was no way to tell at a glance which cards already carried that
+   * decision.
+   */
+  quickActionActive?: boolean;
   /** Checks only: one dot per required check. */
   checkDots?: { clear: number; total: number } | null;
 }
@@ -48,6 +55,7 @@ export default function StageCard({
   onOpen,
   onToggleSelect,
   quickAction,
+  quickActionActive = false,
   checkDots,
 }: StageCardProps) {
   return (
@@ -122,10 +130,19 @@ export default function StageCard({
               ★{rating}
             </span>
           )}
+          {/* Stays fully visible once quickActionActive — otherwise an already-shortlisted
+              candidate's own indicator was just as hidden as the un-shortlisted one, and the only
+              way to tell them apart was to hover every card in turn. Two literal spans, not a
+              computed className: __tests__/keyboard-access.test.ts greps this file's source text
+              for the hover-reveal pattern, and a dynamic class would stop matching it. */}
           {quickAction && (
-            <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-              {quickAction}
-            </span>
+            quickActionActive ? (
+              <span className="opacity-100 transition-opacity">{quickAction}</span>
+            ) : (
+              <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                {quickAction}
+              </span>
+            )
           )}
         </div>
       </div>

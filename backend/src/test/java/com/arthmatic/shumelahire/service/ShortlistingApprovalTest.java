@@ -191,6 +191,36 @@ class ShortlistingApprovalTest {
         assertEquals("hm-1", score.getApprovedBy());
     }
 
+    // ── setShortlistedForApplication: the id-echo-back regression ──────────────────────
+
+    @Test
+    @DisplayName("Shortlisting an application with no prior score succeeds instead of failing with a null score id")
+    void shortlistingAnUnscoredApplicationSucceeds() {
+        Application application = new Application();
+        application.setId("app-99");
+        when(applicationRepository.findById("app-99")).thenReturn(Optional.of(application));
+        when(shortlistScoreRepository.findByApplicationId("app-99")).thenReturn(Optional.empty());
+
+        // Simulates the fixed DynamoShortlistScoreRepository.afterSave(): a brand-new score comes
+        // back from save() carrying the id it was actually persisted under, not null. Without that
+        // fix this stub would leave the saved score's id null, and the production code would go on
+        // to call overrideShortlistDecision(null, ...) and fail with "Score not found: null".
+        when(shortlistScoreRepository.save(any(ShortlistScore.class))).thenAnswer(inv -> {
+            ShortlistScore saved = inv.getArgument(0);
+            if (saved.getId() == null) {
+                saved.setId("generated-id");
+                when(shortlistScoreRepository.findById("generated-id")).thenReturn(Optional.of(saved));
+            }
+            return saved;
+        });
+        userWithRole("hm-1", User.Role.HIRING_MANAGER);
+
+        ShortlistScore result = service.setShortlistedForApplication("app-99", true, "Good fit", "hm-1");
+
+        assertEquals("generated-id", result.getId());
+        assertEquals(ShortlistApprovalStatus.APPROVED, result.getApprovalStatus());
+    }
+
     // ── recordHiringManagerApproval ──────────────────────────────────────────────────
 
     @Test
