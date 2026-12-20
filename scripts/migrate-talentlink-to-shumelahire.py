@@ -31,6 +31,14 @@ these needed IDC's input — see weekly-checkin-agenda.md item #10):
   7. T04 requisition approvals assumed "1 Step approval"; real data has up to N steps. Fixed:
      step count is detected dynamically from the columns present, not assumed to be 1.
 
+Additional fix (found 20 Dec, after the original 7 above): T03/T05 ids were both derived from
+Opening ID alone. One requisition is re-posted many times in the real extract (this sample: up
+to 18 rows for a single Opening ID) — fine for T03, where one row per requisition is correct
+anyway, but it meant T05 silently collapsed 495 real, distinct job postings onto 79 ids,
+overwriting 416 of them. Fixed: T05 now keys off the real 'Job Posting Id' column (present on
+492 of 495 rows); T03 now explicitly dedupes to one row per Opening ID — the row with the
+latest 'Job last update date' — instead of whichever row happened to be processed last.
+
 Run: python3 scripts/migrate-talentlink-to-shumelahire.py
 """
 import json
@@ -89,6 +97,16 @@ def iso(val):
     return ts.strftime("%Y-%m-%dT%H:%M:%S")
 
 
+def ts_or_min(val):
+    """Parses a cell to a comparable timestamp, treating missing/unparseable as earliest.
+
+    Plain ``pd.to_datetime(val, errors="coerce") or pd.Timestamp.min`` is wrong here: NaT is
+    truthy in Python (``bool(pd.NaT) is True``), so ``or`` never falls through to the default.
+    """
+    parsed = pd.to_datetime(val, errors="coerce")
+    return parsed if pd.notna(parsed) else pd.Timestamp.min
+
+
 def write_json(name, rows):
     path = os.path.join(OUTPUT_DIR, f"{name}.json")
     with open(path, "w") as f:
@@ -127,18 +145,25 @@ REQ_STATUS_MAP = {
 
 
 def transform_requisitions_and_postings(req_df):
-    requisitions, postings = [], []
-    opening_to_posting_id = {}
+    postings = []
+    rows_by_opening = {}  # opening_id -> [(row, posting_id, posting_created_ts), ...]
     unmapped_statuses, unmapped_employment = set(), set()
+    fallback_posting_ids = 0
 
-    for _, row in req_df.iterrows():
+    for idx, row in req_df.iterrows():
         opening_id = s(row.get("Opening ID"))
         if opening_id is None:
             continue
 
-        req_id = det_id("requisition", opening_id)
-        posting_id = det_id("job_posting", opening_id)
-        opening_to_posting_id[opening_id] = posting_id
+        job_posting_id = s(row.get("Job Posting Id"))
+        if job_posting_id is not None:
+            posting_id = det_id("job_posting", job_posting_id)
+        else:
+            # Rare (3 of 495 rows in this sample): a requisition approved but never actually
+            # posted has no TalentLink Job Posting Id at all. Falls back to a row-position key
+            # so it still gets its own id rather than colliding with a real posting.
+            posting_id = det_id("job_posting", f"{opening_id}:row{idx}")
+            fallback_posting_ids += 1
 
         contract_type = s(row.get("Contract Type"))
         employment_type, emp_warn = map_employment_type(contract_type)
@@ -164,24 +189,7 @@ def transform_requisitions_and_postings(req_df):
         description_parts = [s(row.get(f"Description {i}")) for i in range(1, 8)]
         description = "\n\n".join(p for p in description_parts if p)
 
-        created_by = f"{s(row.get('Creation user first name')) or ''} {s(row.get('Creation user last name')) or ''}".strip() or None
-
-        requisitions.append({
-            "id": req_id,
-            "tl_openingId": opening_id,
-            "jobTitle": s(row.get("Job Title")),
-            "department": department,
-            "location": location,
-            "employmentType": employment_type,
-            "salaryMin": salary_min,
-            "salaryMax": salary_max,
-            "description": description or None,
-            "status": req_status,
-            "createdBy": created_by,
-            "createdAt": iso(row.get("Job Creation Date")),
-            "updatedAt": iso(row.get("Job last update date")),
-            "tl_jobGrade": s(row.get("IDC Job Grade")),
-        })
+        req_id = det_id("requisition", opening_id)
 
         creator = f"{s(row.get('Posting creation user firstname')) or ''}".strip() or None
         postings.append({
@@ -214,6 +222,65 @@ def transform_requisitions_and_postings(req_df):
             "approvedBy": None,  # no "Approver Full Name" column present on this export
             "createdAt": iso(row.get("Posting creation date")),
         })
+
+        rows_by_opening.setdefault(opening_id, []).append(
+            (row, posting_id, row.get("Posting creation date")))
+
+    # One row per Opening ID, not per source row: the requisition itself is a single record
+    # that TalentLink re-posts many times (up to 18x for one Opening ID in this sample). The
+    # canonical row is the one with the latest "Job last update date" — the most current state
+    # of the requisition — rather than whichever row the loop above happened to visit last.
+    requisitions = []
+    opening_to_posting_id = {}
+    for opening_id, entries in rows_by_opening.items():
+        canonical_row = max(entries, key=lambda e: ts_or_min(e[0].get("Job last update date")))[0]
+
+        created_by = (f"{s(canonical_row.get('Creation user first name')) or ''} "
+                      f"{s(canonical_row.get('Creation user last name')) or ''}").strip() or None
+
+        requisitions.append({
+            "id": det_id("requisition", opening_id),
+            "tl_openingId": opening_id,
+            "jobTitle": s(canonical_row.get("Job Title")),
+            "department": s(canonical_row.get("Organisation Name Level 2"))
+                or s(canonical_row.get("Organisation Name Level 3"))
+                or s(canonical_row.get("Organisation Name Level 1")),
+            "location": s(canonical_row.get("Country")),
+            "employmentType": map_employment_type(s(canonical_row.get("Contract Type")))[0],
+            "salaryMin": s(canonical_row.get("Salary - Min")),
+            "salaryMax": s(canonical_row.get("Salary - Max")),  # FIX #1
+            "description": "\n\n".join(
+                p for p in (s(canonical_row.get(f"Description {i}")) for i in range(1, 8)) if p) or None,
+            "status": REQ_STATUS_MAP.get(s(canonical_row.get("Job Status")), "APPROVED"),
+            "createdBy": created_by,
+            "createdAt": iso(canonical_row.get("Job Creation Date")),
+            "updatedAt": iso(canonical_row.get("Job last update date")),
+            "tl_jobGrade": s(canonical_row.get("IDC Job Grade")),
+        })
+
+        # TalentLink's Applications export carries only Opening ID, never a Job Posting Id, so
+        # an application can't be linked to the exact posting/channel it actually came through
+        # — only to "the requisition" in aggregate. Approximated here by the most recently
+        # created posting for that requisition; this is a genuine upstream data gap, not
+        # something a smarter rule can fully resolve. See the FIX note below.
+        opening_to_posting_id[opening_id] = max(
+            entries, key=lambda e: ts_or_min(e[2]))[1]
+
+    if fallback_posting_ids:
+        note(f"JobPosting.id: {fallback_posting_ids} of {sum(len(v) for v in rows_by_opening.values())} "
+             f"rows had no 'Job Posting Id' at all (requisition approved but never actually "
+             f"posted) — fell back to a row-position key so they still get a unique id.")
+    note(f"FIX (found 20 Dec): Requisition/JobPosting ids were both derived from Opening ID "
+         f"alone, so one requisition's many postings collapsed onto a single id in both tables "
+         f"— harmless for Requisition (one row per Opening ID is correct) but silent data loss "
+         f"for JobPosting, where {sum(len(v) for v in rows_by_opening.values())} real distinct "
+         f"postings were collapsing onto {len(rows_by_opening)} ids. Fixed: JobPosting now keys "
+         f"off the real 'Job Posting Id' column; Requisition now explicitly dedupes to one row "
+         f"per Opening ID (latest 'Job last update date' wins) instead of last-row-wins.")
+    note("Application.jobPostingId: TalentLink's Applications export has no Job Posting Id, "
+         "only Opening ID, so an application is linked to the most recently created posting "
+         "for its requisition as an approximation, not the exact posting it was actually "
+         "submitted against. Open question for Tebogo if this granularity matters to IDC.")
 
     if unmapped_employment:
         note(f"Requisition.employmentType: Contract Type value(s) with no exact enum match, "
