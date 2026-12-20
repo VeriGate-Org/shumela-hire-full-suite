@@ -2,13 +2,15 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { RequisitionData, ApprovalRole, WorkflowAction } from '../types/workflow';
-import { getAllowedTransitions, canResendOrForward } from '../services/workflowDefinition';
+import { getAllowedTransitions, canResendOrForward, isHrStageAssignedElsewhere } from '../services/workflowDefinition';
 import { useToast } from './Toast';
 import ForwardApprovalModal from './requisitions/ForwardApprovalModal';
 
 interface WorkflowActionsProps {
   requisition: RequisitionData;
   userRole: ApprovalRole;
+  /** The signed-in user's id, to tell whether an HR-stage decision is assigned to them. */
+  currentUserId?: string;
   onAction: (action: WorkflowAction, comment?: string) => Promise<void>;
   /** Re-send the pending-approval notification. Omitted entirely if the caller doesn't wire it. */
   onResend?: () => Promise<void>;
@@ -20,6 +22,7 @@ interface WorkflowActionsProps {
 const WorkflowActions: React.FC<WorkflowActionsProps> = ({
   requisition,
   userRole,
+  currentUserId,
   onAction,
   onResend,
   onForward,
@@ -35,8 +38,14 @@ const WorkflowActions: React.FC<WorkflowActionsProps> = ({
   const modalRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
-  const allowedTransitions = getAllowedTransitions(requisition.status, userRole);
+  // An HR Manager who is not the assigned HR approver can see the requisition but not decide or
+  // forward its HR stage; the server refuses the same (RequisitionService.assertMayDecideHrStage).
+  const assignedElsewhere = isHrStageAssignedElsewhere(
+    requisition.status, userRole, requisition.hrApproverId, currentUserId);
+  const allowedTransitions = getAllowedTransitions(requisition.status, userRole).filter(
+    (t) => !(assignedElsewhere && (t.action === WorkflowAction.APPROVE || t.action === WorkflowAction.REJECT)));
   const canNudge = canResendOrForward(requisition.status, userRole);
+  const canForward = canNudge && !assignedElsewhere;
 
   const handleResend = async () => {
     if (!onResend) return;
@@ -197,7 +206,7 @@ const WorkflowActions: React.FC<WorkflowActionsProps> = ({
             {resending ? 'Resending...' : 'Resend Notification'}
           </button>
         )}
-        {canNudge && onForward && (
+        {canForward && onForward && (
           <button
             key="forward"
             onClick={() => setShowForwardModal(true)}

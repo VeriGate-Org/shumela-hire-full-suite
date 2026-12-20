@@ -10,6 +10,7 @@ public class DepartmentResponse {
     private String name;
     private String code;
     private String description;
+    private String hrManagerId;
     private Boolean isActive;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -21,6 +22,7 @@ public class DepartmentResponse {
         this.name = department.getName();
         this.code = department.getCode();
         this.description = department.getDescription();
+        this.hrManagerId = department.getHrManagerId();
         this.isActive = department.getIsActive();
         this.createdAt = department.getCreatedAt();
         this.updatedAt = department.getUpdatedAt();
@@ -41,6 +43,9 @@ public class DepartmentResponse {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+
+    public String getHrManagerId() { return hrManagerId; }
+    public void setHrManagerId(String hrManagerId) { this.hrManagerId = hrManagerId; }
 
     public Boolean getIsActive() { return isActive; }
     public void setIsActive(Boolean isActive) { this.isActive = isActive; }

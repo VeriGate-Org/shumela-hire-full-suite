@@ -5,6 +5,8 @@ export interface Department {
   name: string;
   code: string;
   description: string | null;
+  /** HR Manager who approves this department's requisitions by default. */
+  hrManagerId?: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -13,6 +15,7 @@ export interface Department {
 export interface DepartmentCreateRequest {
   name: string;
   description?: string;
+  hrManagerId?: string | null;
 }
 
 export const departmentService = {

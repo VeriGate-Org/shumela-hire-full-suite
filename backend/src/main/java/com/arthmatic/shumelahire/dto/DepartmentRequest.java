@@ -8,6 +8,8 @@ public class DepartmentRequest {
     private String name;
 
     private String description;
+    /** HR Manager who approves this department's requisitions by default; null to clear. */
+    private String hrManagerId;
 
     public DepartmentRequest() {}
 
@@ -21,4 +23,6 @@ public class DepartmentRequest {
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public String getHrManagerId() { return hrManagerId; }
+    public void setHrManagerId(String hrManagerId) { this.hrManagerId = hrManagerId; }
 }

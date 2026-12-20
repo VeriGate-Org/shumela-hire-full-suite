@@ -72,6 +72,9 @@ public class RequisitionService {
     @Autowired
     private NotificationService notificationService;
 
+    @Autowired
+    private com.arthmatic.shumelahire.repository.DepartmentDataRepository departmentRepository;
+
     /** Optional: the verification provider is feature-flagged, so the bean may be absent. */
     @Autowired
     private ObjectProvider<BackgroundCheckService> backgroundCheckService;
@@ -120,6 +123,7 @@ public class RequisitionService {
         requisition.setJustification(htmlSanitizerService.sanitize(requisition.getJustification()));
         requisition.setAssignedRecruiterIds(validateAndNormaliseRecruiterIds(requisition.getAssignedRecruiterIds()));
         validateVerificationRequirementsOnCreate(requisition);
+        requisition.setHrApproverId(resolveHrApprover(requisition.getHrApproverId(), requisition.getDepartment()));
         Requisition saved = requisitionRepository.save(requisition);
 
         audit(saved.getCreatedBy(), "REQUISITION_CREATED", saved.getId(),
@@ -175,6 +179,9 @@ public class RequisitionService {
         // edited through the form silently kept its old requirements. Validated before any field is
         // written, so a bad code refuses the whole edit.
         changes.addAll(applyDraftVerificationRequirements(existing, updated));
+        String hrApprover = resolveHrApprover(updated.getHrApproverId(), updated.getDepartment());
+        addChange(changes, "HR approver", existing.getHrApproverId(), hrApprover);
+        existing.setHrApproverId(hrApprover);
 
         existing.setJobTitle(updated.getJobTitle());
         existing.setDepartment(updated.getDepartment());
@@ -497,6 +504,11 @@ public class RequisitionService {
         Requisition req = requisitionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Requisition not found: " + id));
 
+        if (req.getHrApproverId() == null) {
+            // The department may have been given an HR Manager after this draft was created.
+            req.setHrApproverId(resolveHrApprover(null, req.getDepartment()));
+        }
+
         List<ApprovalStage> chain = delegationMatrixService.requiredChain(req);
         ApprovalStage firstStage = chain.get(0);
         String rationale = delegationMatrixService.routingRationale(req);
@@ -562,6 +574,7 @@ public class RequisitionService {
             throw new IllegalStateException(
                     "Requisition is not awaiting approval (status: " + req.getStatus() + ")");
         }
+        assertMayDecideHrStage(req, stage, actorUserId);
 
         RequisitionStatus previousStatus = req.getStatus();
         req.setStatus(delegationMatrixService.statusAfterApproval(req, stage));
@@ -600,6 +613,7 @@ public class RequisitionService {
         }
 
         ApprovalStage stage = delegationMatrixService.pendingStage(req);
+        assertMayDecideHrStage(req, stage, actorUserId);
         RequisitionStatus previousStatus = req.getStatus();
         req.setStatus(RequisitionStatus.REJECTED);
         req.setPendingApproverId(null);
@@ -629,6 +643,7 @@ public class RequisitionService {
     private Requisition approveParallelStage(Requisition req, String actorUserId, String actorName, String comment) {
         RequisitionStatus previousStatus = req.getStatus();
         ApprovalStage stage = resolveActingStage(actorUserId);
+        assertMayDecideHrStage(req, stage, actorUserId);
 
         if (stage == null) {
             req.recordApproval(new RequisitionApproval(
@@ -667,6 +682,7 @@ public class RequisitionService {
     private Requisition rejectParallelStage(Requisition req, String actorUserId, String actorName, String comment) {
         RequisitionStatus previousStatus = req.getStatus();
         ApprovalStage stage = resolveActingStage(actorUserId);
+        assertMayDecideHrStage(req, stage, actorUserId);
         req.setStatus(RequisitionStatus.REJECTED);
         req.setPendingApproverId(null);
         req.recordApproval(new RequisitionApproval(
@@ -837,6 +853,11 @@ public class RequisitionService {
                     "Requisition is not awaiting approval (status: " + req.getStatus() + ")");
         }
 
+        // An HR Manager other than the assignee must not be able to forward the HR stage to
+        // themselves and so take a decision that was assigned elsewhere. Recruiters and admins
+        // forward for cover.
+        assertMayDecideHrStage(req, stage, actorUserId);
+
         User newApprover = userRepository.findById(newApproverId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + newApproverId));
         if (newApprover.getRole() != roleForStage(stage)) {
@@ -846,6 +867,11 @@ public class RequisitionService {
         }
 
         req.setPendingApproverId(newApproverId);
+        if (stage == ApprovalStage.HR_MANAGER) {
+            // Forwarding the HR stage hands over the HR decision itself, not just the notification:
+            // the new HR Manager becomes the only one who may approve it.
+            req.setHrApproverId(newApproverId);
+        }
         req.recordApproval(new RequisitionApproval(stage.name(), "FORWARD", actorUserId, actorName, comment));
         Requisition saved = requisitionRepository.save(req);
 
@@ -863,6 +889,11 @@ public class RequisitionService {
      * "who's responsible" rule to pick one of several role-holders from absent a forward.
      */
     private void notifyPendingStage(Requisition requisition, ApprovalStage stage) {
+        if (stage == ApprovalStage.HR_MANAGER && requisition.getHrApproverId() != null) {
+            notificationService.notifyApprovalRequired(
+                    requisition.getHrApproverId(), "Requisition", requisition.getJobTitle());
+            return;
+        }
         if (requisition.getPendingApproverId() != null) {
             notificationService.notifyApprovalRequired(
                     requisition.getPendingApproverId(), "Requisition", requisition.getJobTitle());
@@ -870,6 +901,49 @@ public class RequisitionService {
         }
         for (User approver : userRepository.findByRole(roleForStage(stage))) {
             notificationService.notifyApprovalRequired(approver.getId(), "Requisition", requisition.getJobTitle());
+        }
+    }
+
+    /**
+     * The HR approver to store: the one asked for, validated, or else the department's designated
+     * HR Manager. Null when neither is set, which leaves the HR stage open to every HR Manager, as
+     * before this existed.
+     */
+    private String resolveHrApprover(String requested, String departmentName) {
+        if (requested != null && !requested.isBlank()) {
+            User user = userRepository.findById(requested)
+                    .orElseThrow(() -> new IllegalArgumentException("HR approver not found: " + requested));
+            if (user.getRole() != User.Role.HR_MANAGER) {
+                throw new IllegalArgumentException(
+                        user.getFirstName() + " " + user.getLastName() + " is not an HR Manager");
+            }
+            return requested;
+        }
+        if (departmentRepository == null || departmentName == null || departmentName.isBlank()) {
+            return null;
+        }
+        return departmentRepository.findByName(departmentName)
+                .map(com.arthmatic.shumelahire.entity.Department::getHrManagerId)
+                .filter(id -> !id.isBlank())
+                .orElse(null);
+    }
+
+    /**
+     * Only the assigned HR Manager decides the HR stage. Other HR Managers can still see and browse
+     * the requisition; they are refused here. ADMIN and EXECUTIVE are not HR Managers and keep the
+     * authority they had. With no assignee, any HR Manager may decide, as before.
+     */
+    private void assertMayDecideHrStage(Requisition req, ApprovalStage stage, String actorUserId) {
+        if (stage != ApprovalStage.HR_MANAGER || req.getHrApproverId() == null || actorUserId == null) {
+            return;
+        }
+        boolean actorIsHrManager = userRepository.findById(actorUserId)
+                .map(u -> u.getRole() == User.Role.HR_MANAGER)
+                .orElse(false);
+        if (actorIsHrManager && !actorUserId.equals(req.getHrApproverId())) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "This requisition is assigned to another HR Manager for approval. "
+                            + "Ask them, or have it forwarded to you.");
         }
     }
 
