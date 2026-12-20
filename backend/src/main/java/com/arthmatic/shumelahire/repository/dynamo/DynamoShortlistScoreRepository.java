@@ -49,6 +49,22 @@ public class DynamoShortlistScoreRepository extends DynamoRepository<ShortlistSc
         return "SHORTLIST";
     }
 
+    /**
+     * toItem() generates a fresh id for a brand-new score but only sets it on the item that gets
+     * persisted, never back on the entity — so shortlisting a candidate with no prior score saved
+     * correctly under a real generated id, then called overrideShortlistDecision(null, ...) against
+     * it and failed with "Score not found: null". Same root cause as #142/#173/#175
+     * (DynamoApplicationRepository / DynamoAgencyProfileRepository / DynamoRequisitionRepository);
+     * this is the same fix applied here.
+     */
+    @Override
+    protected ShortlistScore afterSave(ShortlistScoreItem item, ShortlistScore entity) {
+        if (entity.getId() == null) {
+            entity.setId(item.getId());
+        }
+        return entity;
+    }
+
     // -- ShortlistScoreDataRepository implementation --------------------------
 
     @Override

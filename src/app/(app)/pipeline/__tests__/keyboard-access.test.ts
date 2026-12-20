@@ -79,4 +79,18 @@ describe('the pipeline board can be driven from the keyboard', () => {
     expect(PAGE).toContain('role="list"');
     expect(CARD).toContain('role="listitem"');
   });
+
+  it('keeps the quickAction hover-reveal as a literal string, not a computed class', () => {
+    // The first test in this file matches opacity-0/group-hover:opacity-100 pairs as literal
+    // className strings. quickActionActive's "stays visible once active" branch is a second,
+    // separately-rendered <span> rather than a ternary inside one className, specifically so that
+    // match keeps finding this one. If this ever collapses back into a single dynamic className,
+    // the first test's self-check (hoverReveals.length > 0) would go on passing for the wrong
+    // reason — passing because nothing matched anything, not because the pattern is correctly
+    // paired — so it is named here explicitly instead of relying on that to notice.
+    expect(CARD).toContain('opacity-100 transition-opacity');
+    expect(CARD).toContain(
+      'opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100',
+    );
+  });
 });
