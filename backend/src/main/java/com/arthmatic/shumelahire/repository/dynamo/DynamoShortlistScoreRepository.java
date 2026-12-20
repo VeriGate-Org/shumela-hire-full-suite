@@ -102,6 +102,7 @@ public class DynamoShortlistScoreRepository extends DynamoRepository<ShortlistSc
         if (item.getApprovedAt() != null) {
             entity.setApprovedAt(TimestampUtils.parseTimestamp(item.getApprovedAt()));
         }
+        entity.setRequestedBy(item.getRequestedBy());
 
         // Rebuild the association. Leaving it null is not merely incomplete — it is destructive:
         // toItem() derives applicationId and jobPostingId FROM this object, so loading a score and
@@ -183,6 +184,7 @@ public class DynamoShortlistScoreRepository extends DynamoRepository<ShortlistSc
         if (entity.getApprovedAt() != null) {
             item.setApprovedAt(entity.getApprovedAt().format(ISO_FMT));
         }
+        item.setRequestedBy(entity.getRequestedBy());
         if (entity.getCreatedAt() != null) {
             item.setCreatedAt(entity.getCreatedAt().format(ISO_FMT));
         }

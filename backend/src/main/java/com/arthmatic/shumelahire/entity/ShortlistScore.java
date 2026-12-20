@@ -43,6 +43,13 @@ public class ShortlistScore extends TenantAwareEntity {
     private LocalDateTime approvedAt;
 
     /**
+     * The user id who made a shortlist call that landed {@code PENDING_APPROVAL} — who the
+     * Hiring Manager's eventual approve/reject notifies back. Null whenever {@code approvalStatus}
+     * is null or the shortlist self-approved (there is no separate requester to tell).
+     */
+    private String requestedBy;
+
+    /**
      * The model's written assessment, when AI screening ran.
      *
      * <p>Stored alongside the deterministic score, never in place of it. The number a recruiter
@@ -115,6 +122,9 @@ public class ShortlistScore extends TenantAwareEntity {
 
     public LocalDateTime getApprovedAt() { return approvedAt; }
     public void setApprovedAt(LocalDateTime approvedAt) { this.approvedAt = approvedAt; }
+
+    public String getRequestedBy() { return requestedBy; }
+    public void setRequestedBy(String requestedBy) { this.requestedBy = requestedBy; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
