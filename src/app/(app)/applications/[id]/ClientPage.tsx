@@ -437,12 +437,12 @@ export default function ApplicationDetailPage() {
                 jobTitle={application.jobTitle || ''}
                 // The record is where an interview is arranged from — it is the surface that knows
                 // the candidate, and the one a panel member can be sent a link to.
-                onSchedule={() =>
+                onSchedule={application.canScheduleInterview ? () =>
                   router.push(
                     `/interviews/schedule?applicationId=${application.id}` +
                       `&returnTo=/applications/${application.id}`,
                   )
-                }
+                : undefined}
               />
             </div>
 

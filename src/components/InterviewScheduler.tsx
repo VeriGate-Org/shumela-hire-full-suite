@@ -37,6 +37,8 @@ interface Application {
   jobTitle: string;
   department: string;
   status: string;
+  /** Mirrors `ApplicationLifecycleGuard`'s own range for `InterviewService.createInterview`. */
+  canScheduleInterview?: boolean;
 }
 
 interface InterviewData {
@@ -197,11 +199,13 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
   }, [interviewers]);
 
   const applicationOptions: DropdownOption[] = useMemo(
-    () => applications.map((app) => ({
-      value: String(app.id),
-      label: `${app.applicantName || 'Unknown'} - ${app.jobTitle || 'Unknown'}`,
-      description: app.department ? `Department: ${app.department}` : undefined,
-    })),
+    () => applications
+      .filter((app) => app.canScheduleInterview !== false)
+      .map((app) => ({
+        value: String(app.id),
+        label: `${app.applicantName || 'Unknown'} - ${app.jobTitle || 'Unknown'}`,
+        description: app.department ? `Department: ${app.department}` : undefined,
+      })),
     [applications],
   );
 
@@ -213,7 +217,15 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
   const loadApplications = useCallback(async () => {
     try {
       setApplicationsLoading(true);
-      const response = await apiFetch('/api/applications?status=SCREENING&size=200');
+      // Narrows the round-trip to the coarse ApplicationStatus values that can still be
+      // schedulable — it used to be SCREENING alone, which silently excluded a candidate already
+      // at Interview stage from their own re-schedule picker. canScheduleInterview (computed
+      // server-side against the fine-grained PipelineStage the backend guard actually checks) is
+      // the real, authoritative filter, applied client-side in applicationOptions below; this
+      // query only avoids fetching candidates that could never pass it.
+      const response = await apiFetch(
+        '/api/applications?status=SUBMITTED,SCREENING,INTERVIEW_SCHEDULED,INTERVIEW_COMPLETED&size=200',
+      );
       if (response.ok) {
         const data = await response.json();
         setApplications(data.content || data);
@@ -276,6 +288,24 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
     }
   }, [interviewId]);
 
+  // The prefilled-applicationId create path (skipCandidateStep) jumps straight past the picker,
+  // so loadApplications()'s SCREENING-only fetch never resolves this candidate either — same gap
+  // loadInterview's own merge-in above exists to close, for the create rather than the edit case.
+  // Without this, a late-stage candidate's canScheduleInterview was never known, and the form let
+  // someone fill out all five steps before the backend's 400 on submit.
+  const loadPrefilledApplication = useCallback(async () => {
+    if (!prefilledApplicationId || interviewId) return;
+    try {
+      const response = await apiFetch(`/api/applications/${prefilledApplicationId}`);
+      if (response.ok) {
+        const appData = await response.json();
+        setApplications((prev) => (prev.some((a) => a.id === appData.id) ? prev : [...prev, appData]));
+      }
+    } catch (err) {
+      console.error('Error loading prefilled application:', err);
+    }
+  }, [prefilledApplicationId, interviewId]);
+
   const loadInterviewers = useCallback(async () => {
     try {
       const response = await apiFetch('/api/auth/interviewers');
@@ -293,8 +323,10 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
     void loadInterviewers();
     if (interviewId) {
       void loadInterview();
+    } else {
+      void loadPrefilledApplication();
     }
-  }, [interviewId, loadApplications, loadInterview, loadInterviewers]);
+  }, [interviewId, loadApplications, loadInterview, loadInterviewers, loadPrefilledApplication]);
 
   useEffect(() => {
     if (formData.applicationId && formData.round) {
@@ -386,7 +418,13 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
     return null;
   };
 
+  // Permissive until the application resolves (the prefill/edit fetches above are async), so this
+  // never blocks a step before there's anything to judge it against — only an application that has
+  // actually come back with canScheduleInterview: false stops the wizard.
+  const candidateSchedulable = selectedApplication?.canScheduleInterview !== false;
+
   const canProceedFromStep = (step: number): boolean => {
+    if (!candidateSchedulable) return false;
     switch (step) {
       case 0: return !!formData.applicationId;
       case 1: return !!formData.round && !!formData.type && formData.interviewerIds.length > 0;
@@ -512,7 +550,7 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
       />
 
       <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-[2px] text-xs text-blue-700 dark:text-blue-300">
-        Only applications in active pipeline stages are shown.
+        Only candidates who haven&apos;t yet moved past the interview stage are shown.
       </div>
     </div>
   );
@@ -857,7 +895,7 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
         )}
         <button
           onClick={handleSubmit}
-          disabled={loading}
+          disabled={loading || !candidateSchedulable}
           className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold btn-cta rounded-full transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {loading ? (
@@ -887,6 +925,15 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
       onClose={onCancel}
       statusIndicator={draft.statusText || undefined}
     >
+      {/* Shown on every step, not only the review step's own errors.general — a prefilled
+          applicationId skips straight to step 1, and this candidate's status is known from the
+          very first render, not only after filling out the rest of the form. */}
+      {!candidateSchedulable && (
+        <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-[2px] text-xs text-red-700 dark:text-red-300">
+          {selectedApplication?.applicantName || 'This candidate'} has already moved past the
+          interview stage and cannot be scheduled for another one.
+        </div>
+      )}
       {stepContent[currentStep]()}
     </WizardShell>
   );

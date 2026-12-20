@@ -73,6 +73,15 @@ public class ApplicationResponse {
      */
     private boolean canCreateOffer;
 
+    /**
+     * Whether {@code InterviewService.createInterview} would currently accept a new interview for
+     * this application — same shape as {@code canCreateOffer} above, same reason: a frontend that
+     * mirrored this range itself (as the Pipeline board's own local booleans already do, for its
+     * own narrower purpose) is a second copy that can drift from the one the write path actually
+     * enforces. Defaults false for the same reason {@code canCreateOffer} does.
+     */
+    private boolean canScheduleInterview;
+
     // Constructors
     public ApplicationResponse() {}
     
@@ -375,6 +384,14 @@ public class ApplicationResponse {
 
     public void setCanCreateOffer(boolean canCreateOffer) {
         this.canCreateOffer = canCreateOffer;
+    }
+
+    public boolean isCanScheduleInterview() {
+        return canScheduleInterview;
+    }
+
+    public void setCanScheduleInterview(boolean canScheduleInterview) {
+        this.canScheduleInterview = canScheduleInterview;
     }
 
     public String getReferralSource() { return referralSource; }

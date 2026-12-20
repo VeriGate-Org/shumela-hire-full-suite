@@ -40,6 +40,8 @@ export interface ApplicationRecord {
    * server-side so this page can't hold its own copy of that range and drift from it.
    */
   canCreateOffer?: boolean;
+  /** Same shape as `canCreateOffer`, for `InterviewService.createInterview`'s own range. */
+  canScheduleInterview?: boolean;
 }
 
 /**

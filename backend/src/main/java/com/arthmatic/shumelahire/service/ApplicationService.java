@@ -304,7 +304,12 @@ public class ApplicationService {
         }
 
         hydrateApplicants(applications.getContent());
-        return applications.map(ApplicationResponse::fromEntity);
+        return applications.map(application -> {
+            ApplicationResponse response = ApplicationResponse.fromEntity(application);
+            response.setCanScheduleInterview(applicationLifecycleGuard.canTransitionWithin(
+                    application, PipelineStage.APPLICATION_RECEIVED, PipelineStage.FINAL_INTERVIEW));
+            return response;
+        });
     }
 
     /**
@@ -662,6 +667,8 @@ public class ApplicationService {
         ApplicationResponse response = ApplicationResponse.fromEntity(application);
         response.setCanCreateOffer(applicationLifecycleGuard.canTransitionWithin(
                 application, PipelineStage.REFERENCE_CHECK, PipelineStage.OFFER_NEGOTIATION));
+        response.setCanScheduleInterview(applicationLifecycleGuard.canTransitionWithin(
+                application, PipelineStage.APPLICATION_RECEIVED, PipelineStage.FINAL_INTERVIEW));
         return response;
     }
 
