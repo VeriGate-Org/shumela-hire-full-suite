@@ -262,6 +262,25 @@ public class JobPostingService {
     }
     
     /**
+     * Every job posting linked to a requisition this Hiring Manager is assigned to — additive
+     * alongside {@link #getPublishedJobs}, which stays tenant-wide for every role. Same join
+     * {@code ShortlistingService.getMyShortlistedCandidates} already uses: neither
+     * {@code hiringManagerId} nor {@code requisitionId} has a dedicated index, so this is a
+     * tenant-scoped query plus an in-memory filter, not a new GSI.
+     */
+    @Transactional(readOnly = true)
+    public List<JobPostingResponse> getMyJobPostings(String hiringManagerId) {
+        List<String> requisitionIds = requisitionRepository.findByHiringManagerId(hiringManagerId).stream()
+                .map(Requisition::getId)
+                .toList();
+        if (requisitionIds.isEmpty()) return List.of();
+
+        return jobPostingRepository.findByRequisitionIdIn(requisitionIds).stream()
+                .map(JobPostingResponse::fromEntity)
+                .collect(Collectors.toList());
+    }
+
+    /**
      * Get job postings by status
      */
     @Transactional(readOnly = true)

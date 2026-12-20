@@ -7,6 +7,7 @@ import com.arthmatic.shumelahire.repository.InterviewFeedbackDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
+import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +44,9 @@ public class InterviewService {
 
     @Autowired
     private JobPostingDataRepository jobPostingRepository;
+
+    @Autowired
+    private RequisitionDataRepository requisitionRepository;
 
     @Autowired
     private InterviewFeedbackDataRepository interviewFeedbackRepository;
@@ -424,6 +428,47 @@ public class InterviewService {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime futureTime = now.plusDays(days);
         List<Interview> interviews = interviewRepository.findUpcomingInterviews(now, futureTime);
+        hydrateInterviews(interviews);
+        return interviews;
+    }
+
+    /**
+     * Upcoming interviews for candidates under a job posting linked to a requisition this Hiring
+     * Manager is assigned to — additive alongside {@link #getUpcomingInterviews}, which stays
+     * tenant-wide for every role. Deliberately not {@link #getInterviewerSchedule}, which answers
+     * a different question ("interviews I personally conduct") — a Hiring Manager's interest here
+     * is interviews happening on their candidates, not ones they're interviewing.
+     *
+     * <p>Same windowing as {@code findUpcomingInterviews}'s own filter (SCHEDULED, strictly
+     * between now and the horizon), replicated in memory since there is no batch
+     * "upcoming interviews for these application ids" repository query.
+     */
+    public List<Interview> getMyUpcomingInterviews(String hiringManagerId, int days) {
+        List<String> requisitionIds = requisitionRepository.findByHiringManagerId(hiringManagerId).stream()
+                .map(Requisition::getId)
+                .toList();
+        if (requisitionIds.isEmpty()) return List.of();
+
+        List<String> jobPostingIds = jobPostingRepository.findByRequisitionIdIn(requisitionIds).stream()
+                .map(JobPosting::getId)
+                .toList();
+        if (jobPostingIds.isEmpty()) return List.of();
+
+        List<String> applicationIds = jobPostingIds.stream()
+                .flatMap(id -> applicationRepository.findByJobPostingIdOrderBySubmittedAtDesc(id).stream())
+                .map(Application::getId)
+                .toList();
+        if (applicationIds.isEmpty()) return List.of();
+
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime futureTime = now.plusDays(days);
+        List<Interview> interviews = applicationIds.stream()
+                .flatMap(id -> interviewRepository.findByApplicationId(id).stream())
+                .filter(i -> i.getStatus() == InterviewStatus.SCHEDULED
+                        && i.getScheduledAt() != null
+                        && i.getScheduledAt().isAfter(now)
+                        && i.getScheduledAt().isBefore(futureTime))
+                .collect(Collectors.toList());
         hydrateInterviews(interviews);
         return interviews;
     }

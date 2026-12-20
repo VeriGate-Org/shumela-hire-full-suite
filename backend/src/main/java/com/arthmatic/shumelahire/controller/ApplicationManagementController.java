@@ -5,6 +5,7 @@ import com.arthmatic.shumelahire.entity.ApplicationStatus;
 import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.entity.User;
 import com.arthmatic.shumelahire.repository.UserDataRepository;
+import com.arthmatic.shumelahire.security.ActorResolver;
 import com.arthmatic.shumelahire.service.ApplicationManagementService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -30,11 +31,30 @@ public class ApplicationManagementController {
 
     private final ApplicationManagementService applicationManagementService;
     private final UserDataRepository userRepository;
+    private final ActorResolver actorResolver;
 
     public ApplicationManagementController(ApplicationManagementService applicationManagementService,
-                                           UserDataRepository userRepository) {
+                                           UserDataRepository userRepository,
+                                           ActorResolver actorResolver) {
         this.applicationManagementService = applicationManagementService;
         this.userRepository = userRepository;
+        this.actorResolver = actorResolver;
+    }
+
+    /**
+     * Every application under a job posting linked to a requisition the calling Hiring Manager is
+     * assigned to — additive alongside {@link #searchApplications}, which stays tenant-wide for
+     * every role.
+     * GET /api/applications/manage/mine
+     */
+    @GetMapping("/mine")
+    @PreAuthorize("hasAnyRole('HIRING_MANAGER', 'ADMIN')")
+    public ResponseEntity<?> getMyApplications(Authentication authentication) {
+        String hiringManagerId = actorResolver.userId(authentication).orElse(null);
+        if (hiringManagerId == null) {
+            return ResponseEntity.ok(List.of());
+        }
+        return ResponseEntity.ok(applicationManagementService.getMyApplications(hiringManagerId));
     }
 
     /**

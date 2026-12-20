@@ -92,21 +92,29 @@ class InterviewAuthorisationTest {
     }
 
     @Test
-    @DisplayName("Only the by-application read is opened to a candidate, and it checks ownership")
-    void onlyOneEndpointOverridesTheClassRule() throws IOException {
+    @DisplayName("Only the known, reviewed method-level overrides exist, and neither opens the door to candidates")
+    void onlyKnownEndpointsOverrideTheClassRule() throws IOException {
         String source = read(CONTROLLER);
 
-        // A method-level @PreAuthorize replaces the class-level one. Exactly one method does that,
-        // and it is the self-service read. If a second ever appears, this fails and somebody has to
-        // decide whether that endpoint should still be refusing candidates.
+        // A method-level @PreAuthorize replaces the class-level one. Each time a new one appears,
+        // this fails and somebody has to decide whether that endpoint should still be refusing
+        // candidates — the tripwire this test exists for. getMyUpcomingInterviews ("mine", the
+        // additive Hiring Manager dashboard view) is the second; reviewed here and confirmed to
+        // narrow access, never widen it, the same as the original by-application read.
         long methodLevel = source.lines().filter(l -> l.startsWith("    @PreAuthorize")).count();
-        assertEquals(1, methodLevel,
-                "a new method-level @PreAuthorize silently drops the class-level restriction");
+        assertEquals(2, methodLevel,
+                "a new method-level @PreAuthorize silently drops the class-level restriction — "
+                        + "review it the same way the two existing ones were, then bump this count");
 
         assertTrue(source.contains("@PreAuthorize(\"hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', "
                         + "'HIRING_MANAGER', 'INTERVIEWER')\")\npublic class InterviewController"),
                 "the class-level rule is what keeps every other endpoint closed to candidates");
         assertTrue(source.contains("@applicantAccess.ownsApplication(authentication, #applicationId)"),
                 "the by-application read must check that the application is the caller's own");
+
+        assertTrue(source.contains("@PreAuthorize(\"hasAnyRole('HIRING_MANAGER', 'ADMIN')\")"),
+                "getMyUpcomingInterviews's own override must be present and exactly this narrow");
+        assertFalse(source.contains("'APPLICANT'") , "no override on this controller may admit a candidate "
+                + "except the reviewed by-application read above");
     }
 }
