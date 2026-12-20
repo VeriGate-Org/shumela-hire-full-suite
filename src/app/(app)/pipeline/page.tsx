@@ -1756,12 +1756,16 @@ export default function PipelinePage() {
               // Scheduling happens on the candidate's own record, not in a wizard opened from
               // inside this modal. A modal on a modal left you unsure which of the two layers
               // Cancel had just dismissed, and the record is where the interview belongs anyway.
-              onSchedule={() => {
+              //
+              // Applied/Screening/Interviews only: InterviewService already refuses to schedule
+              // once an application is past FINAL_INTERVIEW, so offering the control past Checks
+              // just leads to a dead end at submit.
+              onSchedule={!isChecksStage && !isOfferRelated ? () => {
                 router.push(
                   `/interviews/schedule?applicationId=${selectedApplication.id}` +
                     `&returnTo=/applications/${selectedApplication.id}`,
                 );
-              }}
+              } : undefined}
             />
           );
 
