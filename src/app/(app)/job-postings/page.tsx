@@ -142,6 +142,44 @@ export default function JobPostingsPage() {
     }
   }, [searchParams, router]);
 
+  // The Hiring Manager dashboard's "My Shortlisted Candidates" list deep-links here with
+  // ?jobId=X&focus=shortlisting. It used to send a candidate click to the application record page
+  // instead, which has no approve/reject control on it at all — this is what actually closes that
+  // gap: land on the one posting's workflow view, with the Shortlisting panel scrolled into view.
+  const [pendingScrollFocus, setPendingScrollFocus] = useState<string | null>(null);
+  useEffect(() => {
+    const jobId = searchParams.get('jobId');
+    if (!jobId) return;
+    const focus = searchParams.get('focus');
+    (async () => {
+      try {
+        const response = await apiFetch(`/api/job-postings/${jobId}`);
+        if (!response.ok) return;
+        const posting = await response.json();
+        setSelectedJobPosting(posting);
+        setView('workflow');
+        if (focus) setPendingScrollFocus(focus);
+      } catch {
+        // Deep link failed silently — the list view is still there as a fallback.
+      }
+    })();
+    // Deliberately run once per mount: this page owns the selection/view afterward, and the query
+    // string is not re-read once the deep link has been applied.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Runs after the workflow view (and its conditionally-rendered Shortlisting panel) has actually
+  // committed and painted — not a timer or requestAnimationFrame, which can't guarantee React has
+  // finished rendering the new selection yet.
+  useEffect(() => {
+    if (pendingScrollFocus !== 'shortlisting' || view !== 'workflow') return;
+    const el = document.getElementById('shortlisting-panel');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setPendingScrollFocus(null);
+    }
+  }, [pendingScrollFocus, view, selectedJobPosting]);
+
   const loadJobPostings = useCallback(async (page = currentPage) => {
     try {
       setLoading(true);
@@ -961,7 +999,7 @@ export default function JobPostingsPage() {
                 Manager posting carries 42 — so gating the panel on PUBLISHED hid the
                 shortlist from exactly the person who needs it before advertising closes. */}
             {['APPROVED', 'PUBLISHED', 'UNPUBLISHED', 'CLOSED'].includes(selectedJobPosting.status) && (
-              <div className="mt-6 enterprise-card p-6">
+              <div id="shortlisting-panel" className="mt-6 enterprise-card p-6">
                 <ShortlistingPanel
                   jobPostingId={String(selectedJobPosting.id)}
                   currentUserId={currentUserId}

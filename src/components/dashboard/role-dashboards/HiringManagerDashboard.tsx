@@ -17,6 +17,9 @@ import {
 import EmptyState from '@/components/EmptyState';
 import { BriefcaseIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, StarIcon } from '@heroicons/react/24/outline';
 import type { ShortlistScore } from '@/types/shortlisting';
+import { shortlistingService } from '@/services/shortlistingService';
+import { useToast } from '@/components/Toast';
+import Modal from '@/components/Modal';
 
 interface HiringManagerDashboardProps {
   /** The role being viewed, as the switcher names it. */
@@ -158,6 +161,7 @@ function transformApplicationsToPipeline(applications: any[]): PipelineStage[] {
 // re-fetched identical data. Making it real is a backend change with its own gate.
 export default function HiringManagerDashboard({ actions, roleLabel }: HiringManagerDashboardProps) {
   const router = useRouter();
+  const { toast } = useToast();
   const [isMounted, setIsMounted] = useState(false);
   // The raw rows, kept so the derived signals below can be computed from the same set the pipeline
   // is drawn from. Deriving them from a second fetch is how two figures on one screen disagree.
@@ -171,6 +175,14 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
   const [error, setError] = useState<string | null>(null);
   const [positionsPage, setPositionsPage] = useState(0);
   const POSITIONS_PAGE_SIZE = 5;
+
+  // Inline approve/reject on this list, so the common case never needs the Shortlisting panel at
+  // all. Approving is one click; rejecting needs the same stated reason an override does, mirrored
+  // from ShortlistingPanel's own reject modal.
+  const [approvingId, setApprovingId] = useState<string | number | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<ShortlistScore | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -283,6 +295,40 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
 
   const handleCandidateClick = (candidate: any) => {
     router.push(`/applications?search=${encodeURIComponent(candidate.name)}`);
+  };
+
+  const handleApproveShortlist = async (score: ShortlistScore) => {
+    setApprovingId(score.id);
+    try {
+      await shortlistingService.recordApproval(String(score.id), { approved: true });
+      toast('Shortlist approved', 'success');
+      await fetchData();
+    } catch (err) {
+      console.error('Failed to approve shortlist:', err);
+      toast('Failed to approve the shortlist. Please try again.', 'error');
+    } finally {
+      setApprovingId(null);
+    }
+  };
+
+  const handleRejectShortlist = async () => {
+    if (!rejectTarget || !rejectReason.trim()) return;
+    setRejecting(true);
+    try {
+      await shortlistingService.recordApproval(String(rejectTarget.id), {
+        approved: false,
+        reason: rejectReason.trim(),
+      });
+      toast('Shortlist rejected', 'success');
+      setRejectTarget(null);
+      setRejectReason('');
+      await fetchData();
+    } catch (err) {
+      console.error('Failed to reject shortlist:', err);
+      toast('Failed to reject the shortlist. Please try again.', 'error');
+    } finally {
+      setRejecting(false);
+    }
   };
 
   /**
@@ -472,13 +518,22 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
             {myShortlisted.map((score) => {
               const applicant = score.application?.applicant;
               const name = [applicant?.name, applicant?.surname].filter(Boolean).join(' ').trim() || 'Unknown';
+              const jobPostingId = score.application?.jobPostingId;
+              const goToShortlistingPanel = () => {
+                if (!jobPostingId) return;
+                router.push(`/job-postings?jobId=${jobPostingId}&focus=shortlisting`);
+              };
+              const pending = score.approvalStatus === 'PENDING_APPROVAL';
               return (
-                <button
+                <div
                   key={score.id}
-                  onClick={() => router.push(`/applications/${score.application?.id}`)}
-                  className="flex w-full items-center justify-between gap-3 py-2.5 border-b border-border last:border-b-0 text-left hover:bg-accent/50 rounded-control px-1 -mx-1"
+                  className="flex w-full items-center justify-between gap-3 py-2.5 border-b border-border last:border-b-0 px-1 -mx-1"
                 >
-                  <div className="min-w-0 flex items-center gap-2">
+                  <button
+                    onClick={goToShortlistingPanel}
+                    disabled={!jobPostingId}
+                    className="min-w-0 flex items-center gap-2 text-left hover:bg-accent/50 rounded-control -ml-1 py-0.5 pl-1 pr-2 disabled:hover:bg-transparent"
+                  >
                     <StarIcon className="w-4 h-4 flex-none text-accent-gold" />
                     <div className="min-w-0">
                       <p className="text-[0.8125rem] font-semibold text-foreground truncate">{name}</p>
@@ -486,23 +541,89 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
                         {score.application?.jobTitle || 'Unknown role'}
                       </p>
                     </div>
-                  </div>
+                  </button>
                   <div className="flex-none flex items-center gap-2">
-                    {score.approvalStatus === 'PENDING_APPROVAL' && (
-                      <span className="px-2 py-0.5 rounded-full text-[0.6875rem] font-bold bg-surface-gold text-accent-gold-on-tint">
-                        Pending your approval
+                    {pending ? (
+                      <>
+                        <button
+                          onClick={() => handleApproveShortlist(score)}
+                          disabled={approvingId === score.id}
+                          className="text-xs text-green-700 hover:text-green-900 font-medium px-2 py-1 rounded hover:bg-green-50 disabled:opacity-50"
+                        >
+                          {approvingId === score.id ? 'Approving...' : 'Approve'}
+                        </button>
+                        <button
+                          onClick={() => {
+                            setRejectTarget(score);
+                            setRejectReason('');
+                          }}
+                          className="text-xs text-red-600 hover:text-red-800 font-medium px-2 py-1 rounded hover:bg-red-50"
+                        >
+                          Reject
+                        </button>
+                      </>
+                    ) : (
+                      <span className="text-xs tabular-nums text-muted-foreground">
+                        {Math.round(score.totalScore)}%
                       </span>
                     )}
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      {Math.round(score.totalScore)}%
-                    </span>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
         </div>
       )}
+
+      {/* Reject Modal — same stated reason requirement as rejecting from the job posting's
+          Shortlisting panel, just via the shared Modal primitive instead of a hand-rolled overlay. */}
+      <Modal
+        open={rejectTarget !== null}
+        onClose={() => setRejectTarget(null)}
+        title="Reject Shortlist"
+        subtitle={
+          rejectTarget
+            ? `${
+                [rejectTarget.application?.applicant?.name, rejectTarget.application?.applicant?.surname]
+                  .filter(Boolean)
+                  .join(' ')
+                  .trim() || 'This candidate'
+              } will be removed from the shortlist.`
+            : undefined
+        }
+        size="sm"
+        dirty={rejectReason.trim().length > 0}
+        onRequestClose={() => window.confirm('Discard this rejection reason?')}
+        footer={
+          <>
+            <button
+              onClick={() => setRejectTarget(null)}
+              className="px-4 py-2 text-sm font-medium text-foreground border border-border rounded-full hover:bg-accent"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleRejectShortlist}
+              disabled={!rejectReason.trim() || rejecting}
+              className="px-4 py-2 text-sm font-medium rounded-full bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {rejecting ? 'Rejecting...' : 'Reject'}
+            </button>
+          </>
+        }
+      >
+        <label htmlFor="dashboard-reject-reason" className="block text-sm font-medium text-foreground">
+          Reason <span className="text-red-500">*</span>
+        </label>
+        <textarea
+          id="dashboard-reject-reason"
+          rows={3}
+          value={rejectReason}
+          onChange={(e) => setRejectReason(e.target.value)}
+          placeholder="Provide a reason for rejecting this shortlist..."
+          className="mt-1 block w-full rounded-control border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+        />
+      </Modal>
 
       {/* Where six indicators used to be. Saying nothing would leave the reader assuming this
           screen has no view on hiring performance; saying why is the difference between a gap and
