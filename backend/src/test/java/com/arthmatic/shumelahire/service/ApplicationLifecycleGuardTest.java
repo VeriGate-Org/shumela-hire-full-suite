@@ -8,8 +8,10 @@ import com.arthmatic.shumelahire.entity.Interview;
 import com.arthmatic.shumelahire.entity.InterviewStatus;
 import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.entity.PipelineStage;
+import com.arthmatic.shumelahire.entity.ShortlistScore;
 import com.arthmatic.shumelahire.repository.BackgroundCheckDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
+import com.arthmatic.shumelahire.repository.ShortlistScoreDataRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -24,7 +26,6 @@ import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -44,7 +45,7 @@ class ApplicationLifecycleGuardTest {
     private InterviewDataRepository interviewRepository;
 
     @Mock
-    private ShortlistingService shortlistingService;
+    private ShortlistScoreDataRepository shortlistScoreRepository;
 
     @Mock
     private ApplicationJobPostingResolver jobPostingResolver;
@@ -134,11 +135,17 @@ class ApplicationLifecycleGuardTest {
 
     // ── requireTransitionPreconditions: shortlist ──────────────────────────────
 
+    private ShortlistScore scoreWith(boolean shortlisted) {
+        ShortlistScore score = new ShortlistScore();
+        score.setIsShortlisted(shortlisted);
+        return score;
+    }
+
     @Test
     @DisplayName("Entering an interview stage from screening is refused when the candidate was never shortlisted")
     void refusesEnteringInterviewWithoutShortlist() {
-        when(shortlistingService.getShortlistStateForApplication("app-1"))
-                .thenReturn(Map.of("scored", true, "shortlisted", false));
+        when(shortlistScoreRepository.findByApplicationId("app-1"))
+                .thenReturn(Optional.of(scoreWith(false)));
 
         IllegalStateException ex = assertThrows(IllegalStateException.class, () ->
                 guard.requireTransitionPreconditions(application, PipelineStage.PHONE_SCREENING, PipelineStage.FIRST_INTERVIEW));
@@ -149,10 +156,19 @@ class ApplicationLifecycleGuardTest {
     @Test
     @DisplayName("Entering an interview stage succeeds once the candidate is shortlisted")
     void allowsEnteringInterviewWhenShortlisted() {
-        when(shortlistingService.getShortlistStateForApplication("app-1"))
-                .thenReturn(Map.of("scored", true, "shortlisted", true));
+        when(shortlistScoreRepository.findByApplicationId("app-1"))
+                .thenReturn(Optional.of(scoreWith(true)));
 
         assertDoesNotThrow(() ->
+                guard.requireTransitionPreconditions(application, PipelineStage.PHONE_SCREENING, PipelineStage.FIRST_INTERVIEW));
+    }
+
+    @Test
+    @DisplayName("No score on record at all (never scored) is treated the same as not shortlisted")
+    void noScoreOnRecordIsNotShortlisted() {
+        when(shortlistScoreRepository.findByApplicationId("app-1")).thenReturn(Optional.empty());
+
+        assertThrows(IllegalStateException.class, () ->
                 guard.requireTransitionPreconditions(application, PipelineStage.PHONE_SCREENING, PipelineStage.FIRST_INTERVIEW));
     }
 
@@ -162,7 +178,7 @@ class ApplicationLifecycleGuardTest {
         assertDoesNotThrow(() ->
                 guard.requireTransitionPreconditions(application, PipelineStage.FIRST_INTERVIEW, PipelineStage.TECHNICAL_ASSESSMENT));
 
-        verifyNoInteractions(shortlistingService);
+        verifyNoInteractions(shortlistScoreRepository);
     }
 
     // ── requireTransitionPreconditions: interview outcome ──────────────────────────────
