@@ -40,6 +40,16 @@ import { useAuth } from '@/contexts/AuthContext';
  * reintroduce exactly the client-side/server-side divergence the approval work removed.
  */
 
+/** The request parameter each workflow endpoint expects to name the acting user. */
+const ACTOR_PARAM: Record<string, string> = {
+  'submit-for-approval': 'submittedBy',
+  approve: 'approvedBy',
+  reject: 'rejectedBy',
+  publish: 'publishedBy',
+  unpublish: 'unpublishedBy',
+  close: 'closedBy',
+};
+
 /** One entry in the record's audit trail. */
 interface AuditEntry {
   id: string;
@@ -163,14 +173,20 @@ export default function JobPostingWorkflowPage() {
   }, [loadSourcingRequests]);
 
   const act = useCallback(
-    async (path: string, body?: Record<string, unknown>) => {
+    async (path: string, fields?: Record<string, string>) => {
       setActing(true);
       setProblem(null);
       try {
+        // The workflow endpoints read @RequestParam values, not a JSON body: each one requires
+        // the acting user under its own name (approvedBy, rejectedBy, ...) and refuses with a
+        // 400 when it is missing. Send them form-encoded, as the list page's bulk actions do.
+        const payload = new URLSearchParams(fields);
+        const actorParam = ACTOR_PARAM[path];
+        if (actorParam && user?.id != null) payload.set(actorParam, String(user.id));
         const response = await apiFetch(`/api/job-postings/${postingId}/${path}`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body ?? {}),
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: payload.toString(),
         });
         if (!response.ok) {
           setProblem(await refusalMessage(response));
@@ -183,7 +199,7 @@ export default function JobPostingWorkflowPage() {
         setActing(false);
       }
     },
-    [postingId, load],
+    [postingId, load, user?.id],
   );
 
   /** Register #44: every candidate's screening answers for this posting, as a CSV. */
