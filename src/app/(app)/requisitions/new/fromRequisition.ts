@@ -24,5 +24,9 @@ export function requisitionToFormData(requisition: RequisitionData): Record<stri
     contractDuration: requisition.contractDuration,
     parallelApproval: requisition.parallelApproval ?? false,
     timeToHireTargetWorkingDays: requisition.timeToHireTargetWorkingDays ?? 45,
+    // Saving the edit sends these back, and update() now stores them: left unmapped, the form's
+    // defaults ('[]', false) would silently clear the draft's verification requirements.
+    requiredCheckTypes: requisition.requiredCheckTypes || '[]',
+    enforceCheckCompletion: requisition.enforceCheckCompletion ?? false,
   };
 }

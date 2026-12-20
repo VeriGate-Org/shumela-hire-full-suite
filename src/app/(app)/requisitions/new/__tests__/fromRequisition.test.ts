@@ -42,6 +42,22 @@ describe('requisitionToFormData', () => {
     expect(mapped.justification).toBe('');
   });
 
+  it('carries the stored verification requirements, so saving the edit does not clear them', () => {
+    const mapped = requisitionToFormData(
+      requisition({ requiredCheckTypes: '["CRIMINAL_CHECK"]', enforceCheckCompletion: true }));
+
+    expect(mapped.requiredCheckTypes).toBe('["CRIMINAL_CHECK"]');
+    expect(mapped.enforceCheckCompletion).toBe(true);
+  });
+
+  it('defaults absent verification requirements to none', () => {
+    const mapped = requisitionToFormData(
+      requisition({ requiredCheckTypes: undefined, enforceCheckCompletion: undefined }));
+
+    expect(mapped.requiredCheckTypes).toBe('[]');
+    expect(mapped.enforceCheckCompletion).toBe(false);
+  });
+
   it('carries the pinned job-profile provenance through unchanged', () => {
     const mapped = requisitionToFormData(requisition({ jobProfileId: 'profile-1', jobProfileVersionNumber: 2 }));
 
