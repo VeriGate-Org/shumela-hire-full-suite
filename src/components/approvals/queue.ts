@@ -35,10 +35,17 @@ export interface PendingApproval {
   stage?: string;
   stakeAmount?: number | null;
   stakeLabel?: string;
+  /** On an item the viewer raised: who or what it waits on, e.g. "HR approval · Sipho Dlamini". */
+  waitingOn?: string;
 }
 
 export interface PendingApprovalsResult {
   items: PendingApproval[];
+  /**
+   * What the viewer raised that is waiting on someone else. Not part of the queue or any count
+   * above it. Optional so an older server that does not send it reads as "nothing raised".
+   */
+  raisedByYou?: PendingApproval[];
   /** Source name → why it could not be read. Empty when everything answered. */
   unavailableSources: Record<string, string>;
   partial: boolean;
@@ -172,6 +179,9 @@ export function unavailableNote(source: string, reason: string): string {
     jobAdverts: 'Job adverts',
     offers: 'Offers',
     salaryRecommendations: 'Salary recommendations',
+    'raisedByYou.requisitions': 'Requisitions you raised',
+    'raisedByYou.jobAdverts': 'Job adverts you raised',
+    'raisedByYou.salaryRecommendations': 'Salary recommendations you raised',
   };
   return `${labels[source] ?? source}: ${reason}`;
 }

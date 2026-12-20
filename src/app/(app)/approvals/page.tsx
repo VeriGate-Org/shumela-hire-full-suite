@@ -90,6 +90,7 @@ export default function ApprovalsPage() {
 
   const oldest = useMemo(() => oldestWait(items), [items]);
   const unavailable = Object.entries(result?.unavailableSources ?? {});
+  const raisedByYou = result?.raisedByYou ?? [];
   const held = money(result?.valueHeldUp ?? null);
   const yours = result?.assignedToYou ?? 0;
 
@@ -159,8 +160,8 @@ export default function ApprovalsPage() {
 
         {result && result.total === 0 && (
           <DecisionBar
-            ask="Nothing is waiting for approval."
-            why={`No requisitions, adverts or salary recommendations are pending.${
+            ask="Nothing is waiting for your approval."
+            why={`Nothing you can approve is pending.${
               unavailable.length > 0 ? ' Some sources could not be read — see below.' : ''
             }`}
             tone="settled"
@@ -262,6 +263,35 @@ export default function ApprovalsPage() {
             </ul>
           )}
         </div>
+
+        {/*
+          The other side of approvals: what this user raised and is waiting on. A Recruiter raises
+          requisitions and decides none, so without this the page said nothing about their work.
+          Kept out of the queue and its counts, which are decisions this user owes.
+        */}
+        {result && (
+          <section aria-label="Raised by you, waiting on others" className="enterprise-card">
+            <div className="flex items-baseline justify-between gap-3 px-5 py-4 border-b border-border flex-wrap">
+              <h2 className="text-[0.8125rem] font-extrabold tracking-[-0.01em] text-foreground">
+                Raised by you, waiting on others
+              </h2>
+              <span className="text-xs text-muted-foreground">
+                {raisedByYou.length > 0 ? `${raisedByYou.length} waiting` : 'Nothing waiting'}
+              </span>
+            </div>
+            {raisedByYou.length === 0 ? (
+              <p className="px-5 py-6 text-sm text-muted-foreground">
+                Nothing you raised is waiting on anyone&apos;s approval.
+              </p>
+            ) : (
+              <ul>
+                {raisedByYou.map((item) => (
+                  <ApprovalRow key={`raised-${item.kind}-${item.id}`} item={item} />
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
       </div>
     </PageWrapper>
   );
@@ -288,7 +318,9 @@ function ApprovalRow({ item }: { item: PendingApproval }) {
         </div>
         <div className="text-xs text-muted-foreground truncate">
           {item.subtitle || 'No reference recorded'}
-          {item.raisedBy ? ` · raised by ${item.raisedBy}` : ''}
+          {item.waitingOn
+            ? ` · waiting on ${item.waitingOn}`
+            : item.raisedBy ? ` · raised by ${item.raisedBy}` : ''}
         </div>
       </div>
 
@@ -310,7 +342,7 @@ function ApprovalRow({ item }: { item: PendingApproval }) {
             Only offers can confirm an item is yours — that source filters by approval level. The
             rest can report only that something is pending someone, and saying so is the point.
           */}
-          {mine ? 'Yours' : 'Pending someone'}
+          {item.waitingOn ? 'With approver' : mine ? 'Yours' : 'Pending someone'}
         </div>
         <div className="text-sm font-bold text-foreground tabular-nums mt-0.5">
           {daysLabel(days)}

@@ -87,9 +87,18 @@ public class PendingApprovalsService {
         PendingApprovalsResult result = new PendingApprovalsResult();
         List<PendingApproval> items = new ArrayList<>();
 
-        collect(result, "requisitions", items, () -> requisitions(viewer));
-        collect(result, "jobAdverts", items, this::jobAdverts);
-        collect(result, "salaryRecommendations", items, this::salaryRecommendations);
+        // Each source is read only for a viewer who can decide its items, matching the
+        // @PreAuthorize on that source's approve endpoint. Anyone else would see a queue of things
+        // they can neither approve nor reject. A Recruiter, for one, saw every pending requisition.
+        if (decidesRequisitions(viewer)) {
+            collect(result, "requisitions", items, () -> requisitions(viewer));
+        }
+        if (anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER")) {
+            collect(result, "jobAdverts", items, this::jobAdverts);
+        }
+        if (anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER", "ROLE_EXECUTIVE")) {
+            collect(result, "salaryRecommendations", items, this::salaryRecommendations);
+        }
 
         if (userApprovalLevel > 0) {
             collect(result, "offers", items, () -> offers(userApprovalLevel));
@@ -103,11 +112,14 @@ public class PendingApprovalsService {
         // caller's identity, and wiring the two together is a change to leave's own contract —
         // see PendingApprovalsController for why it is a separate, explicit step.
 
+        nameRaisers(items);
+
         // Oldest first: on a queue the only ordering that matters is who has waited longest.
         items.sort(Comparator.comparing(PendingApproval::getWaitingSince,
                 Comparator.nullsLast(Comparator.naturalOrder())));
 
         result.setItems(items);
+        result.setRaisedByYou(raisedBy(viewer, items, result));
         return result;
     }
 
@@ -122,6 +134,94 @@ public class PendingApprovalsService {
         }
     }
 
+    // ── Raised by the viewer, waiting on someone else ───────────────────────────────────────
+
+    /**
+     * What the viewer raised that is still pending, whoever must decide it. A Recruiter raises
+     * requisitions and decides none, so without this the page told them nothing about their own
+     * work. Items already in the viewer's own queue are left out: those are waiting on them.
+     *
+     * <p>A failure here is reported in unavailableSources like any other source, and never
+     * takes the queue down with it.
+     */
+    private List<PendingApproval> raisedBy(Authentication viewer, List<PendingApproval> queue,
+                                           PendingApprovalsResult result) {
+        String viewerId = actorResolver == null ? null : actorResolver.userId(viewer).orElse(null);
+        if (viewerId == null) return new ArrayList<>();
+
+        java.util.Set<String> inQueue = new java.util.HashSet<>();
+        for (PendingApproval item : queue) inQueue.add(item.getKind() + "#" + item.getId());
+
+        List<PendingApproval> out = new ArrayList<>();
+        collect(result, "raisedByYou.requisitions", out, () -> requisitionsRaisedBy(viewerId));
+        collect(result, "raisedByYou.jobAdverts", out, () -> jobAdvertsRaisedBy(viewerId));
+        collect(result, "raisedByYou.salaryRecommendations", out, () -> salaryRecommendationsRaisedBy(viewerId));
+
+        out.removeIf(item -> inQueue.contains(item.getKind() + "#" + item.getId()));
+        // The viewer raised all of these; saying so on every row adds nothing.
+        out.forEach(item -> item.setRaisedBy(null));
+        out.sort(Comparator.comparing(PendingApproval::getWaitingSince,
+                Comparator.nullsLast(Comparator.naturalOrder())));
+        return out;
+    }
+
+    private List<PendingApproval> requisitionsRaisedBy(String viewerId) {
+        List<PendingApproval> out = new ArrayList<>();
+        for (Requisition requisition : requisitionRepository.findByCreatedBy(viewerId)) {
+            RequisitionStatus status = requisition.getStatus();
+            if (status == null || !REQUISITION_PENDING.contains(status)) continue;
+            PendingApproval item = requisitionPendingApproval(requisition, status.name());
+            item.setWaitingOn(requisitionWaitingOn(requisition, status));
+            out.add(item);
+        }
+        return out;
+    }
+
+    private String requisitionWaitingOn(Requisition requisition, RequisitionStatus status) {
+        String hrApprover = requisition.getHrApproverId() == null ? null : displayName(requisition.getHrApproverId());
+        String hr = hrApprover == null ? "HR approval" : "HR approval · " + hrApprover;
+        return switch (status) {
+            case PENDING_HR_APPROVAL -> hr;
+            case PENDING_EXECUTIVE_APPROVAL -> "Executive approval";
+            case PENDING_HR_AND_EXECUTIVE_APPROVAL -> hr + ", and executive approval";
+            default -> null;
+        };
+    }
+
+    private List<PendingApproval> jobAdvertsRaisedBy(String viewerId) {
+        List<PendingApproval> out = new ArrayList<>();
+        for (PendingApproval item : jobAdverts()) {
+            if (viewerId.equals(item.getRaisedBy())) {
+                item.setWaitingOn("HR approval");
+                out.add(item);
+            }
+        }
+        return out;
+    }
+
+    private List<PendingApproval> salaryRecommendationsRaisedBy(String viewerId) {
+        List<PendingApproval> out = new ArrayList<>();
+        for (PendingApproval item : salaryRecommendations()) {
+            if (viewerId.equals(item.getRaisedBy())) {
+                item.setWaitingOn("HR or executive approval");
+                out.add(item);
+            }
+        }
+        return out;
+    }
+
+    /** HR Managers decide the HR stage, Executives the executive stage, Admins either. */
+    private static boolean decidesRequisitions(Authentication viewer) {
+        return anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER", "ROLE_EXECUTIVE");
+    }
+
+    private static boolean anyRole(Authentication viewer, String... authorities) {
+        for (String authority : authorities) {
+            if (hasRole(viewer, authority)) return true;
+        }
+        return false;
+    }
+
     private List<PendingApproval> requisitions(Authentication viewer) {
         // An HR Manager's queue holds the HR-stage requisitions assigned to them, plus any with no
         // assignee. Requisitions assigned to another HR Manager are theirs to decide, so they are
@@ -131,6 +231,9 @@ public class PendingApprovalsService {
         String viewerId = viewerIsHrManager && actorResolver != null
                 ? actorResolver.userId(viewer).orElse(null) : null;
 
+        boolean decidesHrStage = anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER");
+        boolean decidesExecutiveStage = anyRole(viewer, "ROLE_ADMIN", "ROLE_EXECUTIVE");
+
         List<PendingApproval> out = new ArrayList<>();
         for (RequisitionStatus status : REQUISITION_PENDING) {
             for (Requisition requisition : requisitionRepository.findByStatusOrderByCreatedAtDesc(status)) {
@@ -138,11 +241,11 @@ public class PendingApprovalsService {
                     // Both stages are open at once (register #49) — one requisition owes two
                     // people a decision, not one, so it must contribute two items here or an
                     // executive's queue would silently never show it.
-                    addHrStage(out, requisition, "HR_MANAGER", viewerIsHrManager, viewerId);
-                    out.add(requisitionPendingApproval(requisition, "EXECUTIVE"));
+                    if (decidesHrStage) addHrStage(out, requisition, "HR_MANAGER", viewerIsHrManager, viewerId);
+                    if (decidesExecutiveStage) out.add(requisitionPendingApproval(requisition, "EXECUTIVE"));
                 } else if (status == RequisitionStatus.PENDING_HR_APPROVAL) {
-                    addHrStage(out, requisition, status.name(), viewerIsHrManager, viewerId);
-                } else {
+                    if (decidesHrStage) addHrStage(out, requisition, status.name(), viewerIsHrManager, viewerId);
+                } else if (decidesExecutiveStage) {
                     out.add(requisitionPendingApproval(requisition, status.name()));
                 }
             }
@@ -166,6 +269,45 @@ public class PendingApprovalsService {
             return;
         }
         out.add(item);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.arthmatic.shumelahire.repository.UserDataRepository userRepository;
+
+    /** For tests and for wiring without field injection. */
+    void setUserRepository(com.arthmatic.shumelahire.repository.UserDataRepository userRepository) {
+        this.userRepository = userRepository;
+    }
+
+    /**
+     * Raisers are stored as user ids. A queue row reading "raised by 0deea9ba-5eeb-…" tells the
+     * approver nothing, so each id is looked up once and replaced with the person's name (or
+     * email). An id that matches no user is dropped rather than printed.
+     */
+    private void nameRaisers(List<PendingApproval> items) {
+        java.util.Map<String, String> names = new java.util.HashMap<>();
+        for (PendingApproval item : items) {
+            String raiser = item.getRaisedBy();
+            if (raiser == null || raiser.isBlank()) continue;
+            item.setRaisedBy(names.computeIfAbsent(raiser, this::displayName));
+        }
+    }
+
+    private String displayName(String raiser) {
+        boolean looksLikeId = raiser.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+        if (userRepository == null) return looksLikeId ? null : raiser;
+        try {
+            return userRepository.findById(raiser)
+                    .map(user -> {
+                        String full = ((user.getFirstName() == null ? "" : user.getFirstName()) + " "
+                                + (user.getLastName() == null ? "" : user.getLastName())).trim();
+                        return full.isEmpty() ? user.getEmail() : full;
+                    })
+                    .orElse(looksLikeId ? null : raiser);
+        } catch (RuntimeException e) {
+            logger.warn("Pending approvals: could not name raiser {}", raiser, e);
+            return looksLikeId ? null : raiser;
+        }
     }
 
     private static boolean hasRole(Authentication viewer, String authority) {

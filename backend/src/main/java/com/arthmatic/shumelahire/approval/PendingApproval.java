@@ -87,4 +87,13 @@ public class PendingApproval {
 
     public String getStakeLabel() { return stakeLabel; }
     public void setStakeLabel(String stakeLabel) { this.stakeLabel = stakeLabel; }
+
+    /**
+     * On an item the viewer raised: who or what it is waiting on, in words ("HR approval ·
+     * Sipho Dlamini"). Null on the viewer's own queue, where it is waiting on them.
+     */
+    private String waitingOn;
+
+    public String getWaitingOn() { return waitingOn; }
+    public void setWaitingOn(String waitingOn) { this.waitingOn = waitingOn; }
 }

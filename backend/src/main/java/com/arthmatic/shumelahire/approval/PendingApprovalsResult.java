@@ -19,12 +19,24 @@ public class PendingApprovalsResult {
 
     private List<PendingApproval> items = new ArrayList<>();
 
+    /**
+     * What the viewer raised that is still waiting on someone else, oldest first. Kept apart from
+     * {@link #items}: those are decisions the viewer owes, these are decisions owed to them, and
+     * none of the counts or totals below include them.
+     */
+    private List<PendingApproval> raisedByYou = new ArrayList<>();
+
     /** Sources that threw, by name, with the reason. Empty when everything answered. */
     private Map<String, String> unavailableSources = new LinkedHashMap<>();
 
     public List<PendingApproval> getItems() { return items; }
     public void setItems(List<PendingApproval> items) {
         this.items = items == null ? new ArrayList<>() : items;
+    }
+
+    public List<PendingApproval> getRaisedByYou() { return raisedByYou; }
+    public void setRaisedByYou(List<PendingApproval> raisedByYou) {
+        this.raisedByYou = raisedByYou == null ? new ArrayList<>() : raisedByYou;
     }
 
     public Map<String, String> getUnavailableSources() { return unavailableSources; }

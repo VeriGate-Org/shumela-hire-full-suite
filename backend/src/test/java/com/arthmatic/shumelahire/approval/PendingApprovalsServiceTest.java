@@ -55,7 +55,10 @@ class PendingApprovalsServiceTest {
      * <p>The level no longer travels with the call — it is read from the user record — so the tests
      * pass a viewer and set what the authority says about them.
      */
-    private final Authentication viewer = new UsernamePasswordAuthenticationToken("someone", "x");
+    private final Authentication viewer = new UsernamePasswordAuthenticationToken("someone", "x",
+            // An administrator decides every source, so these aggregation tests see all of them.
+            // What each other role sees is pinned in the "who sees what" tests below.
+            List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN")));
 
     /** Say what this caller may approve, the way the user record would. */
     private void approvalLevel(int level) {
@@ -362,5 +365,170 @@ class PendingApprovalsServiceTest {
         PendingApprovalsResult result = service.pendingFor(signedInAs("admin-1", "ROLE_ADMIN"));
 
         assertEquals(1, result.getTotal());
+    }
+
+    // ── Who sees what: only what the viewer can decide ──────────────────────────────────────
+
+    private void everySourceHasOne() {
+        Requisition hr = requisition("r-hr", "HR stage", new BigDecimal("60000"), LocalDateTime.of(2026, 12, 16, 7, 42));
+        Requisition exec = requisition("r-exec", "Executive stage", new BigDecimal("2000000"), LocalDateTime.of(2026, 12, 16, 8, 0));
+        when(requisitionRepository.findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_HR_APPROVAL))
+                .thenReturn(List.of(hr));
+        when(requisitionRepository.findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL))
+                .thenReturn(List.of(exec));
+        com.arthmatic.shumelahire.entity.JobPosting advert = new com.arthmatic.shumelahire.entity.JobPosting();
+        advert.setId("j1");
+        advert.setTitle("Advert");
+        when(jobPostingRepository.findByStatusOrderByCreatedAtDesc(com.arthmatic.shumelahire.entity.JobPostingStatus.PENDING_APPROVAL))
+                .thenReturn(List.of(advert));
+        when(salaryRecommendationService.getPendingApproval())
+                .thenReturn(List.of(salaryRec("s1", new BigDecimal("900000"), LocalDateTime.of(2026, 12, 17, 9, 0))));
+    }
+
+    private List<String> idsFor(String role) {
+        return service.pendingFor(signedInAs("u-" + role, role)).getItems().stream()
+                .map(PendingApproval::getId).sorted().toList();
+    }
+
+    @Test
+    @DisplayName("A Recruiter decides none of these, so their queue holds none of them")
+    void recruiterSeesNothing() {
+        everySourceHasOne();
+
+        PendingApprovalsResult result = service.pendingFor(signedInAs("u-rec", "ROLE_RECRUITER"));
+        assertEquals(0, result.getTotal());
+        // None of these was raised by this Recruiter either, so nothing is listed as theirs.
+        assertEquals(List.of(), result.getRaisedByYou());
+    }
+
+    @Test
+    @DisplayName("A Hiring Manager decides none of these either")
+    void hiringManagerSeesNothing() {
+        everySourceHasOne();
+
+        assertEquals(List.of(), idsFor("ROLE_HIRING_MANAGER"));
+    }
+
+    @Test
+    @DisplayName("An HR Manager sees the HR stage, job adverts and salary recommendations, not the executive stage")
+    void hrManagerSeesWhatTheyDecide() {
+        everySourceHasOne();
+
+        assertEquals(List.of("j1", "r-hr", "s1"), idsFor("ROLE_HR_MANAGER"));
+    }
+
+    @Test
+    @DisplayName("An Executive sees the executive stage and salary recommendations only")
+    void executiveSeesWhatTheyDecide() {
+        everySourceHasOne();
+
+        assertEquals(List.of("r-exec", "s1"), idsFor("ROLE_EXECUTIVE"));
+    }
+
+    @Test
+    @DisplayName("The raiser is named, not shown as a user id; an unknown id is dropped")
+    void raiserIsNamed() {
+        com.arthmatic.shumelahire.repository.UserDataRepository users =
+                org.mockito.Mockito.mock(com.arthmatic.shumelahire.repository.UserDataRepository.class);
+        service.setUserRepository(users);
+        com.arthmatic.shumelahire.entity.User admin = new com.arthmatic.shumelahire.entity.User();
+        admin.setFirstName("Thandi");
+        admin.setLastName("Mokoena");
+        String known = "0deea9ba-5eeb-4bd4-a34b-63fa81af9192";
+        String unknown = "11111111-2222-3333-4444-555555555555";
+        when(users.findById(known)).thenReturn(java.util.Optional.of(admin));
+        when(users.findById(unknown)).thenReturn(java.util.Optional.empty());
+        Requisition a = requisition("r1", "A", new BigDecimal("1"), LocalDateTime.of(2026, 12, 1, 9, 0));
+        a.setCreatedBy(known);
+        Requisition b = requisition("r2", "B", new BigDecimal("1"), LocalDateTime.of(2026, 12, 2, 9, 0));
+        b.setCreatedBy(unknown);
+        when(requisitionRepository.findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_HR_APPROVAL))
+                .thenReturn(List.of(a, b));
+
+        List<PendingApproval> items = service.pendingFor(viewer).getItems();
+
+        assertEquals("Thandi Mokoena", items.get(0).getRaisedBy());
+        assertEquals(null, items.get(1).getRaisedBy());
+    }
+
+    // ── Raised by the viewer, waiting on someone else ───────────────────────────────────────
+
+    private com.arthmatic.shumelahire.repository.UserDataRepository namedUsers() {
+        com.arthmatic.shumelahire.repository.UserDataRepository users =
+                org.mockito.Mockito.mock(com.arthmatic.shumelahire.repository.UserDataRepository.class);
+        com.arthmatic.shumelahire.entity.User hr = new com.arthmatic.shumelahire.entity.User();
+        hr.setFirstName("Sipho");
+        hr.setLastName("Dlamini");
+        when(users.findById("hr-1")).thenReturn(java.util.Optional.of(hr));
+        service.setUserRepository(users);
+        return users;
+    }
+
+    private Requisition raised(String id, String by, RequisitionStatus status, String hrApproverId) {
+        Requisition r = requisition(id, "Human Capital Business Partner", new BigDecimal("60000"),
+                LocalDateTime.of(2026, 12, 16, 7, 42));
+        r.setCreatedBy(by);
+        r.setStatus(status);
+        r.setHrApproverId(hrApproverId);
+        return r;
+    }
+
+    @Test
+    @DisplayName("A Recruiter sees their own pending requisitions, and whom each is waiting on")
+    void recruiterSeesWhatTheyRaised() {
+        namedUsers();
+        when(requisitionRepository.findByCreatedBy("rec-1")).thenReturn(List.of(
+                raised("mine-hr", "rec-1", RequisitionStatus.PENDING_HR_APPROVAL, "hr-1"),
+                raised("mine-exec", "rec-1", RequisitionStatus.PENDING_EXECUTIVE_APPROVAL, null),
+                raised("mine-done", "rec-1", RequisitionStatus.APPROVED, null),
+                raised("mine-draft", "rec-1", RequisitionStatus.DRAFT, null)));
+
+        PendingApprovalsResult result = service.pendingFor(signedInAs("rec-1", "ROLE_RECRUITER"));
+
+        assertEquals(0, result.getTotal(), "nothing waits on a Recruiter");
+        List<PendingApproval> mine = result.getRaisedByYou();
+        assertEquals(List.of("mine-hr", "mine-exec"), mine.stream().map(PendingApproval::getId).toList());
+        assertEquals("HR approval · Sipho Dlamini", mine.get(0).getWaitingOn());
+        assertEquals("Executive approval", mine.get(1).getWaitingOn());
+        assertNull(mine.get(0).getRaisedBy(), "the viewer raised it; the row need not say so");
+    }
+
+    @Test
+    @DisplayName("An unassigned HR stage says only that it is waiting on HR")
+    void unassignedHrStage() {
+        namedUsers();
+        when(requisitionRepository.findByCreatedBy("rec-1")).thenReturn(List.of(
+                raised("r1", "rec-1", RequisitionStatus.PENDING_HR_APPROVAL, null)));
+
+        PendingApprovalsResult result = service.pendingFor(signedInAs("rec-1", "ROLE_RECRUITER"));
+
+        assertEquals("HR approval", result.getRaisedByYou().get(0).getWaitingOn());
+    }
+
+    @Test
+    @DisplayName("Something the viewer can decide stays in their queue, not in raised-by-you as well")
+    void noDuplicateWhenViewerDecides() {
+        namedUsers();
+        Requisition own = raised("r1", "hr-2", RequisitionStatus.PENDING_HR_APPROVAL, null);
+        when(requisitionRepository.findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_HR_APPROVAL))
+                .thenReturn(List.of(own));
+        when(requisitionRepository.findByCreatedBy("hr-2")).thenReturn(List.of(own));
+
+        PendingApprovalsResult result = service.pendingFor(signedInAs("hr-2", "ROLE_HR_MANAGER"));
+
+        assertEquals(1, result.getTotal());
+        assertEquals(List.of(), result.getRaisedByYou());
+    }
+
+    @Test
+    @DisplayName("A failure reading raised-by-you is reported and leaves the queue intact")
+    void raisedByYouFailureIsReported() {
+        pendingHr("r1", null);
+        when(requisitionRepository.findByCreatedBy(any())).thenThrow(new IllegalStateException("index down"));
+
+        PendingApprovalsResult result = service.pendingFor(signedInAs("hr-2", "ROLE_HR_MANAGER"));
+
+        assertEquals(1, result.getTotal());
+        assertTrue(result.getUnavailableSources().containsKey("raisedByYou.requisitions"));
     }
 }
