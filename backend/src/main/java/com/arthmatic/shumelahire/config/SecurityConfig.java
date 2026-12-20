@@ -204,8 +204,13 @@ public class SecurityConfig {
                 // This rule must stay wide enough for them, or it silently overrides the annotation.
                 .requestMatchers(new AntPathRequestMatcher("/api/salary-recommendations/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "EXECUTIVE")
 
-                // Vacancy report endpoints
-                .requestMatchers(new AntPathRequestMatcher("/api/vacancy-reports/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER")
+                // Vacancy report endpoints. HIRING_MANAGER is included for the Shortlist Pack
+                // download specifically — the stricter demographics/pdf override (ADMIN,
+                // HR_MANAGER only) stays correctly narrower at the method level regardless. This
+                // rule runs BEFORE @PreAuthorize and silently overrides it, the same shape as
+                // issue #191 on /api/shortlisting — PR #430 added HIRING_MANAGER to the method
+                // annotation alone and the download still 403'd, because of exactly this rule.
+                .requestMatchers(new AntPathRequestMatcher("/api/vacancy-reports/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER")
 
                 // CV upload. APPLICANT is included so a candidate can attach their own CV;
                 // the controller restricts them to their own record, since a supplied applicantId
@@ -225,8 +230,11 @@ public class SecurityConfig {
                 // Compliance endpoints
                 .requestMatchers(new AntPathRequestMatcher("/api/compliance/**")).hasAnyRole("ADMIN", "HR_MANAGER", "EXECUTIVE")
 
-                // Job ad template endpoints
-                .requestMatchers(new AntPathRequestMatcher("/api/job-templates/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER")
+                // Job ad template endpoints. HIRING_MANAGER added deliberately in commit 520e55a
+                // so a hiring manager can pick pre-approved ad copy for their own posting — this
+                // rule must stay wide enough to admit it, same reason as the vacancy-reports note
+                // above.
+                .requestMatchers(new AntPathRequestMatcher("/api/job-templates/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER")
 
                 // Document template endpoints
                 .requestMatchers(new AntPathRequestMatcher("/api/document-templates/**")).hasAnyRole("ADMIN", "HR_MANAGER")

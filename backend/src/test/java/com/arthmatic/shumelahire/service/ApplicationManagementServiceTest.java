@@ -7,6 +7,8 @@ import com.arthmatic.shumelahire.entity.Applicant;
 import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
+import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
+import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,12 @@ class ApplicationManagementServiceTest {
     
     @Mock
     private NotificationService notificationService;
+
+    @Mock
+    private RequisitionDataRepository requisitionRepository;
+
+    @Mock
+    private JobPostingDataRepository jobPostingRepository;
 
     @InjectMocks
     private ApplicationManagementService applicationManagementService;

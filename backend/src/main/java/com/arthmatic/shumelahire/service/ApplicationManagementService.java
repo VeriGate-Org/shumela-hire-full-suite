@@ -3,8 +3,12 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ApplicationStatus;
 import com.arthmatic.shumelahire.entity.PipelineStage;
+import com.arthmatic.shumelahire.entity.JobPosting;
+import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
+import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
+import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -35,16 +39,22 @@ public class ApplicationManagementService {
     private final ApplicationDataRepository applicationRepository;
     private final ApplicantDataRepository applicantRepository;
     private final NotificationService notificationService;
+    private final RequisitionDataRepository requisitionRepository;
+    private final JobPostingDataRepository jobPostingRepository;
 
     @Autowired(required = false)
     private BackgroundCheckService backgroundCheckService;
 
     public ApplicationManagementService(ApplicationDataRepository applicationRepository,
                                        ApplicantDataRepository applicantRepository,
-                                       NotificationService notificationService) {
+                                       NotificationService notificationService,
+                                       RequisitionDataRepository requisitionRepository,
+                                       JobPostingDataRepository jobPostingRepository) {
         this.applicationRepository = applicationRepository;
         this.applicantRepository = applicantRepository;
         this.notificationService = notificationService;
+        this.requisitionRepository = requisitionRepository;
+        this.jobPostingRepository = jobPostingRepository;
     }
 
     /**
@@ -81,6 +91,31 @@ public class ApplicationManagementService {
         List<Application> pageContent = start < filtered.size() ? filtered.subList(start, end) : List.of();
         hydrateApplicants(pageContent);
         return new PageImpl<>(pageContent, pageable, filtered.size());
+    }
+
+    /**
+     * Every application under a job posting linked to a requisition this Hiring Manager is
+     * assigned to — additive alongside {@link #searchApplications}, which stays tenant-wide for
+     * every role. One hop further than {@code JobPostingService.getMyJobPostings}: no batch
+     * "by job posting ids" repository method exists, so this loops the resolved ids the same way
+     * {@code ShortlistingService.getMyShortlistedCandidates} already does for scores.
+     */
+    public List<Application> getMyApplications(String hiringManagerId) {
+        List<String> requisitionIds = requisitionRepository.findByHiringManagerId(hiringManagerId).stream()
+                .map(Requisition::getId)
+                .toList();
+        if (requisitionIds.isEmpty()) return List.of();
+
+        List<String> jobPostingIds = jobPostingRepository.findByRequisitionIdIn(requisitionIds).stream()
+                .map(JobPosting::getId)
+                .toList();
+        if (jobPostingIds.isEmpty()) return List.of();
+
+        List<Application> applications = jobPostingIds.stream()
+                .flatMap(id -> applicationRepository.findByJobPostingIdOrderBySubmittedAtDesc(id).stream())
+                .collect(Collectors.toList());
+        hydrateApplicants(applications);
+        return applications;
     }
 
     /**

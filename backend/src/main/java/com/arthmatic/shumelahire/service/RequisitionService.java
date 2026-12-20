@@ -86,6 +86,12 @@ public class RequisitionService {
         return requisitionRepository.findByStatus(status, pageable);
     }
 
+    /** Every requisition this Hiring Manager is assigned to — the anchor for the "mine" views
+     *  across Job Postings, Applications and Interviews, which all join off these ids. */
+    public List<Requisition> findByHiringManagerId(String hiringManagerId) {
+        return requisitionRepository.findByHiringManagerId(hiringManagerId);
+    }
+
     /**
      * Counts for the whole queue, so the list's tabs and tiles stop describing the loaded page.
      *
