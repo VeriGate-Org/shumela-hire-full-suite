@@ -30,9 +30,61 @@ public class JobPostingController {
 
     private final JobPostingService jobPostingService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.arthmatic.shumelahire.service.RequisitionPublishingService requisitionPublishingService;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.arthmatic.shumelahire.security.ActorResolver actorResolver;
+
     public JobPostingController(JobPostingService jobPostingService) {
         this.jobPostingService = jobPostingService;
     }
+
+    /**
+     * The posting an approved requisition would produce, for the read-only review screen, plus any
+     * postings already raised from it.
+     * GET /api/job-postings/from-requisition/{requisitionId}/preview
+     */
+    @GetMapping("/from-requisition/{requisitionId}/preview")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    public ResponseEntity<?> previewFromRequisition(@PathVariable String requisitionId) {
+        try {
+            return ResponseEntity.ok(requisitionPublishingService.preview(requisitionId));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(new ErrorResponse(e.getMessage()));
+        }
+    }
+
+    /**
+     * Create a posting from an approved requisition and publish it to the chosen channels.
+     * POST /api/job-postings/from-requisition  {"requisitionId": "...", "boardTypes": ["INTERNAL_PORTAL", ...]}
+     *
+     * <p>The requisition's approval stands in for the posting's own, so the roles that raise
+     * requisitions may publish here, unlike {@code /{id}/publish}. See
+     * {@code JobPostingService.publishFromRequisition}.</p>
+     */
+    @PostMapping("/from-requisition")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    public ResponseEntity<?> publishFromRequisition(org.springframework.security.core.Authentication authentication,
+                                                    @RequestBody PublishFromRequisitionRequest request) {
+        if (request == null || request.requisitionId() == null || request.requisitionId().isBlank()) {
+            return ResponseEntity.badRequest().body(new ErrorResponse("Select a requisition."));
+        }
+        String actor = actorResolver.userId(authentication).orElse(null);
+        try {
+            List<com.arthmatic.shumelahire.entity.JobBoardType> boards = request.boardTypes() == null
+                    ? List.of()
+                    : request.boardTypes().stream().map(com.arthmatic.shumelahire.entity.JobBoardType::valueOf).toList();
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(requisitionPublishingService.publish(request.requisitionId(), boards, actor));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            logger.warn("Failed to publish from requisition {}: {}", request.requisitionId(), e.getMessage());
+            return ResponseEntity.badRequest().body(new ErrorResponse(e.getMessage()));
+        }
+    }
+
+    /** Body of {@link #publishFromRequisition}. */
+    public record PublishFromRequisitionRequest(String requisitionId, List<String> boardTypes) {}
 
     /**
      * Create new job posting

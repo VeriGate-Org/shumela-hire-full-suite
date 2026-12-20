@@ -138,6 +138,106 @@ public class JobPostingService {
         return JobPostingResponse.fromEntity(savedJobPosting);
     }
     
+    // -- Raising a posting from an approved requisition ---------------------------------------
+
+    /**
+     * The posting an approved requisition produces, built but not saved.
+     *
+     * <p>Every field comes from the requisition: the posting screen shows them read-only and only
+     * the advertising channels are chosen there. Fields a requisition does not record yet
+     * (experience level, positions, deadline, requirements, benefits) take fixed defaults until the
+     * requisition captures them; experience level is read from the occupational level where one is
+     * recorded.</p>
+     */
+    public JobPosting draftFromRequisition(Requisition requisition) {
+        JobPosting posting = new JobPosting();
+        posting.setRequisitionId(requisition.getId());
+        posting.setTitle(requisition.getJobTitle());
+        posting.setDepartment(requisition.getDepartment());
+        posting.setLocation(requisition.getLocation());
+        if (requisition.getEmploymentType() != null) {
+            posting.setEmploymentType(requisition.getEmploymentType());
+        }
+        posting.setExperienceLevel(experienceLevelFor(requisition.getOccupationalLevel()));
+        posting.setDescription(requisition.getDescription());
+        posting.setSalaryMin(requisition.getSalaryMin());
+        posting.setSalaryMax(requisition.getSalaryMax());
+        posting.setPositionsAvailable(1);
+        posting.setRequiredCheckTypes(requisition.getRequiredCheckTypes());
+        posting.setEnforceCheckCompletion(requisition.getEnforceCheckCompletion());
+        return posting;
+    }
+
+    /**
+     * Occupational levels follow the Employment Equity categories. Anything unrecognised, or no
+     * level at all, is Mid-Level, the posting form's own default.
+     */
+    static ExperienceLevel experienceLevelFor(String occupationalLevel) {
+        if (occupationalLevel == null) {
+            return ExperienceLevel.MID_LEVEL;
+        }
+        String level = occupationalLevel.toLowerCase();
+        if (level.contains("top")) return ExperienceLevel.EXECUTIVE;
+        if (level.contains("senior")) return ExperienceLevel.LEAD;
+        if (level.contains("professional") || level.contains("middle")) return ExperienceLevel.SENIOR;
+        if (level.contains("semi")) return ExperienceLevel.JUNIOR;
+        if (level.contains("unskilled")) return ExperienceLevel.ENTRY_LEVEL;
+        return ExperienceLevel.MID_LEVEL;
+    }
+
+    /** The requisition a posting may be raised from: it must exist and be approved. */
+    public Requisition approvedRequisition(String requisitionId) {
+        Requisition requisition = requisitionRepository.findById(requisitionId)
+                .orElseThrow(() -> new IllegalArgumentException("Requisition not found: " + requisitionId));
+        if (requisition.getStatus() != Requisition.RequisitionStatus.APPROVED) {
+            throw new IllegalStateException(String.format(
+                    "A job posting can only be raised from an approved requisition; '%s' is %s.",
+                    requisition.getJobTitle(), requisition.getStatus()));
+        }
+        return requisition;
+    }
+
+    /** Postings already raised from this requisition, so the screen can warn before a duplicate. */
+    @Transactional(readOnly = true)
+    public List<JobPostingResponse> postingsForRequisition(String requisitionId) {
+        return jobPostingRepository.findByRequisitionIdIn(List.of(requisitionId)).stream()
+                .map(JobPostingResponse::fromEntity)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Create a posting from an approved requisition and publish it in one step.
+     *
+     * <p>The requisition's approval is the posting's approval: the requisition already went through
+     * HR (and, above the threshold, executive) approval for exactly this role and band, and the
+     * posting carries nothing the requisition did not. The posting is stored as approved by the
+     * publisher with a note naming the requisition, and both events are audited, so the trail shows
+     * where the authority came from. Publishing then runs the ordinary path, which re-checks the
+     * requisition.</p>
+     */
+    public JobPostingResponse publishFromRequisition(String requisitionId, boolean channelInternal,
+                                                     boolean channelExternal, String actorUserId) {
+        Requisition requisition = approvedRequisition(requisitionId);
+
+        JobPosting posting = draftFromRequisition(requisition);
+        posting.setSlug(generateSlug(posting.getTitle()));
+        posting.setCreatedBy(actorUserId);
+        posting.setStatus(JobPostingStatus.APPROVED);
+        posting.setApprovedBy(actorUserId);
+        posting.setApprovedAt(LocalDateTime.now());
+        posting.setApprovalNotes(String.format("Approved through requisition '%s' (%s)%s",
+                requisition.getJobTitle(), requisition.getId(),
+                requisition.getApprovedAt() != null ? ", approved " + requisition.getApprovedAt().toLocalDate() : ""));
+        JobPosting saved = jobPostingRepository.save(posting);
+
+        auditLogService.logUserAction(actorUserId, "JOB_POSTING_CREATED", "JOB_POSTING", saved.getId(),
+                saved.getTitle() + " (ID: " + saved.getId() + ") from requisition " + requisition.getId());
+        auditLogService.logUserAction(actorUserId, "JOB_POSTING_APPROVED", "JOB_POSTING", saved.getId(),
+                saved.getTitle() + " (ID: " + saved.getId() + "): " + saved.getApprovalNotes());
+
+        return publishJobPosting(saved.getId(), actorUserId, channelInternal, channelExternal);
+    }
+
     /**
      * Update an existing job posting
      */
