@@ -86,6 +86,13 @@ function formatDate(value?: string): string | undefined {
   return date.toLocaleDateString('en-ZA', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
+/** A measured duration, not an estimate — see the note on `timeline` above. */
+function formatDuration(hours: number): string {
+  if (hours < 24) return hours === 1 ? '1 hour' : `${hours} hours`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? '1 day' : `${days} days`;
+}
+
 export default function ApplicationDetailPage() {
   // Static export: this page is pre-rendered once at build time with a placeholder id ("_" — see
   // generateStaticParams in page.tsx and the CloudFront "/applications/*" rewrite). useParams()
@@ -115,6 +122,9 @@ export default function ApplicationDetailPage() {
   const maySeeOffers = user?.role != null && OFFER_ROLES.includes(user.role);
   const [timeline, setTimeline] = useState<Array<{
     fromStage?: string; toStage?: string; createdAt?: string; performedBy?: string; reason?: string;
+    /** Register #63/#74 — only present for transitions recorded from 20 Dec 2026 onward; there is
+     *  no backfill, so older rows and the very first transition (no fromStage) have none. */
+    durationInPreviousStageHours?: number;
   }>>([]);
 
   useEffect(() => {
@@ -180,14 +190,20 @@ export default function ApplicationDetailPage() {
         if (cancelled) return;
         const rows = Array.isArray(data) ? data : data?.content ?? [];
         setTimeline(
-          rows.map((t: Record<string, string>) => ({
-            fromStage: t.fromStage,
-            toStage: t.toStage,
-            createdAt: t.createdAt || t.transitionDate,
+          rows.map((t: Record<string, unknown>) => ({
+            fromStage: t.fromStage as string | undefined,
+            toStage: t.toStage as string | undefined,
+            createdAt: (t.createdAt as string | undefined) || (t.transitionDate as string | undefined),
             // Prefer the name. performedBy holds a user id, and putting that on screen is how a
             // UUID ends up where a person's name belongs.
-            performedBy: t.performedByName || undefined,
-            reason: t.reason || t.notes || undefined,
+            performedBy: (t.performedByName as string | undefined) || undefined,
+            reason: (t.reason as string | undefined) || (t.notes as string | undefined) || undefined,
+            // Real for transitions recorded from 20 Dec 2026 onward (register #63/#74) — absent on
+            // older rows and on the first transition, which has no previous stage to measure.
+            durationInPreviousStageHours:
+              typeof t.durationInPreviousStageHours === 'number'
+                ? t.durationInPreviousStageHours
+                : undefined,
           })),
         );
       })
@@ -380,9 +396,10 @@ export default function ApplicationDetailPage() {
           stages={buildRail(application)}
           footnote={
             <>
-              Position only. <b className="font-bold text-foreground">Time spent at each stage is
-              not shown</b> — an application records its submission date and nothing per transition,
-              so any per-stage duration would be an estimate presented as a measurement.
+              Position only — <b className="font-bold text-foreground">see Activity below for how
+              long each stage took.</b> Duration there is a real measurement, not an estimate, but
+              only for stage changes recorded from 20 Dec 2026 onward; there is no backfill, so
+              earlier history has none.
             </>
           }
         />
@@ -595,6 +612,12 @@ export default function ApplicationDetailPage() {
                           </p>
                           {event.reason && (
                             <p className="mt-0.5 text-xs text-muted-foreground">{event.reason}</p>
+                          )}
+                          {typeof event.durationInPreviousStageHours === 'number' && event.fromStage && (
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              {formatDuration(event.durationInPreviousStageHours)} in{' '}
+                              {getEnumLabel('pipelineStage', event.fromStage)}
+                            </p>
                           )}
                           {event.createdAt && (
                             <time className="mt-0.5 block text-[0.625rem] tabular-nums text-muted-foreground">

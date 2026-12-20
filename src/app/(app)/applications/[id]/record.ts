@@ -7,14 +7,20 @@ import { Stage } from '@/components/record/StageRail';
  * layout. Same arrangement as the requisition record.
  *
  * <p><b>What is deliberately absent here.</b> The design carried a dwell figure under each stage
- * ("11 days here") and an actor against each decision ("Kagiso Molefe · 9 Aug"). Neither can be
- * sourced. An application records `submittedAt` and nothing else per transition: `interviewedAt`,
- * `offerExtendedAt` and `responseDeadline` are declared, persisted, exposed and never written by
- * any service, and the notes fields are free text with no author. The audit log that would carry
- * both is written through `logUserAction`, which takes no entity id — so the history exists in a
- * form nothing can query for a given application — and records the applicant as the acting user,
- * so where it can be read it says each candidate screened themselves. Estimating either would be
- * inventing a fact about a person's work.
+ * ("11 days here") and an actor against each decision ("Kagiso Molefe · 9 Aug"). The actor still
+ * cannot be sourced: the audit log that would carry it is written through `logUserAction`, which
+ * takes no entity id — so the history exists in a form nothing can query for a given application —
+ * and records the applicant as the acting user, so where it can be read it says each candidate
+ * screened themselves. Estimating it would be inventing a fact about a person's work.
+ *
+ * <p><b>Corrected 20 Dec 2026 (register #63/#74):</b> the dwell figure is no longer unsourceable.
+ * `ApplicationService.updateApplicationStatus` now writes a `PipelineTransition` row with a real
+ * `durationInPreviousStageHours` whenever the stage genuinely moves. It still isn't shown on this
+ * rail — a stage pill marks position, not history, and conflating the two would make a candidate
+ * who re-enters a stage read as having spent the whole span there — so duration is rendered per
+ * transition in the Activity panel instead (`ClientPage.tsx`), sourced from `timeline`. There is no
+ * backfill: any transition before 20 Dec 2026 has no duration, which the Activity panel states
+ * plainly rather than estimating one.
  */
 
 export interface ApplicationRecord {
