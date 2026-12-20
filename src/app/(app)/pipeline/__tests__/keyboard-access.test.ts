@@ -42,7 +42,15 @@ describe('the pipeline board can be driven from the keyboard', () => {
     // Every `opacity-0 group-hover:opacity-100` has to pair with a focus reveal, or a focusable
     // child of that element becomes invisible while focused. Tailwind orders these classes freely,
     // so the match is on the pair being present in one class string, not on their order.
-    const hoverReveals = (BOARD.match(/className=["'`][^'"`]*group-hover:opacity-100[^'"`]*/g) ?? [])
+    //
+    // Matches any quoted string containing the pattern, not only a className attribute's own
+    // literal value — the selection checkbox's reveal is a ternary branch inside a template
+    // literal (`className={\`... ${selected ? 'opacity-100' : 'opacity-0 ... group-hover:opacity-100'}\`}`),
+    // which a `className=["'\`]`-anchored match would not see at all. Anchoring to the attribute
+    // is how a real, still-present hover-reveal on that checkbox went unchecked by this test for a
+    // while — it only happened not to matter because a different, now-removed span elsewhere in
+    // this file also matched the narrower pattern and kept the self-check below passing.
+    const hoverReveals = (BOARD.match(/['"`][^'"`]*group-hover:opacity-100[^'"`]*['"`]/g) ?? [])
       .filter((cls) => /\bopacity-0\b/.test(cls));
 
     expect(hoverReveals.length).toBeGreaterThan(0); // guard against the regex silently going stale
@@ -78,19 +86,5 @@ describe('the pipeline board can be driven from the keyboard', () => {
     expect(PAGE).toContain('role="region"');
     expect(PAGE).toContain('role="list"');
     expect(CARD).toContain('role="listitem"');
-  });
-
-  it('keeps the quickAction hover-reveal as a literal string, not a computed class', () => {
-    // The first test in this file matches opacity-0/group-hover:opacity-100 pairs as literal
-    // className strings. quickActionActive's "stays visible once active" branch is a second,
-    // separately-rendered <span> rather than a ternary inside one className, specifically so that
-    // match keeps finding this one. If this ever collapses back into a single dynamic className,
-    // the first test's self-check (hoverReveals.length > 0) would go on passing for the wrong
-    // reason — passing because nothing matched anything, not because the pattern is correctly
-    // paired — so it is named here explicitly instead of relying on that to notice.
-    expect(CARD).toContain('opacity-100 transition-opacity');
-    expect(CARD).toContain(
-      'opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100',
-    );
   });
 });

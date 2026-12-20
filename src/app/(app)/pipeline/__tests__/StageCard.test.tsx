@@ -16,24 +16,22 @@ const baseProps = {
 };
 
 /**
- * Whether a candidate is already shortlisted used to be visible only mid-hover, same as the
- * control that sets it — so there was no way to tell, at a glance, which cards already carried
- * that decision. quickActionActive fixes that the same way `selected` already keeps the checkbox
- * visible.
+ * The shortlist quick action used to be hover/focus-only, which hid whether a candidate was
+ * already shortlisted exactly as much as whether they were not — there was no way to tell which
+ * cards already carried that decision without hovering each one in turn. It is rendered plainly
+ * now; `ShortlistButton` itself already tells the two states apart by colour (muted vs. green),
+ * not by whether it is visible at all.
  */
-describe('StageCard quick action visibility', () => {
-  it('is hidden pre-hover when the candidate is not yet shortlisted', () => {
-    render(<StageCard {...baseProps} quickAction={<span>Shortlist</span>} quickActionActive={false} />);
+describe('StageCard quick action', () => {
+  it('renders without needing hover or focus', () => {
+    render(<StageCard {...baseProps} quickAction={<span>Shortlist</span>} />);
 
-    const wrapper = screen.getByText('Shortlist').parentElement;
-    expect(wrapper?.className).toContain('opacity-0');
+    expect(screen.getByText('Shortlist')).toBeVisible();
   });
 
-  it('stays fully visible once the candidate is already shortlisted', () => {
-    render(<StageCard {...baseProps} quickAction={<span>Shortlist</span>} quickActionActive />);
+  it('renders nothing extra in the footer when there is no quick action for this card', () => {
+    render(<StageCard {...baseProps} />);
 
-    const wrapper = screen.getByText('Shortlist').parentElement;
-    expect(wrapper?.className).toContain('opacity-100');
-    expect(wrapper?.className).not.toContain('opacity-0');
+    expect(screen.queryByText('Shortlist')).not.toBeInTheDocument();
   });
 });

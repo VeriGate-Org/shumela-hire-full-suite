@@ -30,15 +30,14 @@ export interface StageCardProps {
   selected: boolean;
   onOpen: () => void;
   onToggleSelect: (checked: boolean) => void;
-  /** Rendered in the footer, revealed on hover. Usually the shortlist control. */
-  quickAction?: ReactNode;
   /**
-   * Keeps `quickAction` visible even without hover or focus — the same reasoning as `selected` for
-   * the checkbox below. Without it, whether a candidate is already shortlisted was only ever
-   * visible mid-hover, so there was no way to tell at a glance which cards already carried that
-   * decision.
+   * Rendered in the footer, always visible. Usually the shortlist control, which already carries
+   * its own not-yet/already-shortlisted styling (muted vs. green) — that is how state is told
+   * apart here, not visibility. It used to be hover/focus-only, which hid an already-shortlisted
+   * candidate's own indicator exactly as much as one who was not, so there was no way to tell
+   * which cards already carried that decision without hovering each one in turn.
    */
-  quickActionActive?: boolean;
+  quickAction?: ReactNode;
   /** Checks only: one dot per required check. */
   checkDots?: { clear: number; total: number } | null;
 }
@@ -55,7 +54,6 @@ export default function StageCard({
   onOpen,
   onToggleSelect,
   quickAction,
-  quickActionActive = false,
   checkDots,
 }: StageCardProps) {
   return (
@@ -130,20 +128,7 @@ export default function StageCard({
               ★{rating}
             </span>
           )}
-          {/* Stays fully visible once quickActionActive — otherwise an already-shortlisted
-              candidate's own indicator was just as hidden as the un-shortlisted one, and the only
-              way to tell them apart was to hover every card in turn. Two literal spans, not a
-              computed className: __tests__/keyboard-access.test.ts greps this file's source text
-              for the hover-reveal pattern, and a dynamic class would stop matching it. */}
-          {quickAction && (
-            quickActionActive ? (
-              <span className="opacity-100 transition-opacity">{quickAction}</span>
-            ) : (
-              <span className="opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-                {quickAction}
-              </span>
-            )
-          )}
+          {quickAction}
         </div>
       </div>
     </div>
