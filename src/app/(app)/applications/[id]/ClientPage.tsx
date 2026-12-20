@@ -399,7 +399,7 @@ export default function ApplicationDetailPage() {
               Position only — <b className="font-bold text-foreground">see Activity below for how
               long each stage took.</b> Duration there is a real measurement, not an estimate, but
               only for stage changes recorded from 20 Dec 2026 onward; there is no backfill, so
-              earlier history won't have one.
+              earlier history has none.
             </>
           }
         />
