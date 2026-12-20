@@ -51,7 +51,7 @@ interface VerificationRequirementsPanelProps {
   /** Raw value off the requisition — the API stores this as a JSON array in a string column. */
   requiredCheckTypes?: string | string[] | null;
   enforceCheckCompletion?: boolean | null;
-  /** Only ADMIN and HR_MANAGER may change this; everyone else sees what the rule is. */
+  /** ADMIN and HR_MANAGER, or a RECRUITER while the requisition is a DRAFT; everyone else sees what the rule is. */
   canEdit: boolean;
   updatedBy: string;
   onSaved?: (next: { enforceCheckCompletion: boolean; requiredCheckTypes: string[] }) => void;

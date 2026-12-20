@@ -14,6 +14,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -41,7 +42,7 @@ public class RequisitionController {
     private com.arthmatic.shumelahire.security.ActorResolver actorResolver;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<Page<Requisition>> list(
             @RequestParam(required = false) String status,
             @PageableDefault(size = 20, sort = "createdAt") Pageable pageable) {
@@ -58,7 +59,7 @@ public class RequisitionController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<Requisition> getById(@PathVariable String id) {
         return requisitionService.findById(id)
                 .map(ResponseEntity::ok)
@@ -77,7 +78,7 @@ public class RequisitionController {
      * the more specific pattern first regardless, but the ordering makes that obvious to a reader.
      */
     @GetMapping("/summary")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<RequisitionSummaryResponse> summary() {
         return ResponseEntity.ok(requisitionService.summary());
     }
@@ -88,7 +89,7 @@ public class RequisitionController {
      * ordering makes that obvious to a reader.
      */
     @GetMapping("/kpi-summary")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<com.arthmatic.shumelahire.dto.TimeToHireKpiSummaryResponse> kpiSummary() {
         return ResponseEntity.ok(timeToHireKpiService.summary());
     }
@@ -102,7 +103,7 @@ public class RequisitionController {
      * than stored, so it stays correct if the band or the configured threshold changes.
      */
     @GetMapping("/{id}/routing")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<RequisitionRoutingResponse> getRouting(@PathVariable String id) {
         return requisitionService.findById(id)
                 .map(requisition -> ResponseEntity.ok(RequisitionRoutingResponse.of(
@@ -115,14 +116,14 @@ public class RequisitionController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<Requisition> create(Authentication authentication, @RequestBody Requisition requisition) {
         actorResolver.userId(authentication).ifPresent(requisition::setCreatedBy);
         return ResponseEntity.ok(requisitionService.create(requisition));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<Requisition> update(Authentication authentication, @PathVariable String id,
                                               @RequestBody Requisition requisition) {
         return ResponseEntity.ok(requisitionService.update(
@@ -135,15 +136,22 @@ public class RequisitionController {
      * PUT /api/requisitions/{id}/verification-requirements
      *
      * <p>Separate from the general update because that one is closed once a requisition leaves
-     * DRAFT. Restricted to ADMIN and HR_MANAGER: this is the control itself, not the requisition — a
-     * recruiter who is blocked by it must not be able to switch it off.</p>
+     * DRAFT. ADMIN and HR_MANAGER may change it at any status. A RECRUITER raises the requisition and
+     * sets its requirements while drafting it, but only while it is in DRAFT: after that this is the
+     * control itself, not the requisition, and a recruiter who is blocked by it must not be able to
+     * switch it off.</p>
      */
     @PutMapping("/{id}/verification-requirements")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
-    public ResponseEntity<?> updateVerificationRequirements(@PathVariable String id,
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    public ResponseEntity<?> updateVerificationRequirements(Authentication authentication, @PathVariable String id,
             @RequestBody VerificationRequirementsRequest request, @RequestParam String updatedBy) {
+        boolean draftOnly = authentication.getAuthorities().stream()
+                .map(org.springframework.security.core.GrantedAuthority::getAuthority)
+                .noneMatch(a -> a.equals("ROLE_ADMIN") || a.equals("ROLE_HR_MANAGER"));
         try {
-            return ResponseEntity.ok(requisitionService.updateVerificationRequirements(id, request, updatedBy));
+            return ResponseEntity.ok(requisitionService.updateVerificationRequirements(id, request, updatedBy, draftOnly));
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
@@ -151,7 +159,7 @@ public class RequisitionController {
 
     /** Attach a job profile document to the requisition. One file per requisition. */
     @PostMapping("/{id}/job-profile")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<?> attachJobProfile(Authentication authentication, @PathVariable String id,
                                               @RequestParam("file") MultipartFile file) {
         try {
@@ -167,7 +175,7 @@ public class RequisitionController {
 
     /** A signed URL to download the attached job profile document. */
     @GetMapping("/{id}/job-profile")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<?> getJobProfile(@PathVariable String id) {
         try {
             String url = requisitionService.getJobProfileDownloadUrl(id);
@@ -187,7 +195,7 @@ public class RequisitionController {
     }
 
     @PostMapping("/{id}/submit")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<Requisition> submit(Authentication authentication, @PathVariable String id) {
         return ResponseEntity.ok(requisitionService.submit(
                 id, actorResolver.userId(authentication).orElse(null), actorResolver.userName(authentication)));
@@ -198,7 +206,7 @@ public class RequisitionController {
      * (Phase 1): there is no automatic derivation from job postings/accepted offers yet.
      */
     @PostMapping("/{id}/mark-filled")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<?> markFilled(Authentication authentication, @PathVariable String id) {
         try {
             return ResponseEntity.ok(requisitionService.markFilled(
@@ -231,7 +239,7 @@ public class RequisitionController {
      * register item #41. POST /api/requisitions/{id}/resend
      */
     @PostMapping("/{id}/resend")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<Requisition> resend(Authentication authentication, @PathVariable String id) {
         return ResponseEntity.ok(requisitionService.resendApprovalNotification(
                 id, actorResolver.userId(authentication).orElse(null), actorResolver.userName(authentication)));
@@ -242,7 +250,7 @@ public class RequisitionController {
      * forward may target. GET /api/requisitions/{id}/eligible-approvers
      */
     @GetMapping("/{id}/eligible-approvers")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<List<EligibleApproverResponse>> eligibleApprovers(@PathVariable String id) {
         return ResponseEntity.ok(requisitionService.eligibleApprovers(id).stream()
                 .map(EligibleApproverResponse::of)
@@ -266,7 +274,7 @@ public class RequisitionController {
      * /api/requisitions/{id}/forward
      */
     @PostMapping("/{id}/forward")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
     public ResponseEntity<?> forward(Authentication authentication, @PathVariable String id,
                                       @RequestBody ForwardApprovalRequest body) {
         try {

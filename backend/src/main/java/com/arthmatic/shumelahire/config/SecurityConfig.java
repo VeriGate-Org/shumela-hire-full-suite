@@ -144,7 +144,9 @@ public class SecurityConfig {
                 // Requisition endpoints
                 .requestMatchers(new AntPathRequestMatcher("/api/requisitions/*/approve")).hasAnyRole("ADMIN", "HR_MANAGER", "EXECUTIVE")
                 .requestMatchers(new AntPathRequestMatcher("/api/requisitions/*/reject")).hasAnyRole("ADMIN", "HR_MANAGER", "EXECUTIVE")
-                .requestMatchers(new AntPathRequestMatcher("/api/requisitions/**")).hasAnyRole("ADMIN", "HR_MANAGER", "HIRING_MANAGER", "EXECUTIVE")
+                // RECRUITER raises and progresses requisitions; the method-level @PreAuthorize on
+                // RequisitionController narrows delete and verification-requirements further.
+                .requestMatchers(new AntPathRequestMatcher("/api/requisitions/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "EXECUTIVE")
 
                 // Job profile library endpoints
                 .requestMatchers(new AntPathRequestMatcher("/api/job-profiles/*/archive")).hasAnyRole("ADMIN", "HR_MANAGER")

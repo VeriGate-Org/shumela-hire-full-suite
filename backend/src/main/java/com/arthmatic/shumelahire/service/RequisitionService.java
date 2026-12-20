@@ -113,6 +113,7 @@ public class RequisitionService {
         requisition.setDescription(htmlSanitizerService.sanitize(requisition.getDescription()));
         requisition.setJustification(htmlSanitizerService.sanitize(requisition.getJustification()));
         requisition.setAssignedRecruiterIds(validateAndNormaliseRecruiterIds(requisition.getAssignedRecruiterIds()));
+        validateVerificationRequirementsOnCreate(requisition);
         Requisition saved = requisitionRepository.save(requisition);
 
         audit(saved.getCreatedBy(), "REQUISITION_CREATED", saved.getId(),
@@ -164,6 +165,10 @@ public class RequisitionService {
         addChange(changes, "parallel approval", existing.getParallelApproval(), updated.getParallelApproval());
         addChange(changes, "time-to-hire target (working days)",
                 existing.getTimeToHireTargetWorkingDays(), updated.getTimeToHireTargetWorkingDays());
+        // The form's Verification step used to be dropped here: only create() stored it, so a draft
+        // edited through the form silently kept its old requirements. Validated before any field is
+        // written, so a bad code refuses the whole edit.
+        changes.addAll(applyDraftVerificationRequirements(existing, updated));
 
         existing.setJobTitle(updated.getJobTitle());
         existing.setDepartment(updated.getDepartment());
@@ -250,8 +255,28 @@ public class RequisitionService {
      */
     public Requisition updateVerificationRequirements(String id, VerificationRequirementsRequest request,
                                                        String updatedBy) {
+        return updateVerificationRequirements(id, request, updatedBy, false);
+    }
+
+    /**
+     * As {@link #updateVerificationRequirements(String, VerificationRequirementsRequest, String)},
+     * optionally confined to a requisition that is still in DRAFT.
+     *
+     * <p>A recruiter raises the requisition and so sets its verification requirements while drafting
+     * it. Once it is submitted the requirement is a control on the recruiter's own pipeline, and
+     * only ADMIN/HR_MANAGER may change it: a recruiter held up by a check must not be able to
+     * switch it off. The controller passes {@code draftOnly} for every caller outside those roles.</p>
+     */
+    public Requisition updateVerificationRequirements(String id, VerificationRequirementsRequest request,
+                                                       String updatedBy, boolean draftOnly) {
         Requisition requisition = requisitionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Requisition not found: " + id));
+
+        if (draftOnly && requisition.getStatus() != RequisitionStatus.DRAFT) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Verification requirements can only be changed by HR once a requisition has been submitted "
+                            + "(current status: " + requisition.getStatus() + ")");
+        }
 
         List<String> requested = request.getRequiredCheckTypes() == null
                 ? List.of()
@@ -305,6 +330,86 @@ public class RequisitionService {
      * nothing is refused — an absent provider must not stop a requisition being configured for the
      * day it is present.</p>
      */
+    /**
+     * The create form carries a Verification step, so a requisition can arrive with its requirements
+     * already set. Hold them to the same rules as
+     * {@link #updateVerificationRequirements(String, VerificationRequirementsRequest, String)}.
+     */
+    private void validateVerificationRequirementsOnCreate(Requisition requisition) {
+        List<String> requested = parseCheckTypes(requisition.getRequiredCheckTypes());
+        validateCheckTypes(requested, Boolean.TRUE.equals(requisition.getEnforceCheckCompletion()));
+        if (!requested.isEmpty()) {
+            requisition.setRequiredCheckTypes(writeCheckTypes(requested));
+        }
+    }
+
+    /**
+     * The form's Verification step on a DRAFT edit. Applied only when the request carries the
+     * fields, so a caller that does not send them leaves the stored requirements alone. Returns the
+     * audit lines for what changed.
+     */
+    private List<String> applyDraftVerificationRequirements(Requisition existing, Requisition updated) {
+        if (updated.getRequiredCheckTypes() == null && updated.getEnforceCheckCompletion() == null) {
+            return List.of();
+        }
+        List<String> before = parseCheckTypes(existing.getRequiredCheckTypes());
+        boolean enforceBefore = Boolean.TRUE.equals(existing.getEnforceCheckCompletion());
+
+        List<String> after = updated.getRequiredCheckTypes() != null
+                ? parseCheckTypes(updated.getRequiredCheckTypes()) : before;
+        boolean enforceAfter = updated.getEnforceCheckCompletion() != null
+                ? updated.getEnforceCheckCompletion() : enforceBefore;
+        validateCheckTypes(after, enforceAfter);
+
+        List<String> changes = new ArrayList<>();
+        if (!before.equals(after)) {
+            changes.add("required checks: " + before + " -> " + after);
+            existing.setRequiredCheckTypes(writeCheckTypes(after));
+        }
+        if (enforceBefore != enforceAfter) {
+            changes.add("check enforcement: " + (enforceBefore ? "on" : "off") + " -> " + (enforceAfter ? "on" : "off"));
+            existing.setEnforceCheckCompletion(enforceAfter);
+        }
+        return changes;
+    }
+
+    /** The stored JSON list of check codes, de-duplicated in order; empty when unset. */
+    private List<String> parseCheckTypes(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        try {
+            return new ArrayList<>(new LinkedHashSet<>(List.of(objectMapper.readValue(raw, String[].class))));
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Required check types must be a JSON list of check codes");
+        }
+    }
+
+    private String writeCheckTypes(List<String> codes) {
+        try {
+            return objectMapper.writeValueAsString(codes);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Could not store the verification requirements", e);
+        }
+    }
+
+    /**
+     * An unknown code would block every candidate for ever, and enforcement with nothing to check
+     * implies a control that is not there.
+     */
+    private void validateCheckTypes(List<String> requested, boolean enforce) {
+        List<String> unknown = rejectUnknownCheckTypes(requested);
+        if (!unknown.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Unknown verification check type(s): " + String.join(", ", unknown));
+        }
+        if (enforce && requested.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Select at least one check to require before enforcing completion, "
+                    + "otherwise the rule would block nobody and imply a control that is not there.");
+        }
+    }
+
     private List<String> rejectUnknownCheckTypes(List<String> requested) {
         if (requested.isEmpty()) {
             return List.of();
