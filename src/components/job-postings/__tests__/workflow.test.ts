@@ -4,6 +4,7 @@ import {
   JobPostingRecord,
   RAIL,
   buildStages,
+  auditNote,
   checkTypes,
   dwell,
   humanise,
@@ -11,7 +12,8 @@ import {
   railFootnote,
 } from '../workflow';
 
-const NOW = new Date('2026-08-24T09:00:00').getTime();
+// UTC, like every timestamp the API sends (see serverTime.ts).
+const NOW = new Date('2026-08-24T09:00:00Z').getTime();
 
 const posting = (over: Partial<JobPostingRecord> = {}): JobPostingRecord => ({
   id: 'p1',
@@ -239,5 +241,35 @@ describe('the route can survive a refresh', () => {
     expect(stack).toContain('["/job-postings/*"]');
     // /job-postings/new is a real static page and must not be rewritten to the shell.
     expect(stack).toContain("uri === '/job-postings/new'");
+  });
+});
+
+describe('checkTypes reads the stored JSON array', () => {
+  it('returns the codes without brackets or quotes', () => {
+    expect(checkTypes(posting({ requiredCheckTypes: '["ID_VERIFICATION","CRIMINAL_CHECK"]' })))
+      .toEqual(['ID_VERIFICATION', 'CRIMINAL_CHECK']);
+    expect(checkTypes(posting({ requiredCheckTypes: '[]' }))).toEqual([]);
+    expect(checkTypes(posting({ requiredCheckTypes: '[broken' }))).toEqual([]);
+  });
+});
+
+describe('auditNote', () => {
+  it('drops the repeated title and id', () => {
+    expect(auditNote('Senior Human Capital Business Partner (ID: 9f9fd555-e762-49a2-a435-b50cbefce110)')).toBeUndefined();
+  });
+
+  it('keeps the remark, without raw ids', () => {
+    expect(auditNote(
+      "Senior HCBP (ID: 9f9fd555-e762-49a2-a435-b50cbefce110): Approved through requisition 'Senior HCBP' (db2fad0e-be14-4def-974c-dc1c26cff884), approved 2026-12-20",
+    )).toBe("Approved through requisition 'Senior HCBP', approved 2026-12-20");
+    expect(auditNote('Senior HCBP (ID: 9f9fd555-e762-49a2-a435-b50cbefce110) from requisition db2fad0e-be14-4def-974c-dc1c26cff884'))
+      .toBe('From requisition');
+    expect(auditNote("Senior HCBP (ID: 9f9fd555-e762-49a2-a435-b50cbefce110) from requisition 'Senior HCBP'"))
+      .toBe("From requisition 'Senior HCBP'");
+  });
+
+  it('leaves free text alone', () => {
+    expect(auditNote('Closed early: role filled internally')).toBe('Closed early: role filled internally');
+    expect(auditNote(undefined)).toBeUndefined();
   });
 });
