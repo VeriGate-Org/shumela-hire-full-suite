@@ -36,15 +36,20 @@ export interface ApplicationRecord {
   allowedTransitions?: string[];
 }
 
-/** The five stages a candidacy passes through, and the statuses that sit in each. */
+/**
+ * The stages a candidacy passes through, and the statuses that sit in each.
+ *
+ * <p>Checks is its own stage, not folded into Interview: the Pipeline board already separates
+ * Reference/Background Check into its own "Checks" group (`STAGE_GROUPS` in the pipeline page),
+ * and the backend's own `StatusStageAlignment` agrees — only this rail disagreed, which meant a
+ * candidacy starting its reference check looked stuck on "Interview" here while the board had
+ * already moved it on.
+ */
 export const RAIL: { key: string; label: string; statuses: string[] }[] = [
   { key: 'applied', label: 'Applied', statuses: ['SUBMITTED'] },
   { key: 'screening', label: 'Screening', statuses: ['SCREENING'] },
-  {
-    key: 'interview',
-    label: 'Interview',
-    statuses: ['INTERVIEW_SCHEDULED', 'INTERVIEW_COMPLETED', 'REFERENCE_CHECK'],
-  },
+  { key: 'interview', label: 'Interview', statuses: ['INTERVIEW_SCHEDULED', 'INTERVIEW_COMPLETED'] },
+  { key: 'checks', label: 'Checks', statuses: ['REFERENCE_CHECK'] },
   { key: 'offer', label: 'Offer', statuses: ['OFFER_PENDING', 'OFFERED', 'OFFER_ACCEPTED'] },
   { key: 'hired', label: 'Hired', statuses: ['HIRED'] },
 ];
@@ -117,13 +122,21 @@ function currentStageIndex(status: string): number {
  *
  * <p>Read off what each stage produced, because the terminal status itself says only that it
  * ended, never where. Interview feedback means an interview happened; screening notes mean
- * screening did. Absent both, it ended at Applied.
+ * screening did. Absent both, it ended at Applied. Resolved by stage key rather than a hardcoded
+ * index, so adding or reordering a stage in {@link RAIL} can't silently point this at the wrong
+ * one — there is no separate evidence field for Checks, so a stop there still reads as "Interview",
+ * the same way it did before Checks existed as its own stage.
  */
 function lastEvidencedStage(record: ApplicationRecord): number {
-  if (isPresent(record.offerDetails)) return 3;
-  if (isPresent(record.interviewFeedback)) return 2;
-  if (isPresent(record.screeningNotes)) return 1;
-  return 0;
+  if (isPresent(record.offerDetails)) return railIndex('offer');
+  if (isPresent(record.interviewFeedback)) return railIndex('interview');
+  if (isPresent(record.screeningNotes)) return railIndex('screening');
+  return railIndex('applied');
+}
+
+function railIndex(key: string): number {
+  const index = RAIL.findIndex((stage) => stage.key === key);
+  return index < 0 ? 0 : index;
 }
 
 function endedLabel(status: string): string {

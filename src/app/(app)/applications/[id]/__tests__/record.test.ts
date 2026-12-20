@@ -26,11 +26,12 @@ function record(overrides: Partial<ApplicationRecord> = {}): ApplicationRecord {
 
 describe('stagePosition', () => {
   it('places a live application in the chain', () => {
-    expect(stagePosition('SUBMITTED')).toEqual({ index: 1, total: 5 });
-    expect(stagePosition('SCREENING')).toEqual({ index: 2, total: 5 });
-    expect(stagePosition('INTERVIEW_COMPLETED')).toEqual({ index: 3, total: 5 });
-    expect(stagePosition('OFFERED')).toEqual({ index: 4, total: 5 });
-    expect(stagePosition('HIRED')).toEqual({ index: 5, total: 5 });
+    expect(stagePosition('SUBMITTED')).toEqual({ index: 1, total: 6 });
+    expect(stagePosition('SCREENING')).toEqual({ index: 2, total: 6 });
+    expect(stagePosition('INTERVIEW_COMPLETED')).toEqual({ index: 3, total: 6 });
+    expect(stagePosition('REFERENCE_CHECK')).toEqual({ index: 4, total: 6 });
+    expect(stagePosition('OFFERED')).toEqual({ index: 5, total: 6 });
+    expect(stagePosition('HIRED')).toEqual({ index: 6, total: 6 });
   });
 
   it('gives an ended candidacy no position at all', () => {
@@ -48,7 +49,37 @@ describe('stagePosition', () => {
 describe('buildRail', () => {
   it('marks everything before the current stage done and everything after it to come', () => {
     const rail = buildRail(record({ status: 'INTERVIEW_SCHEDULED' }));
-    expect(rail.map((stage) => stage.state)).toEqual(['done', 'done', 'current', 'todo', 'todo']);
+    expect(rail.map((stage) => stage.state)).toEqual([
+      'done',
+      'done',
+      'current',
+      'todo',
+      'todo',
+      'todo',
+    ]);
+  });
+
+  it('gives Checks its own stage, distinct from Interview', () => {
+    // The rail used to fold REFERENCE_CHECK into the Interview bucket, so starting a reference
+    // check looked like no progress at all here even though the Pipeline board had already moved
+    // the candidacy into its own "Checks" group.
+    const rail = buildRail(record({ status: 'REFERENCE_CHECK' }));
+    expect(rail.map((stage) => stage.name)).toEqual([
+      'Applied',
+      'Screening',
+      'Interview',
+      'Checks',
+      'Offer',
+      'Hired',
+    ]);
+    expect(rail.map((stage) => stage.state)).toEqual([
+      'done',
+      'done',
+      'done',
+      'current',
+      'todo',
+      'todo',
+    ]);
   });
 
   it('never carries a dwell figure or an actor on a live stage', () => {
@@ -63,7 +94,14 @@ describe('buildRail', () => {
     const rail = buildRail(
       record({ status: 'REJECTED', screeningNotes: 'Does not hold the required Honours.' }),
     );
-    expect(rail.map((stage) => stage.state)).toEqual(['done', 'stopped', 'todo', 'todo', 'todo']);
+    expect(rail.map((stage) => stage.state)).toEqual([
+      'done',
+      'stopped',
+      'todo',
+      'todo',
+      'todo',
+      'todo',
+    ]);
     expect(rail[1].actor).toBe('Rejected here');
   });
 
@@ -76,7 +114,14 @@ describe('buildRail', () => {
     const rail = buildRail(
       record({ status: 'REJECTED', screeningNotes: 'Advancing.', interviewFeedback: 'Not a fit.' }),
     );
-    expect(rail.map((stage) => stage.state)).toEqual(['done', 'done', 'stopped', 'todo', 'todo']);
+    expect(rail.map((stage) => stage.state)).toEqual([
+      'done',
+      'done',
+      'stopped',
+      'todo',
+      'todo',
+      'todo',
+    ]);
   });
 
   it('says a stage was not reached rather than leaving it blank', () => {
