@@ -500,6 +500,19 @@ public class DynamoJobPostingRepository extends DynamoRepository<JobPostingItem,
         return jp;
     }
 
+    /**
+     * A new posting's id is generated in {@link #toItem}; hand it back to the caller. Without this
+     * save() returned the posting with a null id, so anything that saved and then acted on the
+     * posting (publishing from a requisition, for one) failed with "Job posting not found: null".
+     */
+    @Override
+    protected JobPosting afterSave(JobPostingItem item, JobPosting entity) {
+        if (entity.getId() == null) {
+            entity.setId(item.getId());
+        }
+        return entity;
+    }
+
     @Override
     protected JobPostingItem toItem(JobPosting entity) {
         var item = new JobPostingItem();
