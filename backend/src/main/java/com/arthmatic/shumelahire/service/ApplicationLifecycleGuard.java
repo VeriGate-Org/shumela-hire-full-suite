@@ -15,6 +15,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.util.EnumSet;
@@ -61,8 +62,15 @@ public class ApplicationLifecycleGuard {
 
     /** Absent exactly when no provider is configured (register #58's {@code @ConditionalOnProperty})
      *  — see {@link #enforceBackgroundCheckCompletion}, which falls back to the same check this
-     *  codebase already ran standalone before this guard existed. */
+     *  codebase already ran standalone before this guard existed.
+     *
+     *  <p>{@code @Lazy}: the one implementation, {@code DotsAfricaService}, itself depends on this
+     *  guard (to gate its own {@code initiateCheck}) — an un-lazy reference here is a second
+     *  construction-time cycle on top of the one already found with {@code ShortlistingService},
+     *  and Spring Boot 3 refuses both the same way (whole app fails to boot). Lazy defers the
+     *  actual lookup to first use, well after both beans have finished constructing. */
     @Autowired(required = false)
+    @Lazy
     private BackgroundCheckService backgroundCheckService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
