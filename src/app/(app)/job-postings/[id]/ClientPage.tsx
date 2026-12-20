@@ -12,8 +12,10 @@ import DecisionBar, {
 import StageRail from '@/components/record/StageRail';
 import TermsGrid from '@/components/record/TermsGrid';
 import { apiFetch, refusalMessage } from '@/lib/api-fetch';
+import { serverDate, serverTimeMs } from '@/lib/serverTime';
 import {
   JobPostingRecord,
+  auditNote,
   buildStages,
   checkTypes,
   dwell,
@@ -77,9 +79,9 @@ function actionLabel(action?: string): string {
 }
 
 function longStamp(iso?: string): string {
-  if (!iso) return 'Time not recorded';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return 'Time not recorded';
+  // API times carry no zone and are UTC; read as local they were two hours behind.
+  const date = serverDate(iso);
+  if (!date) return 'Time not recorded';
   return `${date.toLocaleDateString('en-ZA', {
     day: 'numeric',
     month: 'short',
@@ -222,8 +224,8 @@ export default function JobPostingWorkflowPage() {
   const sortedTrail = useMemo(
     () =>
       [...trail].sort((a, b) => {
-        const left = a.timestamp ? new Date(a.timestamp).getTime() : 0;
-        const right = b.timestamp ? new Date(b.timestamp).getTime() : 0;
+        const left = serverTimeMs(a.timestamp) ?? 0;
+        const right = serverTimeMs(b.timestamp) ?? 0;
         return right - left;
       }),
     [trail],
@@ -274,8 +276,10 @@ export default function JobPostingWorkflowPage() {
           subtitle={
             [
               posting.department,
-              posting.requisitionId,
-              posting.createdBy ? `raised by ${posting.createdBy}` : null,
+              // Ids are opaque to a reader: say what the link means, and name the raiser only
+              // when it is the reader (there is no lookup from a user id to a name here).
+              posting.requisitionId ? 'From an approved requisition' : null,
+              posting.createdBy && user?.id && String(posting.createdBy) === String(user.id) ? 'raised by you' : null,
             ]
               .filter(Boolean)
               .join(' · ') || 'No department or requisition recorded'
@@ -414,7 +418,7 @@ export default function JobPostingWorkflowPage() {
               <h2 className="text-[0.8125rem] font-extrabold tracking-[-0.01em] text-foreground">
                 Approval notes
               </h2>
-              <p className="mt-1.5 text-sm text-foreground">{posting.approvalNotes}</p>
+              <p className="mt-1.5 text-sm text-foreground">{auditNote(posting.approvalNotes) ?? posting.approvalNotes}</p>
             </div>
           </section>
         )}
@@ -528,15 +532,18 @@ export default function JobPostingWorkflowPage() {
               <h2 className="text-[0.8125rem] font-extrabold tracking-[-0.01em] text-foreground">
                 Verification required before hire
               </h2>
-              <span className="text-xs text-muted-foreground">Set on the requisition</span>
+              <span className="text-xs text-muted-foreground">Inherited from the requisition</span>
             </div>
             <div className="px-5 py-4">
-              <ul className="flex flex-wrap gap-2">
+              <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
                 {checks.map((check) => (
-                  <li
-                    key={check}
-                    className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-muted text-foreground"
-                  >
+                  <li key={check} className="flex items-center gap-2.5 text-[0.8125rem] font-semibold text-foreground">
+                    <span
+                      aria-hidden="true"
+                      className="grid h-[17px] w-[17px] flex-none place-items-center rounded-[5px] bg-surface-teal text-[0.625rem] font-extrabold text-accent-teal"
+                    >
+                      &#10003;
+                    </span>
                     {humanise(check)}
                   </li>
                 ))}
@@ -606,7 +613,7 @@ export default function JobPostingWorkflowPage() {
                 : 'Not readable'}
             </span>
           </div>
-          <div className="px-5 py-2">
+          <div className="px-5 pb-4 pt-1.5">
             {!trailReadable ? (
               <p className="py-3 text-sm text-muted-foreground">
                 The audit trail could not be read with your permissions. Every change to this
@@ -615,20 +622,37 @@ export default function JobPostingWorkflowPage() {
             ) : sortedTrail.length === 0 ? (
               <p className="py-3 text-sm text-muted-foreground">No entries recorded.</p>
             ) : (
-              sortedTrail.map((entry) => (
-                <div key={entry.id} className="py-3 border-t border-border first:border-t-0">
-                  <div className="font-bold text-sm text-foreground">
-                    {actionLabel(entry.action)}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {entry.userName || entry.userId || 'User not recorded'} ·{' '}
-                    {longStamp(entry.timestamp)}
-                  </div>
-                  {entry.details && (
-                    <p className="mt-1 text-sm text-foreground">{entry.details}</p>
-                  )}
-                </div>
-              ))
+              <ol className="m-0 list-none p-0">
+                {sortedTrail.map((entry, index) => {
+                  const note = auditNote(entry.details);
+                  return (
+                    <li key={entry.id} className="relative py-2.5 pl-[26px]">
+                      {index < sortedTrail.length - 1 && (
+                        <span aria-hidden="true" className="absolute left-[5px] top-[19px] -bottom-2.5 w-0.5 bg-border" />
+                      )}
+                      <span
+                        aria-hidden="true"
+                        className={`absolute left-0 top-[15px] h-3 w-3 rounded-full border-2 ${
+                          index === 0 && status === 'PUBLISHED'
+                            ? 'border-cta bg-cta'
+                            : 'border-accent-teal bg-accent-teal'
+                        }`}
+                      />
+                      <p className="m-0 text-[0.8125rem] font-extrabold tracking-tight text-foreground">
+                        {actionLabel(entry.action)}
+                      </p>
+                      <p className="m-0 mt-px text-[0.6875rem] text-muted-foreground">
+                        {[entry.userName, longStamp(entry.timestamp)].filter(Boolean).join(' · ')}
+                      </p>
+                      {note && (
+                        <p className="mt-1.5 mb-0 rounded-control border border-border bg-muted px-2.5 py-2 text-xs leading-relaxed text-foreground">
+                          {note}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
             )}
           </div>
         </section>

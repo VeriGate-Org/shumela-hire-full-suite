@@ -136,7 +136,7 @@ class JobPostingFromRequisitionTest {
         assertEquals("recruiter-1", stored.getCreatedBy());
         assertEquals("recruiter-1", stored.getApprovedBy());
         assertEquals("recruiter-1", stored.getPublishedBy());
-        assertTrue(stored.getApprovalNotes().contains("requisition 'Senior Investment Analyst' (req-1)"),
+        assertEquals("Approved through requisition 'Senior Investment Analyst', approved 2026-12-01",
                 stored.getApprovalNotes());
         verify(auditLogService).logUserAction(eq("recruiter-1"), eq("JOB_POSTING_APPROVED"), eq("JOB_POSTING"),
                 eq("posting-1"), org.mockito.ArgumentMatchers.contains("Approved through requisition"));

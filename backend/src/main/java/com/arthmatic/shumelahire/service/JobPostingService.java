@@ -225,13 +225,15 @@ public class JobPostingService {
         posting.setStatus(JobPostingStatus.APPROVED);
         posting.setApprovedBy(actorUserId);
         posting.setApprovedAt(LocalDateTime.now());
-        posting.setApprovalNotes(String.format("Approved through requisition '%s' (%s)%s",
-                requisition.getJobTitle(), requisition.getId(),
+        // Named, not numbered: the note is read on screen, and the posting already carries the
+        // requisition's id in requisitionId for anything that needs to follow the link.
+        posting.setApprovalNotes(String.format("Approved through requisition '%s'%s",
+                requisition.getJobTitle(),
                 requisition.getApprovedAt() != null ? ", approved " + requisition.getApprovedAt().toLocalDate() : ""));
         JobPosting saved = jobPostingRepository.save(posting);
 
         auditLogService.logUserAction(actorUserId, "JOB_POSTING_CREATED", "JOB_POSTING", saved.getId(),
-                saved.getTitle() + " (ID: " + saved.getId() + ") from requisition " + requisition.getId());
+                saved.getTitle() + " (ID: " + saved.getId() + ") from requisition '" + requisition.getJobTitle() + "'");
         auditLogService.logUserAction(actorUserId, "JOB_POSTING_APPROVED", "JOB_POSTING", saved.getId(),
                 saved.getTitle() + " (ID: " + saved.getId() + "): " + saved.getApprovalNotes());
 

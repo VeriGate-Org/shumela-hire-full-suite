@@ -1,4 +1,5 @@
 import type { Stage, StageState } from '@/components/record/StageRail';
+import { serverDate, serverTimeMs } from '@/lib/serverTime';
 
 /**
  * The approval-and-publishing lifecycle of a job advert.
@@ -111,18 +112,16 @@ export function isStopped(status: PostingStatus | undefined): boolean {
 
 /** Whole days between two ISO timestamps, or null when either is missing or unparseable. */
 export function dwell(from?: string, to?: string, now: number = Date.now()): number | null {
-  if (!from) return null;
-  const start = new Date(from).getTime();
-  if (Number.isNaN(start)) return null;
-  const end = to ? new Date(to).getTime() : now;
-  if (Number.isNaN(end)) return null;
+  const start = serverTimeMs(from);
+  if (start === null) return null;
+  const end = to ? serverTimeMs(to) : now;
+  if (end === null) return null;
   return Math.max(0, Math.floor((end - start) / 86_400_000));
 }
 
 export function shortDate(iso?: string): string | undefined {
-  if (!iso) return undefined;
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return undefined;
+  const date = serverDate(iso);
+  if (!date) return undefined;
   return date.toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
@@ -208,11 +207,22 @@ export function railFootnote(posting: JobPostingRecord, now: number = Date.now()
 /**
  * The verification checks a hire is gated on, as stored on the posting.
  *
- * <p>Stored as a delimited string rather than a list, so it is split here rather than in the page.
+ * <p>Stored as a JSON array string (`["ID_VERIFICATION","CRIMINAL_CHECK"]`), the format the
+ * requisition writes and the posting inherits. Splitting it on commas, as this used to, left the
+ * brackets and quotes in every label. A plain delimited string is still read, for older records.
  */
 export function checkTypes(posting: JobPostingRecord): string[] {
-  if (!posting.requiredCheckTypes) return [];
-  return posting.requiredCheckTypes
+  const raw = posting.requiredCheckTypes?.trim();
+  if (!raw) return [];
+  if (raw.startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.map((entry) => String(entry).trim()).filter(Boolean) : [];
+    } catch {
+      return [];
+    }
+  }
+  return raw
     .split(/[,;]/)
     .map((entry) => entry.trim())
     .filter(Boolean);
@@ -222,4 +232,25 @@ export function checkTypes(posting: JobPostingRecord): string[] {
 export function humanise(token: string): string {
   const spaced = token.replace(/_/g, ' ').toLowerCase().trim();
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+
+/**
+ * The part of an audit entry's details worth reading on this posting's own page.
+ *
+ * <p>The server writes every entry as "Title (ID: uuid)" plus, sometimes, a remark. On the
+ * posting's own page the title and id only repeat what the page already shows, and a bare uuid
+ * tells the reader nothing. So the prefix and any ids are dropped and only the remark is kept;
+ * an entry with no remark has no note at all.
+ */
+export function auditNote(details?: string | null): string | undefined {
+  if (!details) return undefined;
+  const text = details
+    .replace(/^.*?\(ID: [^)]*\)\s*:?\s*/, '')
+    .replace(new RegExp(`\\s*\\(${UUID}\\)`, 'gi'), '')
+    .replace(new RegExp(`\\s+${UUID}\\b`, 'gi'), '')
+    .trim();
+  if (!text) return undefined;
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

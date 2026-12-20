@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
+import { serverTimeMs } from '@/lib/serverTime';
+import { auditNote } from '@/components/job-postings/workflow';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { apiFetch } from '@/lib/api-fetch';
 
@@ -76,11 +78,8 @@ const AWAITING_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'APPROVED'];
 /** Reach is only meaningful once the posting has actually been advertised. */
 const ADVERTISED_STATUSES = ['PUBLISHED', 'UNPUBLISHED', 'CLOSED'];
 
-const parseAt = (value?: string): number | null => {
-  if (!value) return null;
-  const ms = new Date(value).getTime();
-  return Number.isFinite(ms) ? ms : null;
-};
+// API times carry no zone and are UTC; see serverTime.ts.
+const parseAt = (value?: string): number | null => serverTimeMs(value);
 
 const formatDay = (value?: string): string | null => {
   const ms = parseAt(value);
@@ -493,7 +492,8 @@ export default function JobPostingWorkflow({ jobPosting, onStatusChange, current
       id: 'approved',
       title: 'Approved',
       meta: [actorLabel(jobPosting.approvedBy, currentUserId), formatMoment(jobPosting.approvedAt)].filter(Boolean).join(' · '),
-      note: jobPosting.approvalNotes,
+      // Older notes carry the requisition's raw id; auditNote drops it.
+      note: auditNote(jobPosting.approvalNotes),
       tone: 'ok',
     });
   }
