@@ -453,6 +453,7 @@ export default function ApplicationDetailPage() {
                   applicationId={application.id}
                   readOnly={ended}
                   onAction={fetchApplication}
+                  canCreateOffer={application.canCreateOffer}
                 />
               </div>
             )}

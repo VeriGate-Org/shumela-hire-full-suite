@@ -63,7 +63,16 @@ public class ApplicationResponse {
      * The rejection dialog on the detail page has been telling users the opposite.
      */
     private List<String> allowedTransitions;
-    
+
+    /**
+     * Whether {@code OfferService.createOffer} would currently accept an offer for this
+     * application — not set by this constructor (it has no bean access to
+     * {@code ApplicationLifecycleGuard}); the caller sets it afterward with the same check the
+     * write path enforces. Defaults false so a caller that forgets to set it hides the control
+     * rather than offering one that fails every time.
+     */
+    private boolean canCreateOffer;
+
     // Constructors
     public ApplicationResponse() {}
     
@@ -355,9 +364,17 @@ public class ApplicationResponse {
     public boolean isActive() {
         return isActive;
     }
-    
+
     public void setActive(boolean active) {
         isActive = active;
+    }
+
+    public boolean isCanCreateOffer() {
+        return canCreateOffer;
+    }
+
+    public void setCanCreateOffer(boolean canCreateOffer) {
+        this.canCreateOffer = canCreateOffer;
     }
 
     public String getReferralSource() { return referralSource; }
