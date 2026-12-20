@@ -7,8 +7,10 @@ import com.arthmatic.shumelahire.entity.BackgroundCheckStatus;
 import com.arthmatic.shumelahire.entity.InterviewStatus;
 import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.entity.PipelineStage;
+import com.arthmatic.shumelahire.entity.ShortlistScore;
 import com.arthmatic.shumelahire.repository.BackgroundCheckDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
+import com.arthmatic.shumelahire.repository.ShortlistScoreDataRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -18,7 +20,6 @@ import org.springframework.stereotype.Service;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -45,8 +46,12 @@ public class ApplicationLifecycleGuard {
     @Autowired
     private InterviewDataRepository interviewRepository;
 
+    /** Read directly, not through {@code ShortlistingService} — that service itself calls
+     *  {@link #requireNotTerminal}, and the two beans depending on each other is a circular
+     *  reference Spring Boot 3 refuses to wire (every endpoint 500s on boot, not just the
+     *  shortlist ones, since the whole context fails to start). */
     @Autowired
-    private ShortlistingService shortlistingService;
+    private ShortlistScoreDataRepository shortlistScoreRepository;
 
     @Autowired
     private ApplicationJobPostingResolver jobPostingResolver;
@@ -118,8 +123,10 @@ public class ApplicationLifecycleGuard {
     }
 
     private boolean isShortlisted(Application application) {
-        Map<String, Object> state = shortlistingService.getShortlistStateForApplication(application.getId());
-        return Boolean.TRUE.equals(state.get("shortlisted"));
+        return shortlistScoreRepository.findByApplicationId(application.getId())
+                .map(ShortlistScore::getIsShortlisted)
+                .map(Boolean.TRUE::equals)
+                .orElse(false);
     }
 
     private boolean hasCompletedInterview(Application application) {
