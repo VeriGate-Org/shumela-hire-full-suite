@@ -1394,7 +1394,11 @@ export default function PipelinePage() {
                               ? { clear: verification.clearCount, total: verification.totalRequired }
                               : null
                           }
-                          quickAction={application.status === 'active' ? (
+                          // Applied and Screening only: ApplicationLifecycleGuard already refuses to
+                          // move an application into an interview stage unless it is shortlisted
+                          // and HM-approved, so a candidate already at Interviews/Checks/Offer got
+                          // there by having passed that gate — the action has nothing left to do.
+                          quickAction={application.status === 'active' && ['applied', 'screening'].includes(stage.id) ? (
                             <ShortlistButton
                               applicationId={application.id}
                               candidateName={`${application.candidate.firstName} ${application.candidate.lastName}`}
@@ -1527,8 +1531,9 @@ export default function PipelinePage() {
                               <EyeIcon className="w-[18px] h-[18px]" />
                             </button>
                             {/* Shortlisting from the row is the quickest form of the action:
-                                triaging a list is exactly when you want it. */}
-                            {application.status === 'active' && (
+                                triaging a list is exactly when you want it. Applied/Screening only
+                                — see the board view's identical note on why. */}
+                            {application.status === 'active' && currentStageGroup && ['applied', 'screening'].includes(currentStageGroup.id) && (
                               <ShortlistButton
                                 applicationId={application.id}
                                 candidateName={`${application.candidate.firstName} ${application.candidate.lastName}`}
@@ -1869,7 +1874,8 @@ export default function PipelinePage() {
                 >
                   Open full record
                 </a>
-                {selectedApplication.status === 'active' && (
+                {/* Applied/Screening only — see the board view's identical note on why. */}
+                {selectedApplication.status === 'active' && isEarlyStage && (
                   <ShortlistButton
                     applicationId={selectedApplication.id}
                     candidateName={candidateName}
