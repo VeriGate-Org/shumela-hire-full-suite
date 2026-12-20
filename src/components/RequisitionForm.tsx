@@ -749,7 +749,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div>
-          <label htmlFor="salaryMin" className={labelClass}>Minimum Salary ($)</label>
+          <label htmlFor="salaryMin" className={labelClass}>Minimum Salary (R)</label>
           <input
             type="number"
             id="salaryMin"
@@ -767,7 +767,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
           )}
         </div>
         <div>
-          <label htmlFor="salaryMax" className={labelClass}>Maximum Salary ($)</label>
+          <label htmlFor="salaryMax" className={labelClass}>Maximum Salary (R)</label>
           <input
             type="number"
             id="salaryMax"
@@ -926,59 +926,116 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
   const renderReviewStep = () => {
     const descriptionPlainText = stripHtmlToPlainText(formData.description).trim();
     const hasDescription = !!descriptionPlainText;
+    const nameOf = (people: { id: string; name: string }[], id?: string) =>
+      id ? people.find((person) => person.id === id)?.name ?? null : null;
+    const recruiterNames = (formData.assignedRecruiterIds || [])
+      .map((id) => nameOf(recruiters, id))
+      .filter((name): name is string => Boolean(name));
+    const checkNames = selectedCheckTypes.map(
+      (code) => checkTypes.find((ct) => ct.code === code)?.name ?? code.replace(/_/g, ' '),
+    );
+    const profile = jobProfiles.find((candidate) => candidate.id === (selectedProfileId ?? formData.jobProfileId));
 
     return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        <ReviewCard label="Job Title" value={formData.jobTitle} />
-        <ReviewCard label="Department" value={formData.department} />
-        <ReviewCard label="Location" value={formData.location} />
-        <ReviewCard label="Employment Type" value={employmentLabel} />
-        <ReviewCard
-          label="Salary Range"
-          value={
-            formData.salaryMin || formData.salaryMax
-              ? `$${formData.salaryMin || '—'} – $${formData.salaryMax || '—'}`
-              : 'Not specified'
-          }
-        />
-        <ReviewCard
-          label="Description"
-          value={hasDescription ? `${descriptionPlainText.length} characters` : 'Not provided'}
-        />
-        <ReviewCard
-          label="Hiring Manager"
-          value={
-            hiringManagers.find(hm => hm.id === formData.hiringManagerId)?.name
-              || (formData.hiringManagerId ? formData.hiringManagerId : 'Not specified')
-          }
-        />
-        <ReviewCard
-          label="Justification"
-          value={formData.justification ? `${formData.justification.length} characters` : 'Not provided'}
-        />
-      </div>
+      <div className="space-y-5" data-testid="requisition-review">
+        <ReviewSection title="Role" onEdit={() => setCurrentStep(0)}>
+          <ReviewGrid>
+            <ReviewCard label="Job Title" value={formData.jobTitle || 'Not provided'} />
+            <ReviewCard label="Department" value={formData.department || 'Not provided'} />
+            <ReviewCard label="Location" value={formData.location || 'Not provided'} />
+            <ReviewCard label="Employment Type" value={employmentLabel || 'Not provided'} />
+            {formData.contractDuration && <ReviewCard label="Contract Duration" value={formData.contractDuration} />}
+            {(profile || formData.jobProfileId) && (
+              <ReviewCard
+                label="Job Profile"
+                value={[
+                  profile?.title ?? 'Selected profile',
+                  formData.jobProfileVersionNumber ? `version ${formData.jobProfileVersionNumber}` : null,
+                ].filter(Boolean).join(', ')}
+              />
+            )}
+            {formData.jobGrade && <ReviewCard label="Job Grade" value={formData.jobGrade} />}
+            {formData.occupationalLevel && <ReviewCard label="Occupational Level" value={formData.occupationalLevel} />}
+            <ReviewCard
+              label="Hiring Manager"
+              value={nameOf(hiringManagers, formData.hiringManagerId) ?? (formData.hiringManagerId ? 'Selected' : 'Not specified')}
+            />
+            <ReviewCard
+              label="HR Approver"
+              value={nameOf(hrManagers, formData.hrApproverId) ?? (formData.hrApproverId ? 'Selected' : 'Set from the department on submit')}
+            />
+            <ReviewCard
+              label="Assigned Recruiters"
+              value={recruiterNames.length > 0 ? recruiterNames.join(', ') : 'None assigned'}
+            />
+            <ReviewCard
+              label="Approval Order"
+              value={formData.parallelApproval
+                ? 'HR and Executive in parallel, if both are required'
+                : 'HR first, then Executive if required'}
+            />
+            <ReviewCard
+              label="Time-to-hire Target"
+              value={`${formData.timeToHireTargetWorkingDays} working days`}
+            />
+          </ReviewGrid>
+        </ReviewSection>
 
-      {hasDescription && (
-        <div className="bg-muted dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 rounded-[2px] p-4">
-          <div className="text-[10px] font-medium text-gray-400 uppercase tracking-[0.05em] mb-2">
-            Description Preview
+        <ReviewSection title="Compensation" onEdit={() => setCurrentStep(1)}>
+          <ReviewGrid>
+            <ReviewCard label="Minimum Salary" value={rand(formData.salaryMin) ?? 'Not specified'} />
+            <ReviewCard label="Maximum Salary" value={rand(formData.salaryMax) ?? 'Not specified'} />
+          </ReviewGrid>
+        </ReviewSection>
+
+        <ReviewSection title="Description" onEdit={() => setCurrentStep(2)}>
+          {hasDescription ? (
+            <div
+              className="text-sm text-gray-700 prose prose-sm max-w-none"
+              dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(formData.description)) }}
+            />
+          ) : (
+            <p className="m-0 text-xs text-amber-700 dark:text-amber-400">
+              No description provided. You can save as draft, but a description is required to submit for approval.
+            </p>
+          )}
+          <div className="mt-4">
+            <div className="text-[10px] font-medium text-gray-400 uppercase tracking-[0.05em] mb-1">
+              Justification (internal)
+            </div>
+            <p className="m-0 text-sm text-gray-900 whitespace-pre-wrap break-words">
+              {formData.justification?.trim() || 'Not provided'}
+            </p>
           </div>
-          <div
-            className="text-sm text-gray-700 prose prose-sm max-w-none line-clamp-6"
-            dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(formData.description)) }}
-          />
-        </div>
-      )}
+        </ReviewSection>
 
-      {!hasDescription && (
-        <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 rounded-[2px] p-3">
-          <p className="text-xs text-amber-700 dark:text-amber-400">
-            No description provided. You can save as draft, but a description is required to submit for approval.
-          </p>
-        </div>
-      )}
-    </div>
+        <ReviewSection title="Verification required before hire" onEdit={() => setCurrentStep(3)}>
+          {checkNames.length > 0 ? (
+            <>
+              <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                {checkNames.map((name) => (
+                  <li key={name} className="flex items-center gap-2.5 text-sm font-medium text-gray-900">
+                    <span
+                      aria-hidden="true"
+                      className="grid h-[17px] w-[17px] flex-none place-items-center rounded-[5px] bg-surface-teal text-[0.625rem] font-extrabold text-accent-teal"
+                    >
+                      &#10003;
+                    </span>
+                    {name}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 mb-0 text-xs text-gray-500">
+                {formData.enforceCheckCompletion
+                  ? 'Progression is blocked past Background Check until every one of these is completed and clear.'
+                  : 'Not enforced: candidates can progress before these are complete.'}
+              </p>
+            </>
+          ) : (
+            <p className="m-0 text-sm text-gray-500">No pre-hire verification required.</p>
+          )}
+        </ReviewSection>
+      </div>
     );
   };
 
@@ -1051,13 +1108,45 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
   );
 };
 
+/** "460000" → "R 460 000"; null when empty or not a number. */
+function rand(value?: string): string | null {
+  if (!value || !value.trim()) return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) ? `R ${amount.toLocaleString('en-ZA', { maximumFractionDigits: 2 })}` : null;
+}
+
+/** One wizard step's answers, with a way back to that step. */
+function ReviewSection({ title, onEdit, children }: { title: string; onEdit: () => void; children: React.ReactNode }) {
+  return (
+    <section aria-label={title} className="border border-gray-200 dark:border-gray-700 rounded-[2px]">
+      <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-gray-200 dark:border-gray-700">
+        <h3 className="m-0 text-sm font-semibold text-gray-900">{title}</h3>
+        <button
+          type="button"
+          onClick={onEdit}
+          className="text-xs font-medium text-primary hover:underline"
+          aria-label={`Edit ${title}`}
+        >
+          Edit
+        </button>
+      </div>
+      <div className="p-4">{children}</div>
+    </section>
+  );
+}
+
+function ReviewGrid({ children }: { children: React.ReactNode }) {
+  return <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">{children}</div>;
+}
+
 function ReviewCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-muted dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 rounded-[2px] p-3">
       <div className="text-[10px] font-medium text-gray-400 uppercase tracking-[0.05em] mb-1">
         {label}
       </div>
-      <div className="text-sm font-medium text-gray-900 truncate">
+      {/* Wrapped, not truncated: the review is where every value must be readable in full. */}
+      <div className="text-sm font-medium text-gray-900 break-words">
         {value}
       </div>
     </div>
