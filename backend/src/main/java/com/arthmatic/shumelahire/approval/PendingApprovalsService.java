@@ -59,17 +59,20 @@ public class PendingApprovalsService {
     private final OfferDataRepository offerRepository;
     private final SalaryRecommendationService salaryRecommendationService;
     private final ApprovalAuthority approvalAuthority;
+    private final com.arthmatic.shumelahire.security.ActorResolver actorResolver;
 
     public PendingApprovalsService(RequisitionDataRepository requisitionRepository,
                                    JobPostingDataRepository jobPostingRepository,
                                    OfferDataRepository offerRepository,
                                    SalaryRecommendationService salaryRecommendationService,
-                                   ApprovalAuthority approvalAuthority) {
+                                   ApprovalAuthority approvalAuthority,
+                                   com.arthmatic.shumelahire.security.ActorResolver actorResolver) {
         this.requisitionRepository = requisitionRepository;
         this.jobPostingRepository = jobPostingRepository;
         this.offerRepository = offerRepository;
         this.salaryRecommendationService = salaryRecommendationService;
         this.approvalAuthority = approvalAuthority;
+        this.actorResolver = actorResolver;
     }
 
     /**
@@ -84,7 +87,7 @@ public class PendingApprovalsService {
         PendingApprovalsResult result = new PendingApprovalsResult();
         List<PendingApproval> items = new ArrayList<>();
 
-        collect(result, "requisitions", items, this::requisitions);
+        collect(result, "requisitions", items, () -> requisitions(viewer));
         collect(result, "jobAdverts", items, this::jobAdverts);
         collect(result, "salaryRecommendations", items, this::salaryRecommendations);
 
@@ -119,7 +122,15 @@ public class PendingApprovalsService {
         }
     }
 
-    private List<PendingApproval> requisitions() {
+    private List<PendingApproval> requisitions(Authentication viewer) {
+        // An HR Manager's queue holds the HR-stage requisitions assigned to them, plus any with no
+        // assignee. Requisitions assigned to another HR Manager are theirs to decide, so they are
+        // left out here; the viewer can still find them in the Requisitions list.
+        boolean viewerIsHrManager = hasRole(viewer, "ROLE_HR_MANAGER")
+                && !hasRole(viewer, "ROLE_ADMIN");
+        String viewerId = viewerIsHrManager && actorResolver != null
+                ? actorResolver.userId(viewer).orElse(null) : null;
+
         List<PendingApproval> out = new ArrayList<>();
         for (RequisitionStatus status : REQUISITION_PENDING) {
             for (Requisition requisition : requisitionRepository.findByStatusOrderByCreatedAtDesc(status)) {
@@ -127,14 +138,39 @@ public class PendingApprovalsService {
                     // Both stages are open at once (register #49) — one requisition owes two
                     // people a decision, not one, so it must contribute two items here or an
                     // executive's queue would silently never show it.
-                    out.add(requisitionPendingApproval(requisition, "HR_MANAGER"));
+                    addHrStage(out, requisition, "HR_MANAGER", viewerIsHrManager, viewerId);
                     out.add(requisitionPendingApproval(requisition, "EXECUTIVE"));
+                } else if (status == RequisitionStatus.PENDING_HR_APPROVAL) {
+                    addHrStage(out, requisition, status.name(), viewerIsHrManager, viewerId);
                 } else {
                     out.add(requisitionPendingApproval(requisition, status.name()));
                 }
             }
         }
         return out;
+    }
+
+    private void addHrStage(List<PendingApproval> out, Requisition requisition, String stage,
+                            boolean viewerIsHrManager, String viewerId) {
+        String assignee = requisition.getHrApproverId();
+        PendingApproval item = requisitionPendingApproval(requisition, stage);
+        if (assignee == null) {
+            out.add(item);
+            return;
+        }
+        if (viewerIsHrManager) {
+            if (assignee.equals(viewerId)) {
+                item.setAssignment(PendingApproval.Assignment.YOURS);
+                out.add(item);
+            }
+            return;
+        }
+        out.add(item);
+    }
+
+    private static boolean hasRole(Authentication viewer, String authority) {
+        return viewer != null && viewer.getAuthorities() != null && viewer.getAuthorities().stream()
+                .anyMatch(a -> authority.equals(a.getAuthority()));
     }
 
     private PendingApproval requisitionPendingApproval(Requisition requisition, String stage) {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api-fetch';
 import { useToast } from '@/components/Toast';
 import { useWizardDraft } from '@/hooks/useWizardDraft';
@@ -8,6 +8,8 @@ import { useDepartments } from '@/hooks/useDepartments';
 import { useEmploymentTypes } from '@/hooks/useLookups';
 import { useHiringManagers } from '@/hooks/useHiringManagers';
 import { useRecruiters } from '@/hooks/useRecruiters';
+import { useHrManagers } from '@/hooks/useHrManagers';
+import { departmentService } from '@/services/departmentService';
 import { requisitionService } from '@/services/requisitionService';
 import { jobProfileService } from '@/services/jobProfileService';
 import { JobProfile } from '@/types/jobProfile';
@@ -35,6 +37,8 @@ interface RequisitionFormData {
   salaryMax: string;
   description: string;
   hiringManagerId?: string;
+  /** HR Manager who approves at the HR stage; defaults to the department's designated HR Manager. */
+  hrApproverId?: string;
   /** Named recruiter(s) responsible for this requisition — register #48. Additive metadata only. */
   assignedRecruiterIds?: string[];
   justification?: string;
@@ -99,6 +103,7 @@ const DEFAULT_REQUISITION_DATA: RequisitionFormData = {
   salaryMax: '',
   description: '',
   hiringManagerId: undefined,
+  hrApproverId: undefined,
   assignedRecruiterIds: undefined,
   justification: undefined,
   jobProfileId: undefined,
@@ -126,6 +131,22 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
   const { employmentTypes } = useEmploymentTypes();
   const { hiringManagers } = useHiringManagers();
   const { recruiters } = useRecruiters();
+  const { hrManagers } = useHrManagers();
+
+  // Each department's designated HR Manager, by department name (requisitions store the name).
+  const [departmentHrManagers, setDepartmentHrManagers] = useState<Record<string, string>>({});
+  // Once someone picks an HR approver by hand, changing the department no longer overrides it.
+  const [hrApproverChosen, setHrApproverChosen] = useState(Boolean(initialData.hrApproverId));
+  useEffect(() => {
+    let cancelled = false;
+    departmentService.getAll(true).then((list) => {
+      if (cancelled) return;
+      const map: Record<string, string> = {};
+      list.forEach((d) => { if (d.hrManagerId) map[d.name] = d.hrManagerId; });
+      setDepartmentHrManagers(map);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
   const [currentStep, setCurrentStep] = useState(0);
   const [formData, setFormData] = useState<RequisitionFormData>({
     jobTitle: initialData.jobTitle || '',
@@ -136,6 +157,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     salaryMax: initialData.salaryMax || '',
     description: initialData.description || '',
     hiringManagerId: initialData.hiringManagerId || '',
+    hrApproverId: initialData.hrApproverId || '',
     assignedRecruiterIds: initialData.assignedRecruiterIds || [],
     justification: initialData.justification || '',
     // Must be hydrated here too, not just carried in handleSelectProfile: update() now copies
@@ -260,6 +282,12 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     const { name, value } = e.target;
     setFormData(prev => {
       const next = { ...prev, [name]: value };
+      if (name === 'hrApproverId') {
+        setHrApproverChosen(value !== '');
+      }
+      if (name === 'department' && !hrApproverChosen) {
+        next.hrApproverId = departmentHrManagers[value] || '';
+      }
       // Hand-editing the title or department after picking a profile is the clear signal the
       // library link no longer describes what's actually in the form — those two fields are
       // exactly what's "pinned at the moment this requisition is built from a library entry".
@@ -605,6 +633,32 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
             <option value={formData.hiringManagerId}>{formData.hiringManagerId}</option>
           )}
         </select>
+      </div>
+
+      <div>
+        <label htmlFor="hrApproverId" className={labelClass}>HR Approver</label>
+        <select
+          id="hrApproverId"
+          name="hrApproverId"
+          value={formData.hrApproverId}
+          onChange={handleInputChange}
+          className={inputClass}
+        >
+          <option value="">
+            {formData.department && departmentHrManagers[formData.department]
+              ? 'Department default'
+              : 'Any HR Manager'}
+          </option>
+          {hrManagers.map(hr => (
+            <option key={hr.id} value={hr.id}>{hr.name}</option>
+          ))}
+          {formData.hrApproverId && !hrManagers.some(hr => hr.id === formData.hrApproverId) && (
+            <option value={formData.hrApproverId}>{formData.hrApproverId}</option>
+          )}
+        </select>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Only this HR Manager can approve the requisition at the HR stage. It can be forwarded to another HR Manager later.
+        </p>
       </div>
 
       <div>
