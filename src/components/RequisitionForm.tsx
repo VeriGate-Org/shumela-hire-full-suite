@@ -23,6 +23,7 @@ import {
   BookOpenIcon,
   ChevronDownIcon,
 } from '@heroicons/react/24/outline';
+import SearchableDropdown from '@/components/SearchableDropdown';
 import WizardShell, { WizardStep } from '@/components/WizardShell';
 import RichTextEditor from '@/components/richtext/RichTextEditor';
 import { sanitizeHtmlForRender, stripHtmlToPlainText, wrapLegacyPlainText } from '@/lib/richText';
@@ -130,7 +131,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
   const { departments } = useDepartments();
   const { employmentTypes } = useEmploymentTypes();
   const { hiringManagers } = useHiringManagers();
-  const { recruiters } = useRecruiters();
+  const { recruiters, loading: recruitersLoading } = useRecruiters();
   const { hrManagers } = useHrManagers();
 
   // Each department's designated HR Manager, by department name (requisitions store the name).
@@ -665,29 +666,25 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
         {/* Register #48: metadata only — picking recruiters here does not change who can already
             see or act on this requisition. Every recruiter already can, via RequisitionAccess. */}
         <label htmlFor="assignedRecruiterIds" className={labelClass}>Assigned Recruiters</label>
-        <select
+        <SearchableDropdown
           id="assignedRecruiterIds"
-          name="assignedRecruiterIds"
-          multiple
+          options={[
+            ...recruiters.map((r) => ({ value: r.id, label: r.name, description: r.email })),
+            // Someone assigned earlier who is no longer listed as a recruiter stays assigned, and
+            // visible, until they are removed here.
+            ...(formData.assignedRecruiterIds || [])
+              .filter((id) => !recruiters.some((r) => r.id === id))
+              .map((id) => ({ value: id, label: 'No longer a recruiter', description: id })),
+          ]}
           value={formData.assignedRecruiterIds || []}
-          onChange={(e) => {
-            const selected = Array.from(e.target.selectedOptions).map((o) => o.value);
-            setFormData((prev) => ({ ...prev, assignedRecruiterIds: selected }));
-          }}
-          className={`${inputClass} h-24`}
-        >
-          {recruiters.map(r => (
-            <option key={r.id} value={r.id}>{r.name}</option>
-          ))}
-          {(formData.assignedRecruiterIds || [])
-            .filter((id) => !recruiters.some(r => r.id === id))
-            .map((id) => (
-              <option key={id} value={id}>{id}</option>
-            ))}
-        </select>
+          onChange={(selected) => setFormData((prev) => ({ ...prev, assignedRecruiterIds: selected }))}
+          loading={recruitersLoading}
+          placeholder="Select recruiters"
+          searchPlaceholder="Search recruiters by name or email"
+        />
         <p className="mt-1 text-xs text-gray-500">
-          Cmd/Ctrl-click to select more than one. For cover and notifications — does not restrict
-          who can already see this requisition.
+          Select as many as you need. For cover and notifications — does not restrict who can
+          already see this requisition.
         </p>
       </div>
 
