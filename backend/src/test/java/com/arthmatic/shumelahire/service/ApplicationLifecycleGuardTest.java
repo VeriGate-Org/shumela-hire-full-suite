@@ -57,6 +57,9 @@ class ApplicationLifecycleGuardTest {
     @Mock
     private BackgroundCheckService backgroundCheckService;
 
+    @Mock
+    private ReferenceCheckService referenceCheckService;
+
     @InjectMocks
     private ApplicationLifecycleGuard guard;
 
@@ -364,6 +367,61 @@ class ApplicationLifecycleGuardTest {
         assertDoesNotThrow(() ->
                 guard.requireTransitionPreconditions(application, PipelineStage.INITIAL_SCREENING, PipelineStage.PHONE_SCREENING));
 
-        verifyNoInteractions(backgroundCheckService, jobPostingResolver, backgroundCheckRepository);
+        verifyNoInteractions(backgroundCheckService, jobPostingResolver, backgroundCheckRepository, referenceCheckService);
+    }
+
+    // ── requireTransitionPreconditions: reference-check completion (register #82, independent of DOTS) ──────────────────────────────
+
+    @Test
+    @DisplayName("Moving within the Checks group (Reference Check to Background Check itself) never triggers either gate — only leaving the whole group does")
+    void movingWithinChecksGroupNeverTriggersEitherGate() {
+        assertDoesNotThrow(() ->
+                guard.requireTransitionPreconditions(application, PipelineStage.REFERENCE_CHECK, PipelineStage.BACKGROUND_CHECK));
+
+        verifyNoInteractions(referenceCheckService, backgroundCheckService);
+    }
+
+    @Test
+    @DisplayName("Leaving Reference Check for Offer Preparation (skipping past Background Check) enforces the independent reference-check gate")
+    void enforcesReferenceCheckGateLeavingReferenceCheckStage() {
+        doThrow(new IllegalStateException("Cannot progress — 1 of 2 required reference checks completed."))
+                .when(referenceCheckService).enforceReferenceCheckCompletion(application);
+
+        assertThrows(IllegalStateException.class, () ->
+                guard.requireTransitionPreconditions(application, PipelineStage.REFERENCE_CHECK, PipelineStage.OFFER_PREPARATION));
+
+        verify(referenceCheckService).enforceReferenceCheckCompletion(application);
+    }
+
+    @Test
+    @DisplayName("Both the DOTS gate and the reference-check gate fire together on a move that skips both checks stages at once")
+    void bothGatesFireTogetherOnASkippedTransition() {
+        assertDoesNotThrow(() ->
+                guard.requireTransitionPreconditions(application, PipelineStage.REFERENCE_CHECK, PipelineStage.OFFER_PREPARATION));
+
+        verify(backgroundCheckService).enforceBackgroundCheckCompletion(application);
+        verify(referenceCheckService).enforceReferenceCheckCompletion(application);
+    }
+
+    @Test
+    @DisplayName("A requisition with no DOTS requirement configured at all still enforces the reference-check gate — the two controls are independent, not coupled")
+    void referenceCheckGateEnforcedIndependentlyOfDotsConfiguration() {
+        doThrow(new IllegalStateException("Cannot progress — 0 of 2 required reference checks completed."))
+                .when(referenceCheckService).enforceReferenceCheckCompletion(application);
+        // backgroundCheckService is a plain mock with no stubbed requirement — it simply does
+        // nothing, exactly as the real DotsAfricaService does for a posting with no required
+        // check types configured.
+
+        assertThrows(IllegalStateException.class, () ->
+                guard.requireTransitionPreconditions(application, PipelineStage.REFERENCE_CHECK, PipelineStage.OFFER_PREPARATION));
+    }
+
+    @Test
+    @DisplayName("Rejecting out of Reference Check is never blocked by outstanding reference checks — that is exactly why you'd reject")
+    void rejectingOutOfReferenceCheckNeverBlocked() {
+        assertDoesNotThrow(() ->
+                guard.requireTransitionPreconditions(application, PipelineStage.REFERENCE_CHECK, PipelineStage.REJECTED));
+
+        verifyNoInteractions(referenceCheckService);
     }
 }

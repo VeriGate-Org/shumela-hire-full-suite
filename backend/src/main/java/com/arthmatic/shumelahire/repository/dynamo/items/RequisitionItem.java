@@ -64,6 +64,7 @@ public class RequisitionItem {
     private String enforceCheckCompletion;
     private String parallelApproval;
     private String timeToHireTargetWorkingDays;
+    private String requiredReferenceCheckCount;
     private String approvedAt;
     private String filledAt;
     private String kpiWarningIssuedAt;
@@ -201,6 +202,9 @@ public class RequisitionItem {
 
     public String getTimeToHireTargetWorkingDays() { return timeToHireTargetWorkingDays; }
     public void setTimeToHireTargetWorkingDays(String timeToHireTargetWorkingDays) { this.timeToHireTargetWorkingDays = timeToHireTargetWorkingDays; }
+
+    public String getRequiredReferenceCheckCount() { return requiredReferenceCheckCount; }
+    public void setRequiredReferenceCheckCount(String requiredReferenceCheckCount) { this.requiredReferenceCheckCount = requiredReferenceCheckCount; }
 
     public String getApprovedAt() { return approvedAt; }
     public void setApprovedAt(String approvedAt) { this.approvedAt = approvedAt; }

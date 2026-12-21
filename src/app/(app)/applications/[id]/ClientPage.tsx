@@ -14,6 +14,7 @@ import ScreeningNotesPanel from '@/components/ScreeningNotesPanel';
 import InterviewSummaryPanel from '@/components/InterviewSummaryPanel';
 import OfferSummaryPanel from '@/components/OfferSummaryPanel';
 import ConsentRequestPanel from '@/components/ConsentRequestPanel';
+import ReferenceCheckPanel from '@/components/ReferenceCheckPanel';
 import AiCandidatePanel from '@/components/ai/AiCandidatePanel';
 import AuditLogViewer from '@/components/AuditLogViewer';
 import { formatRelativeTime } from '@/components/chrome/notifications';
@@ -482,6 +483,10 @@ export default function ApplicationDetailPage() {
                 candidateName={application.applicantName}
                 readOnly={ended}
               />
+            </div>
+
+            <div className="enterprise-card p-5">
+              <ReferenceCheckPanel applicationId={application.id} readOnly={ended} />
             </div>
 
             <AiCandidatePanel

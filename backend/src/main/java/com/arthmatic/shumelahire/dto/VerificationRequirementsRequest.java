@@ -20,6 +20,18 @@ public class VerificationRequirementsRequest {
     /** Check-type codes from the provider catalogue, e.g. CRIMINAL_CHECK, QUALIFICATION_VERIFICATION. */
     private List<String> requiredCheckTypes;
 
+    /**
+     * How many in-house {@code ReferenceCheck} records (register #82) must be {@code COMPLETED}
+     * before a candidate may leave the {@code REFERENCE_CHECK} pipeline stage. Independent of
+     * {@link #requiredCheckTypes}/{@link #enforceCheckCompletion} above — IDC does not use DOTS's
+     * own {@code REFERENCE_CHECK} type at all, so this is not a variant of that control.
+     * Set unconditionally on every call, same as {@link #requiredCheckTypes}/
+     * {@link #enforceCheckCompletion} above — {@code null} resets the requisition back to "use
+     * the default" (2) rather than leaving a previous explicit value in place. Validated 1–10
+     * when present.
+     */
+    private Integer requiredReferenceCheckCount;
+
     public VerificationRequirementsRequest() {
     }
 
@@ -42,5 +54,13 @@ public class VerificationRequirementsRequest {
 
     public void setRequiredCheckTypes(List<String> requiredCheckTypes) {
         this.requiredCheckTypes = requiredCheckTypes;
+    }
+
+    public Integer getRequiredReferenceCheckCount() {
+        return requiredReferenceCheckCount;
+    }
+
+    public void setRequiredReferenceCheckCount(Integer requiredReferenceCheckCount) {
+        this.requiredReferenceCheckCount = requiredReferenceCheckCount;
     }
 }

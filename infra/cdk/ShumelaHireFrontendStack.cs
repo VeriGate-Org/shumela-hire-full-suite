@@ -249,6 +249,28 @@ function handler(event) {
 ")
         });
 
+        // ── CloudFront Function: rewrite /reference-check/<token> to the shell ──
+        // Same issue and same fix as ApplyRewriteFunction above: /reference-check/[token] only
+        // pre-renders one placeholder, so any real token 403s straight from S3 on a direct load
+        // (which is exactly how a referee reaches this page — from an emailed link, not
+        // in-app navigation). Register #82. No sibling static pages under /reference-check/*.
+        var referenceCheckRewriteFn = new Function(this, "ReferenceCheckRewriteFunction", new FunctionProps
+        {
+            FunctionName = $"{config.Prefix}-reference-check-rewrite",
+            Comment = "Rewrites /reference-check/<token> to the static shell so S3 always has the object",
+            Code = FunctionCode.FromInline(@"
+function handler(event) {
+    var request = event.request;
+    var uri = request.uri;
+    var isPage = uri.indexOf('.') === -1 || uri.slice(-5) === '.html';
+    if (isPage) {
+        request.uri = '/reference-check/_.html';
+    }
+    return request;
+}
+")
+        });
+
         // ── CloudFront Function: rewrite /internal/apply/<id> to the shell ──
         // Same fix, for the authenticated internal application flow that
         // /apply/<id> redirects to after login.
@@ -497,6 +519,26 @@ function handler(event) {
                         new FunctionAssociation
                         {
                             Function = applyRewriteFn,
+                            EventType = FunctionEventType.VIEWER_REQUEST
+                        }
+                    }
+                },
+                // Referee-facing self-service reference check (register #82) → same technique.
+                // No AuthProvider/TenantProvider gate on this route (it lives outside the (app)
+                // route group entirely, by design — see ReferenceCheckPage's own comment); this
+                // behavior only solves the direct-load-404 problem, nothing auth-related.
+                ["/reference-check/*"] = new BehaviorOptions
+                {
+                    Origin = s3Origin,
+                    ViewerProtocolPolicy = ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+                    Compress = true,
+                    CachePolicy = CachePolicy.CACHING_OPTIMIZED,
+                    AllowedMethods = AllowedMethods.ALLOW_GET_HEAD_OPTIONS,
+                    FunctionAssociations = new[]
+                    {
+                        new FunctionAssociation
+                        {
+                            Function = referenceCheckRewriteFn,
                             EventType = FunctionEventType.VIEWER_REQUEST
                         }
                     }

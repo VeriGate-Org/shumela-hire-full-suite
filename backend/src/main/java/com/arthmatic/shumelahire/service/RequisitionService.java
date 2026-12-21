@@ -308,8 +308,12 @@ public class RequisitionService {
                     + "otherwise the rule would block nobody and imply a control that is not there.");
         }
 
+        Integer requiredReferenceCheckCount = request.getRequiredReferenceCheckCount();
+        validateRequiredReferenceCheckCount(requiredReferenceCheckCount);
+
         String previousTypes = requisition.getRequiredCheckTypes();
         boolean previousEnforce = Boolean.TRUE.equals(requisition.getEnforceCheckCompletion());
+        Integer previousReferenceCheckCount = requisition.getRequiredReferenceCheckCount();
 
         try {
             requisition.setRequiredCheckTypes(objectMapper.writeValueAsString(requested));
@@ -317,6 +321,7 @@ public class RequisitionService {
             throw new IllegalStateException("Could not store the verification requirements", e);
         }
         requisition.setEnforceCheckCompletion(enforce);
+        requisition.setRequiredReferenceCheckCount(requiredReferenceCheckCount);
         requisition.onUpdate();
 
         Requisition saved = requisitionRepository.save(requisition);
@@ -324,11 +329,14 @@ public class RequisitionService {
         // Who tightened or relaxed a hiring control, and when, is exactly the question an auditor
         // asks. Record the before and after, not just that something changed.
         audit(updatedBy, "REQUISITION_VERIFICATION_REQUIREMENTS_UPDATED", saved.getId(),
-                String.format("%s (ID: %s): enforcement %s -> %s, required checks %s -> %s",
+                String.format("%s (ID: %s): enforcement %s -> %s, required checks %s -> %s, "
+                                + "required reference checks %s -> %s",
                         saved.getJobTitle(), saved.getId(),
                         previousEnforce ? "on" : "off", enforce ? "on" : "off",
                         previousTypes == null || previousTypes.isBlank() ? "[]" : previousTypes,
-                        requested));
+                        requested,
+                        previousReferenceCheckCount == null ? "default(2)" : previousReferenceCheckCount,
+                        requiredReferenceCheckCount == null ? "default(2)" : requiredReferenceCheckCount));
 
         logger.info("Verification requirements updated on requisition {} by {}: enforce={}, types={}",
                 id, updatedBy, enforce, requested);
@@ -354,6 +362,16 @@ public class RequisitionService {
         if (!requested.isEmpty()) {
             requisition.setRequiredCheckTypes(writeCheckTypes(requested));
         }
+        validateRequiredReferenceCheckCount(requisition.getRequiredReferenceCheckCount());
+    }
+
+    /** Shared with {@link #updateVerificationRequirements}'s own inline check — kept as one place
+     *  so the two paths can never silently drift on what "valid" means. */
+    private void validateRequiredReferenceCheckCount(Integer count) {
+        if (count != null && (count < 1 || count > 10)) {
+            throw new IllegalArgumentException(
+                    "Required reference check count must be between 1 and 10 (got " + count + ")");
+        }
     }
 
     /**
@@ -362,27 +380,41 @@ public class RequisitionService {
      * audit lines for what changed.
      */
     private List<String> applyDraftVerificationRequirements(Requisition existing, Requisition updated) {
-        if (updated.getRequiredCheckTypes() == null && updated.getEnforceCheckCompletion() == null) {
-            return List.of();
-        }
-        List<String> before = parseCheckTypes(existing.getRequiredCheckTypes());
-        boolean enforceBefore = Boolean.TRUE.equals(existing.getEnforceCheckCompletion());
-
-        List<String> after = updated.getRequiredCheckTypes() != null
-                ? parseCheckTypes(updated.getRequiredCheckTypes()) : before;
-        boolean enforceAfter = updated.getEnforceCheckCompletion() != null
-                ? updated.getEnforceCheckCompletion() : enforceBefore;
-        validateCheckTypes(after, enforceAfter);
-
         List<String> changes = new ArrayList<>();
-        if (!before.equals(after)) {
-            changes.add("required checks: " + before + " -> " + after);
-            existing.setRequiredCheckTypes(writeCheckTypes(after));
+
+        if (updated.getRequiredCheckTypes() != null || updated.getEnforceCheckCompletion() != null) {
+            List<String> before = parseCheckTypes(existing.getRequiredCheckTypes());
+            boolean enforceBefore = Boolean.TRUE.equals(existing.getEnforceCheckCompletion());
+
+            List<String> after = updated.getRequiredCheckTypes() != null
+                    ? parseCheckTypes(updated.getRequiredCheckTypes()) : before;
+            boolean enforceAfter = updated.getEnforceCheckCompletion() != null
+                    ? updated.getEnforceCheckCompletion() : enforceBefore;
+            validateCheckTypes(after, enforceAfter);
+
+            if (!before.equals(after)) {
+                changes.add("required checks: " + before + " -> " + after);
+                existing.setRequiredCheckTypes(writeCheckTypes(after));
+            }
+            if (enforceBefore != enforceAfter) {
+                changes.add("check enforcement: " + (enforceBefore ? "on" : "off") + " -> " + (enforceAfter ? "on" : "off"));
+                existing.setEnforceCheckCompletion(enforceAfter);
+            }
         }
-        if (enforceBefore != enforceAfter) {
-            changes.add("check enforcement: " + (enforceBefore ? "on" : "off") + " -> " + (enforceAfter ? "on" : "off"));
-            existing.setEnforceCheckCompletion(enforceAfter);
+
+        // Independent field, independent "absent means leave alone" check — not folded into the
+        // guard above, since a caller setting only this field (and neither DOTS field) must not
+        // be treated as sending nothing.
+        if (updated.getRequiredReferenceCheckCount() != null) {
+            validateRequiredReferenceCheckCount(updated.getRequiredReferenceCheckCount());
+            Integer before = existing.getRequiredReferenceCheckCount();
+            if (!updated.getRequiredReferenceCheckCount().equals(before)) {
+                changes.add("required reference checks: "
+                        + (before == null ? "default(2)" : before) + " -> " + updated.getRequiredReferenceCheckCount());
+                existing.setRequiredReferenceCheckCount(updated.getRequiredReferenceCheckCount());
+            }
         }
+
         return changes;
     }
 

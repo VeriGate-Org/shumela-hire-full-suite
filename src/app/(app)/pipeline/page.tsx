@@ -65,6 +65,7 @@ import ShortlistButton from '@/components/ShortlistButton';
 import BulkActionBar, { BulkSelect, BulkButton } from '@/components/record/BulkActionBar';
 import { useAuth } from '@/contexts/AuthContext';
 import VerificationStatusSummary, { VerificationSummary } from '@/components/VerificationStatusSummary';
+import ReferenceCheckPanel from '@/components/ReferenceCheckPanel';
 import OfferSummaryPanel from '@/components/OfferSummaryPanel';
 import InterviewSummaryPanel from '@/components/InterviewSummaryPanel';
 import ErrorState from '@/components/ErrorState';
@@ -1796,6 +1797,9 @@ export default function PipelinePage() {
               )}
               <DelinquentRegisterCheckPanel applicationId={selectedApplication.id} />
               <PsychometricAssessmentCard applicationId={selectedApplication.id} readOnly={isHiredStage} />
+              {isChecksStage && (
+                <ReferenceCheckPanel applicationId={selectedApplication.id} readOnly={isHiredStage} />
+              )}
             </div>
           );
 

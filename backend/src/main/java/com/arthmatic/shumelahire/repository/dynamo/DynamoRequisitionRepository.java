@@ -247,6 +247,10 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
                 item.getTimeToHireTargetWorkingDays() != null
                         ? Integer.valueOf(item.getTimeToHireTargetWorkingDays())
                         : null);
+        entity.setRequiredReferenceCheckCount(
+                item.getRequiredReferenceCheckCount() != null
+                        ? Integer.valueOf(item.getRequiredReferenceCheckCount())
+                        : null);
         if (item.getApprovedAt() != null) {
             entity.setApprovedAt(TimestampUtils.parseTimestamp(item.getApprovedAt()));
         }
@@ -339,6 +343,10 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         item.setTimeToHireTargetWorkingDays(
                 entity.getTimeToHireTargetWorkingDays() != null
                         ? entity.getTimeToHireTargetWorkingDays().toString()
+                        : null);
+        item.setRequiredReferenceCheckCount(
+                entity.getRequiredReferenceCheckCount() != null
+                        ? entity.getRequiredReferenceCheckCount().toString()
                         : null);
         if (entity.getApprovedAt() != null) {
             item.setApprovedAt(entity.getApprovedAt().format(ISO_FMT));
