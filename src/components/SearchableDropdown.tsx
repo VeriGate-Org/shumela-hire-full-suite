@@ -22,6 +22,11 @@ interface SearchableDropdownProps {
   disabled?: boolean;
   label?: string;
   required?: boolean;
+  /**
+   * Id of the button that opens the list, so a label elsewhere can point at it with htmlFor.
+   * Without it the button is named from {@link label}, or from this placeholder.
+   */
+  id?: string;
 }
 
 export default function SearchableDropdown({
@@ -35,11 +40,13 @@ export default function SearchableDropdown({
   disabled = false,
   label,
   required = false,
+  id,
 }: SearchableDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
 
   // Close on outside click
   useEffect(() => {
@@ -88,13 +95,27 @@ export default function SearchableDropdown({
     }
   };
 
+  const close = () => {
+    setIsOpen(false);
+    setSearch('');
+  };
+
+  /** Escape closes the list from anywhere inside it and hands focus back to the button. */
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' && isOpen) {
+      e.stopPropagation();
+      close();
+      toggleRef.current?.focus();
+    }
+  };
+
   const removeChip = (optionValue: string, e: React.MouseEvent) => {
     e.stopPropagation();
     onChange(value.filter((v) => v !== optionValue));
   };
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative" onKeyDown={onKeyDown}>
       {label && (
         <label className="block text-sm font-medium text-gray-700 mb-1">
           {label} {required && <span className="text-red-500">*</span>}
@@ -135,16 +156,33 @@ export default function SearchableDropdown({
           ))
         )}
 
-        {/* Chevron */}
-        <svg
-          className={`ml-auto shrink-0 w-4 h-4 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2}
+        {/* The chevron is the keyboard's way in: the area around it opens on click only. */}
+        <button
+          ref={toggleRef}
+          id={id}
+          type="button"
+          disabled={disabled}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          aria-label={id ? undefined : label ?? placeholder}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (isOpen) close();
+            else setIsOpen(true);
+          }}
+          className="ml-auto shrink-0 rounded-control p-0.5 text-gray-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400"
         >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-        </svg>
+          <svg
+            className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+            aria-hidden="true"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
       </div>
 
       {/* Dropdown panel */}
@@ -158,12 +196,13 @@ export default function SearchableDropdown({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={searchPlaceholder}
+              aria-label={searchPlaceholder}
               className="w-full px-3 py-1.5 text-sm bg-background text-foreground border border-border rounded-control focus:outline-none focus:ring-2 focus:ring-gold-400"
             />
           </div>
 
           {/* Options list */}
-          <div className="max-h-60 overflow-y-auto">
+          <div className="max-h-60 overflow-y-auto" role="listbox" aria-multiselectable={multi}>
             {loading ? (
               <div className="flex justify-center py-4">
                 <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-gold-500" />
