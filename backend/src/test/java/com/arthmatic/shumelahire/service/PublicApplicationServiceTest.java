@@ -15,6 +15,8 @@ import com.arthmatic.shumelahire.repository.JobAdDataRepository;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
 import com.arthmatic.shumelahire.service.PublicApplicationService.DuplicateApplicationException;
 import com.arthmatic.shumelahire.service.PublicApplicationService.JobNotOpenException;
+import com.arthmatic.shumelahire.entity.EducationLevel;
+import com.arthmatic.shumelahire.service.shortlisting.CandidateScoring;
 import com.arthmatic.shumelahire.service.shortlisting.CvTextExtractor;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -111,6 +113,20 @@ class PublicApplicationServiceTest {
         assertThat(saved.getYearsInCurrentRole()).isEqualTo("2 - 4 years");
         assertThat(saved.getDisabilityDetails()).isNull();
 
+        // Register #63/#74's companion gap: Skills/Experience/Education used to be stored in shapes
+        // the shortlisting scoring engine cannot read at all, so every public applicant's score was
+        // built from at most two of five dimensions. These assert the actual pipe end to end —
+        // the stored JSON, read back through CandidateScoring's own parsers — not just that some
+        // string got set.
+        assertThat(CandidateScoring.parseHighestEducation(saved.getEducation()))
+                .as("the free-text qualification name wins over the coarse dropdown")
+                .isEqualTo(EducationLevel.BACHELORS);
+        assertThat(CandidateScoring.parseExperienceYears(saved.getExperience()))
+                .as("the lower bound of the '2 - 4 years' bucket")
+                .isEqualTo(2);
+        assertThat(CandidateScoring.parseSkills(saved.getSkills()))
+                .containsExactly("Stakeholder Engagement", "Media Relations");
+
         ArgumentCaptor<ApplicationCreateRequest> create = ArgumentCaptor.forClass(ApplicationCreateRequest.class);
         verify(applicationService).submitApplication(create.capture());
         assertThat(create.getValue().getJobAdId()).isEqualTo(JOB_ID);
@@ -151,6 +167,10 @@ class PublicApplicationServiceTest {
         assertThat(existing.getPhone()).isEqualTo("+27 82 111 1111");
         // Blanks are filled.
         assertThat(existing.getNationality()).isEqualTo("South Africa");
+        assertThat(CandidateScoring.parseHighestEducation(existing.getEducation())).isEqualTo(EducationLevel.BACHELORS);
+        assertThat(CandidateScoring.parseExperienceYears(existing.getExperience())).isEqualTo(2);
+        assertThat(CandidateScoring.parseSkills(existing.getSkills()))
+                .containsExactly("Stakeholder Engagement", "Media Relations");
     }
 
     @Test
@@ -262,6 +282,10 @@ class PublicApplicationServiceTest {
         assertThat(me.getPhone()).isEqualTo("+27 82 000 0000");
         assertThat(me.getNationality()).isEqualTo("South Africa");
         assertThat(me.getEmail()).isEqualTo("thandi@example.com");
+        assertThat(CandidateScoring.parseHighestEducation(me.getEducation())).isEqualTo(EducationLevel.BACHELORS);
+        assertThat(CandidateScoring.parseExperienceYears(me.getExperience())).isEqualTo(2);
+        assertThat(CandidateScoring.parseSkills(me.getSkills()))
+                .containsExactly("Stakeholder Engagement", "Media Relations");
         ArgumentCaptor<ApplicationCreateRequest> create = ArgumentCaptor.forClass(ApplicationCreateRequest.class);
         verify(applicationService).submitApplication(create.capture());
         assertThat(create.getValue().getApplicantId()).isEqualTo("applicant-7");
@@ -326,6 +350,7 @@ class PublicApplicationServiceTest {
         r.setQualificationName("BCom Accounting");
         r.setCurrentJobTitle("Communications Officer");
         r.setYearsInCurrentRole("2 - 4 years");
+        r.setSkills(List.of("Stakeholder Engagement", "Media Relations"));
         r.setReferralSource("LinkedIn");
         r.setPrivacyConsent(true);
         return r;

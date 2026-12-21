@@ -187,12 +187,31 @@ public final class CandidateScoring {
         return out;
     }
 
+    private static final Pattern YEARS_RANGE = Pattern.compile(
+            "(\\d{4})\\s*[-–—]\\s*(\\d{4}|present|current|now)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PRESENT_WORD = Pattern.compile(
+            "present|current|now", Pattern.CASE_INSENSITIVE);
+    private static final Pattern FOUR_DIGIT_YEAR = Pattern.compile("(19|20)\\d{2}");
+
     /**
      * Total years across an applicant's {@code experience} entries.
      *
-     * <p>Each entry carries a {@code years} string such as {@code "2017-2019"} or
-     * {@code "2019-present"}. Returns {@code null} — not zero — when nothing can be parsed, so the
-     * caller can tell "no history recorded" from "no experience".</p>
+     * <p>Three shapes, tried per entry in this order — the applicant screen's own editor and the
+     * public application form each produce a different one, and neither produces the first:</p>
+     * <ul>
+     *   <li>{@code years}: a combined range string such as {@code "2017-2019"} or
+     *       {@code "2019-present"} — the original shape, kept for anything already stored this way.</li>
+     *   <li>{@code startDate}/{@code endDate}: free text ("Mar 2019", "Present", anything a person
+     *       types — the applicant edit screen's own inputs are plain text, not date pickers). A
+     *       4-digit year is pulled out of each independently rather than requiring either field to
+     *       parse as a date, since there is no reliable format to enforce retroactively.</li>
+     *   <li>{@code totalYears}: a plain number, for a source that already knows the figure rather
+     *       than a date range — the public application form derives one from its own "years in
+     *       current job title" bucket, where there is nothing to extract a year from at all.</li>
+     * </ul>
+     *
+     * <p>Returns {@code null} — not zero — when nothing can be parsed, so the caller can tell "no
+     * history recorded" from "no experience".</p>
      */
     public static Integer parseExperienceYears(String json) {
         JsonNode node = read(json);
@@ -201,20 +220,43 @@ public final class CandidateScoring {
         int total = 0;
         boolean parsedAny = false;
         int thisYear = Year.now().getValue();
-        Pattern range = Pattern.compile("(\\d{4})\\s*[-–—]\\s*(\\d{4}|present|current|now)",
-                Pattern.CASE_INSENSITIVE);
 
         for (JsonNode entry : node) {
-            String years = entry.path("years").asText("");
-            Matcher m = range.matcher(years);
-            if (m.find()) {
-                int from = Integer.parseInt(m.group(1));
-                String toText = m.group(2).toLowerCase(Locale.ROOT);
-                int to = toText.matches("\\d{4}") ? Integer.parseInt(toText) : thisYear;
-                if (to >= from) { total += (to - from); parsedAny = true; }
+            Integer entryYears = yearsFromRange(entry.path("years").asText(""), thisYear);
+            if (entryYears == null) {
+                entryYears = yearsFromDates(
+                        entry.path("startDate").asText(""), entry.path("endDate").asText(""), thisYear);
             }
+            if (entryYears == null) {
+                int totalYears = entry.path("totalYears").asInt(-1);
+                if (totalYears >= 0) entryYears = totalYears;
+            }
+            if (entryYears != null) { total += entryYears; parsedAny = true; }
         }
         return parsedAny ? total : null;
+    }
+
+    private static Integer yearsFromRange(String years, int thisYear) {
+        Matcher m = YEARS_RANGE.matcher(years);
+        if (!m.find()) return null;
+        int from = Integer.parseInt(m.group(1));
+        String toText = m.group(2).toLowerCase(Locale.ROOT);
+        int to = toText.matches("\\d{4}") ? Integer.parseInt(toText) : thisYear;
+        return to >= from ? to - from : null;
+    }
+
+    private static Integer yearsFromDates(String startDate, String endDate, int thisYear) {
+        Integer from = firstFourDigitYear(startDate);
+        if (from == null) return null;
+        Integer to = PRESENT_WORD.matcher(endDate).find() ? thisYear : firstFourDigitYear(endDate);
+        if (to == null) return null;
+        return to >= from ? to - from : null;
+    }
+
+    private static Integer firstFourDigitYear(String text) {
+        if (text == null) return null;
+        Matcher m = FOUR_DIGIT_YEAR.matcher(text);
+        return m.find() ? Integer.parseInt(m.group()) : null;
     }
 
     /**
@@ -242,9 +284,11 @@ public final class CandidateScoring {
         if (d.isEmpty()) return null;
         // Order matters: "honours" must be tested before "bcom", "doctorate" before "master".
         if (containsAny(d, "phd", "doctorate", "dphil", "doctoral")) return EducationLevel.DOCTORATE;
-        if (containsAny(d, "master", "msc", "mba", "mcom", "meng", "ma ", "mtech")) return EducationLevel.MASTERS;
+        if (containsAny(d, "master", "msc", "mba", "mcom", "meng", "mtech") || containsWord(d, "ma"))
+            return EducationLevel.MASTERS;
         if (containsAny(d, "honours", "honors", "postgraduate diploma", "pgdip")) return EducationLevel.HONOURS;
-        if (containsAny(d, "bachelor", "bsc", "bcom", "beng", "ba ", "btech", "llb", "degree")) return EducationLevel.BACHELORS;
+        if (containsAny(d, "bachelor", "bsc", "bcom", "beng", "btech", "llb", "degree") || containsWord(d, "ba"))
+            return EducationLevel.BACHELORS;
         if (containsAny(d, "diploma", "advanced certificate")) return EducationLevel.DIPLOMA;
         if (containsAny(d, "certificate", "cert")) return EducationLevel.CERTIFICATE;
         if (containsAny(d, "matric", "national senior", "grade 12")) return EducationLevel.MATRIC;
@@ -253,6 +297,17 @@ public final class CandidateScoring {
 
     private static boolean containsAny(String haystack, String... needles) {
         return Arrays.stream(needles).anyMatch(haystack::contains);
+    }
+
+    /**
+     * Whole-word match, for the two-letter abbreviations ("MA", "BA") a plain substring check
+     * cannot tell apart from the tail end of an unrelated word. "National Diploma" was classified
+     * as a Master's — the old {@code "ma "} needle, meant to catch a bare "MA", also matched inside
+     * "diploma " the moment something followed it in the same label. {@code \b} is enough here: the
+     * haystack is already lowercased, and surrounding punctuation like "/" is not a word character.
+     */
+    private static boolean containsWord(String haystack, String word) {
+        return Pattern.compile("\\b" + word + "\\b").matcher(haystack).find();
     }
 
     private static JsonNode read(String json) {

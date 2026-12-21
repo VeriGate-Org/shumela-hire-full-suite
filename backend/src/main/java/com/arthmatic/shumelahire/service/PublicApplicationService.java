@@ -15,6 +15,7 @@ import com.arthmatic.shumelahire.repository.DocumentDataRepository;
 import com.arthmatic.shumelahire.repository.JobAdDataRepository;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
 import com.arthmatic.shumelahire.service.shortlisting.CvTextExtractor;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -367,9 +369,12 @@ public class PublicApplicationService {
         a.setNationality(keep(a.getNationality(), r.getNationality()));
         a.setHighestQualification(keep(a.getHighestQualification(), r.getHighestQualification()));
         a.setQualificationName(keep(a.getQualificationName(), r.getQualificationName()));
-        a.setEducation(keep(a.getEducation(), r.getQualificationName()));
+        a.setEducation(keep(a.getEducation(), toEducationJson(qualificationTitle(r))));
         a.setCurrentJobTitle(keep(a.getCurrentJobTitle(), r.getCurrentJobTitle()));
         a.setYearsInCurrentRole(keep(a.getYearsInCurrentRole(), r.getYearsInCurrentRole()));
+        a.setExperience(keep(a.getExperience(),
+                toExperienceJson(yearsInCurrentRoleLowerBound(r.getYearsInCurrentRole()))));
+        a.setSkills(keep(a.getSkills(), toSkillsJson(r.getSkills())));
         if (a.getDemographicsConsent() == null) {
             // The statutory questions are answered under the privacy statement they just accepted.
             a.setDemographicsConsent(true);
@@ -396,19 +401,100 @@ public class PublicApplicationService {
         a.setNationality(r.getNationality());
         a.setHighestQualification(r.getHighestQualification());
         a.setQualificationName(blankToNull(r.getQualificationName()));
-        if (r.getQualificationName() != null && !r.getQualificationName().isBlank()) {
-            a.setEducation(r.getQualificationName().trim());
-        }
+        a.setEducation(toEducationJson(qualificationTitle(r)));
         a.setCurrentJobTitle(blankToNull(r.getCurrentJobTitle()));
         a.setYearsInCurrentRole(r.getYearsInCurrentRole());
+        a.setExperience(toExperienceJson(yearsInCurrentRoleLowerBound(r.getYearsInCurrentRole())));
+        a.setSkills(toSkillsJson(r.getSkills()));
         a.setDemographicsConsent(true);
         a.setDemographicsConsentDate(LocalDateTime.now());
         a.setUpdatedAt(LocalDateTime.now());
         return a;
     }
 
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /**
+     * The qualification title the shortlisting scoring engine can actually read.
+     *
+     * <p>{@code qualificationName} (the free-text degree title, e.g. "BCom Accounting") is the
+     * richer signal when the candidate filled it in; {@code highestQualification} (the required
+     * dropdown, e.g. "Bachelors Degree") is always present and is itself recognised by
+     * {@code CandidateScoring.classifyDegree}'s substring matching, so it is a safe fallback.
+     */
+    static String qualificationTitle(PublicApplicationRequest r) {
+        if (r.getQualificationName() != null && !r.getQualificationName().isBlank()) {
+            return r.getQualificationName().trim();
+        }
+        return r.getHighestQualification();
+    }
+
+    /**
+     * {@code Applicant.education} as {@code CandidateScoring.parseHighestEducation} actually reads
+     * it — a JSON array of objects carrying a {@code degree} field. The qualification used to be
+     * stored as a bare string, which that parser cannot read at all: it isn't a JSON array, so
+     * every public applicant's Education dimension silently scored 0% rather than reflecting what
+     * they actually hold.
+     */
+    static String toEducationJson(String degreeTitle) {
+        if (degreeTitle == null || degreeTitle.isBlank()) return null;
+        try {
+            return MAPPER.writeValueAsString(List.of(Map.of("degree", degreeTitle)));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Maps the public form's "Total years in current job title" bucket to a conservative numeric
+     * estimate — the lower bound of the range, since {@code CandidateScoring.experience} already
+     * caps the ratio at 1.0 once the requirement is met, so under-crediting near a boundary is the
+     * safer failure mode than over-crediting. This is a stand-in for total professional
+     * experience, not a measurement of it: someone who changed roles recently after a long career
+     * will be understated. There is no better field to use without adding a new question.
+     */
+    static Integer yearsInCurrentRoleLowerBound(String bucket) {
+        if (bucket == null) return null;
+        return switch (bucket) {
+            case "0 - 1 year" -> 0;
+            case "1 - 2 years" -> 1;
+            case "2 - 4 years" -> 2;
+            case "4 - 6 years" -> 4;
+            case "6 - 8 years" -> 6;
+            case "8 - 10 years" -> 8;
+            case "10+ years" -> 10;
+            default -> null;
+        };
+    }
+
+    /**
+     * {@code Applicant.experience} as {@code CandidateScoring.parseExperienceYears} reads it once
+     * it accepts a {@code totalYears} entry — see that method for why a date range can't be
+     * derived from this form's own "years in current role" bucket.
+     */
+    static String toExperienceJson(Integer totalYears) {
+        if (totalYears == null) return null;
+        try {
+            return MAPPER.writeValueAsString(List.of(Map.of("totalYears", totalYears)));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** {@code Applicant.skills} as {@code CandidateScoring.parseSkills} reads it — a plain JSON
+     *  array of strings. Null (not an empty array) when the candidate added none, so {@code keep}
+     *  in {@link #fillBlanks} doesn't overwrite a value already on file with nothing. */
+    static String toSkillsJson(List<String> skills) {
+        if (skills == null || skills.isEmpty()) return null;
+        try {
+            return MAPPER.writeValueAsString(skills);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** In the vocabulary the candidate profile already uses. */

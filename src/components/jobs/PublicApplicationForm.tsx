@@ -174,7 +174,7 @@ function phone(code: string, number: string): string | undefined {
 }
 
 /** The JSON part of the multipart request, in the shape PublicApplicationRequest expects. */
-export function toPayload(form: FormState, jobId: string) {
+export function toPayload(form: FormState, jobId: string, skills: string[] = []) {
   const blank = (v: string) => (v.trim() ? v.trim() : undefined);
   return {
     jobId,
@@ -196,6 +196,7 @@ export function toPayload(form: FormState, jobId: string) {
     qualificationName: blank(form.qualificationName),
     currentJobTitle: blank(form.currentJobTitle),
     yearsInCurrentRole: form.yearsInCurrentRole,
+    skills: skills.length > 0 ? skills : undefined,
     referralSource: form.referralSource,
     privacyConsent: form.privacyConsent === I_AGREE,
   };
@@ -416,6 +417,8 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo, signe
   );
   const [cv, setCv] = useState<File | null>(null);
   const [qualifications, setQualifications] = useState<File[]>([]);
+  const [skills, setSkills] = useState<string[]>([]);
+  const [skillDraft, setSkillDraft] = useState('');
   const [dragging, setDragging] = useState<'cv' | 'qualifications' | null>(null);
   // A field's error shows once the applicant has been to it, not while the form is still blank.
   const [touched, setTouched] = useState<Set<ErrorKey>>(new Set());
@@ -489,6 +492,19 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo, signe
   const removeQualification = (index: number) =>
     setQualifications(prev => prev.filter((_, i) => i !== index));
 
+  const addSkill = () => {
+    const skill = skillDraft.trim();
+    if (!skill || skills.includes(skill)) {
+      setSkillDraft('');
+      return;
+    }
+    setSkills(prev => [...prev, skill]);
+    setSkillDraft('');
+  };
+
+  const removeSkill = (index: number) =>
+    setSkills(prev => prev.filter((_, i) => i !== index));
+
   const registerHref = `/register?returnTo=${encodeURIComponent(returnTo)}`;
   const loginHref = `/login?returnTo=${encodeURIComponent(returnTo)}`;
 
@@ -499,7 +515,7 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo, signe
     setServerError(null);
 
     const body = new FormData();
-    body.append('application', new Blob([JSON.stringify(toPayload(form, jobId))], { type: 'application/json' }));
+    body.append('application', new Blob([JSON.stringify(toPayload(form, jobId, skills))], { type: 'application/json' }));
     body.append('cv', cv as File);
     for (const file of qualifications) body.append('qualifications', file);
 
@@ -733,6 +749,54 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo, signe
             <p className="pt-2 text-xs font-bold uppercase tracking-[0.06em] text-[#334155]">Employment information</p>
             <TextInput id="currentJobTitle" label="Current job title" value={form.currentJobTitle}
               onChange={set('currentJobTitle')} onBlur={touch('currentJobTitle')} error={shown.currentJobTitle} autoComplete="organization-title" maxLength={150} />
+            <div>
+              <Label htmlFor="skill-draft">Skills (optional)</Label>
+              <div className="flex gap-2">
+                <input
+                  id="skill-draft"
+                  name="skill-draft"
+                  type="text"
+                  value={skillDraft}
+                  maxLength={100}
+                  placeholder="e.g. Project Management"
+                  onChange={e => setSkillDraft(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addSkill();
+                    }
+                  }}
+                  className={controlClass()}
+                />
+                <button
+                  type="button"
+                  onClick={addSkill}
+                  className="shrink-0 rounded-[2px] border border-[#05527E] px-4 text-sm font-medium text-[#05527E] transition-colors hover:bg-[#05527E]/5"
+                >
+                  Add
+                </button>
+              </div>
+              {skills.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {skills.map((skill, index) => (
+                    <span
+                      key={`${skill}-${index}`}
+                      className="flex items-center gap-1.5 rounded-full bg-[#F1F5F9] px-3 py-1 text-sm text-[#0F172A]"
+                    >
+                      {skill}
+                      <button
+                        type="button"
+                        onClick={() => removeSkill(index)}
+                        aria-label={`Remove ${skill}`}
+                        className="text-[#64748B] hover:text-[#B91C1C]"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
             <SelectInput id="yearsInCurrentRole" label="Total years in current job title" required options={YEARS_IN_ROLE_OPTIONS}
               value={form.yearsInCurrentRole} onChange={choose('yearsInCurrentRole')} onBlur={touch('yearsInCurrentRole')} error={shown.yearsInCurrentRole} />
             <SelectInput id="referralSource" label="How did you hear about us?" required options={REFERRAL_SOURCE_OPTIONS}
