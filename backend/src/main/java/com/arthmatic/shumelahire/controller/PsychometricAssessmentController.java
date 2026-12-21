@@ -76,4 +76,13 @@ public class PsychometricAssessmentController {
     public List<PsychometricAssessment> getForApplication(@PathVariable String applicationId) {
         return assessmentService.getForApplication(applicationId);
     }
+
+    /** Batched, for the pipeline board's Checks-stage card/modal signal — register #84. Mirrors
+     *  {@code GET /api/background-checks/summary?applicationIds=...}. */
+    @GetMapping("/summary")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    public Map<String, PsychometricAssessmentService.PsychometricSummary> getSummaries(
+            @RequestParam List<String> applicationIds) {
+        return assessmentService.summaryFor(applicationIds);
+    }
 }

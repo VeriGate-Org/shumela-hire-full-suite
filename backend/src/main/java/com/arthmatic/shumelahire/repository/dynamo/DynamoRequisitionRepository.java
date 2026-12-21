@@ -247,6 +247,16 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
                 item.getTimeToHireTargetWorkingDays() != null
                         ? Integer.valueOf(item.getTimeToHireTargetWorkingDays())
                         : null);
+        entity.setRequiredReferenceCheckCount(
+                item.getRequiredReferenceCheckCount() != null
+                        ? Integer.valueOf(item.getRequiredReferenceCheckCount())
+                        : null);
+        if (item.getEnforcePsychometricCompletion() != null) {
+            entity.setEnforcePsychometricCompletion(Boolean.valueOf(item.getEnforcePsychometricCompletion()));
+        }
+        if (item.getEnforceDelinquentCheckCompletion() != null) {
+            entity.setEnforceDelinquentCheckCompletion(Boolean.valueOf(item.getEnforceDelinquentCheckCompletion()));
+        }
         if (item.getApprovedAt() != null) {
             entity.setApprovedAt(TimestampUtils.parseTimestamp(item.getApprovedAt()));
         }
@@ -340,6 +350,12 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
                 entity.getTimeToHireTargetWorkingDays() != null
                         ? entity.getTimeToHireTargetWorkingDays().toString()
                         : null);
+        item.setRequiredReferenceCheckCount(
+                entity.getRequiredReferenceCheckCount() != null
+                        ? entity.getRequiredReferenceCheckCount().toString()
+                        : null);
+        item.setEnforcePsychometricCompletion(Boolean.toString(Boolean.TRUE.equals(entity.getEnforcePsychometricCompletion())));
+        item.setEnforceDelinquentCheckCompletion(Boolean.toString(Boolean.TRUE.equals(entity.getEnforceDelinquentCheckCompletion())));
         if (entity.getApprovedAt() != null) {
             item.setApprovedAt(entity.getApprovedAt().format(ISO_FMT));
         }

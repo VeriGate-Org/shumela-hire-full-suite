@@ -161,6 +161,104 @@ describe('stageState', () => {
       expect(state.tone).toBe('stopped');
       expect(state.line).toBe('Adverse finding');
     });
+
+    // ── register #84: reference / psychometric / delinquent folded into the same signal ──────────────────────────────
+
+    it('a delinquent-register match outranks everything else, even an otherwise-complete board', () => {
+      const state = stageState(base({
+        groupId: 'checks', backendStage: 'BACKGROUND_CHECK',
+        verification: checks({
+          clearCount: 5, allClear: true,
+          referenceChecksRequired: 2, referenceChecksCompleted: 2,
+          psychometricRequired: true, psychometricCompleted: true,
+          delinquentRequired: true, delinquentChecked: true, delinquentMatched: true,
+        }),
+      }));
+      expect(state.tone).toBe('stopped');
+      expect(state.line).toBe('Delinquent-register match');
+      expect(state.action).toBe('reveal');
+    });
+
+    it('a delinquent-register match blocks even on a requisition that never enabled the toggle', () => {
+      const state = stageState(base({
+        groupId: 'checks', backendStage: 'BACKGROUND_CHECK',
+        verification: checks({
+          clearCount: 5, allClear: true,
+          delinquentRequired: false, delinquentChecked: true, delinquentMatched: true,
+        }),
+      }));
+      expect(state.tone).toBe('stopped');
+      expect(state.line).toBe('Delinquent-register match');
+    });
+
+    it('a short reference-check count alone blocks, even with DOTS/psychometric/delinquent all satisfied', () => {
+      const state = stageState(base({
+        groupId: 'checks', backendStage: 'BACKGROUND_CHECK',
+        verification: checks({
+          clearCount: 5, allClear: true,
+          referenceChecksRequired: 2, referenceChecksCompleted: 1,
+        }),
+      }));
+      expect(state.tone).toBe('stopped');
+      expect(state.headline).toContain('Blocked from Offer');
+      expect(state.line).toBe('Reference checks (1 of 2)');
+    });
+
+    it('names every outstanding dimension, not just the first one found', () => {
+      const state = stageState(base({
+        groupId: 'checks', backendStage: 'BACKGROUND_CHECK',
+        verification: checks({
+          clearCount: 5, allClear: true,
+          referenceChecksRequired: 2, referenceChecksCompleted: 1,
+          psychometricRequired: true, psychometricCompleted: false,
+          delinquentRequired: true, delinquentChecked: false,
+        }),
+      }));
+      expect(state.tone).toBe('stopped');
+      expect(state.headline).toBe('Blocked from Offer — 3 of 4 required checks outstanding');
+      expect(state.line).toBe('3 checks outstanding');
+      expect(state.detail).toBe(
+        'Reference checks (1 of 2) · Psychometric assessment · Delinquent-register check'
+      );
+    });
+
+    it('a requisition requiring only some of the four is not blocked by the ones it does not require', () => {
+      const state = stageState(base({
+        groupId: 'checks', backendStage: 'BACKGROUND_CHECK',
+        verification: checks({
+          clearCount: 5, allClear: true,
+          referenceChecksRequired: 2, referenceChecksCompleted: 2,
+          psychometricRequired: false, psychometricCompleted: false,
+          delinquentRequired: false, delinquentChecked: false,
+        }),
+      }));
+      expect(state.tone).toBe('settled');
+      expect(state.action).toBe('move');
+      expect(state.headline).toBe('All 2 required checks clear');
+    });
+
+    it('a requisition requiring none of the four still reads "No checks required" unchanged', () => {
+      const state = stageState(base({
+        groupId: 'checks', backendStage: 'BACKGROUND_CHECK',
+        verification: checks({
+          totalRequired: 0, allClear: false, enforceCheckCompletion: false,
+          referenceChecksRequired: 0, referenceChecksCompleted: 0,
+        }),
+      }));
+      expect(state.tone).toBe('neutral');
+      expect(state.line).toBe('No checks required');
+      expect(state.action).toBe('move');
+    });
+
+    it('verification data missing the three new dimensions entirely (a plain VerificationSummary) still works, treating them as not required', () => {
+      const state = stageState(base({
+        groupId: 'checks', backendStage: 'BACKGROUND_CHECK',
+        verification: { clearCount: 5, totalRequired: 5, hasAdverse: false, allClear: true,
+          noneStarted: false, enforceCheckCompletion: true },
+      }));
+      expect(state.tone).toBe('settled');
+      expect(state.action).toBe('move');
+    });
   });
 
   describe('Offer', () => {

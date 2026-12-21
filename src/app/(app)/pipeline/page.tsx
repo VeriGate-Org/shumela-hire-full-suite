@@ -65,6 +65,7 @@ import ShortlistButton from '@/components/ShortlistButton';
 import BulkActionBar, { BulkSelect, BulkButton } from '@/components/record/BulkActionBar';
 import { useAuth } from '@/contexts/AuthContext';
 import VerificationStatusSummary, { VerificationSummary } from '@/components/VerificationStatusSummary';
+import ReferenceCheckPanel from '@/components/ReferenceCheckPanel';
 import OfferSummaryPanel from '@/components/OfferSummaryPanel';
 import InterviewSummaryPanel from '@/components/InterviewSummaryPanel';
 import ErrorState from '@/components/ErrorState';
@@ -276,6 +277,12 @@ export default function PipelinePage() {
     performedBy?: string;
   }>>([]);
   const [verificationSummaries, setVerificationSummaries] = useState<Record<string, VerificationSummary>>({});
+  // The other three checks dimensions (register #84) — kept as their own batched maps, mirroring
+  // verificationSummaries, and merged into one ChecksState per card in verificationStateFor below
+  // rather than reshaping any of them to match the others' shape.
+  const [referenceCheckSummaries, setReferenceCheckSummaries] = useState<Record<string, { required: number; completed: number }>>({});
+  const [psychometricSummaries, setPsychometricSummaries] = useState<Record<string, { required: boolean; completed: boolean }>>({});
+  const [delinquentSummaries, setDelinquentSummaries] = useState<Record<string, { required: boolean; checked: boolean; matched: boolean }>>({});
   // Per-card decoration from GET /api/pipeline/board-cards. An id absent from this map means the
   // batch did not answer for it — which is not the same as the card having nothing to show.
   const [boardCards, setBoardCards] = useState<Record<string, BoardCard>>({});
@@ -374,6 +381,88 @@ export default function PipelinePage() {
     }
   }, []);
 
+  // The remaining three checks dimensions (register #84) — same batched-by-applicationId shape
+  // and the same stage filter as loadVerificationSummaries above, so the four loaders always agree
+  // on which applications are in the Checks group.
+  const loadReferenceCheckSummaries = useCallback(async (apps: Application[]) => {
+    const checksApps = apps.filter(a => ['REFERENCE_CHECK', 'BACKGROUND_CHECK'].includes(a.backendStage));
+    if (checksApps.length === 0) {
+      setReferenceCheckSummaries({});
+      return;
+    }
+    try {
+      const ids = checksApps.map(a => a.id);
+      const response = await apiFetch(`/api/reference-checks/summary?applicationIds=${ids.join(',')}`);
+      if (response.ok) {
+        const data = await response.json();
+        setReferenceCheckSummaries(data || {});
+      }
+    } catch {
+      // Gracefully ignore — feature may not be enabled
+    }
+  }, []);
+
+  const loadPsychometricSummaries = useCallback(async (apps: Application[]) => {
+    const checksApps = apps.filter(a => ['REFERENCE_CHECK', 'BACKGROUND_CHECK'].includes(a.backendStage));
+    if (checksApps.length === 0) {
+      setPsychometricSummaries({});
+      return;
+    }
+    try {
+      const ids = checksApps.map(a => a.id);
+      const response = await apiFetch(`/api/psychometric-assessments/summary?applicationIds=${ids.join(',')}`);
+      if (response.ok) {
+        const data = await response.json();
+        setPsychometricSummaries(data || {});
+      }
+    } catch {
+      // Gracefully ignore — feature may not be enabled
+    }
+  }, []);
+
+  const loadDelinquentSummaries = useCallback(async (apps: Application[]) => {
+    const checksApps = apps.filter(a => ['REFERENCE_CHECK', 'BACKGROUND_CHECK'].includes(a.backendStage));
+    if (checksApps.length === 0) {
+      setDelinquentSummaries({});
+      return;
+    }
+    try {
+      const ids = checksApps.map(a => a.id);
+      const response = await apiFetch(`/api/delinquent-register/summary?applicationIds=${ids.join(',')}`);
+      if (response.ok) {
+        const data = await response.json();
+        setDelinquentSummaries(data || {});
+      }
+    } catch {
+      // Gracefully ignore — feature may not be enabled
+    }
+  }, []);
+
+  /**
+   * One combined ChecksState per application, for stageState() — the single place the four
+   * independently-loaded summaries above are reconciled, so the card and the detail modal read the
+   * same merged object rather than each doing their own merge (and risking two different ones).
+   * Null exactly when DOTS has not answered for this id yet, the same "not loaded" signal
+   * verificationSummaries already carried on its own.
+   */
+  const verificationStateFor = useCallback((applicationId: string) => {
+    const dots = verificationSummaries[applicationId];
+    if (!dots) return null;
+    const ref = referenceCheckSummaries[applicationId];
+    const psych = psychometricSummaries[applicationId];
+    const delinquent = delinquentSummaries[applicationId];
+    return {
+      ...dots,
+      referenceChecksRequired: ref?.required,
+      referenceChecksCompleted: ref?.completed,
+      psychometricRequired: psych?.required,
+      psychometricCompleted: psych?.completed,
+      delinquentRequired: delinquent?.required,
+      delinquentChecked: delinquent?.checked,
+      delinquentMatched: delinquent?.matched,
+    };
+  }, [verificationSummaries, referenceCheckSummaries, psychometricSummaries, delinquentSummaries]);
+
   const loadShortlistStates = useCallback(async (apps: Application[]) => {
     if (apps.length === 0) {
       setShortlistStates({});
@@ -466,6 +555,9 @@ export default function PipelinePage() {
       });
       setApplications(mapped);
       loadVerificationSummaries(mapped);
+      loadReferenceCheckSummaries(mapped);
+      loadPsychometricSummaries(mapped);
+      loadDelinquentSummaries(mapped);
       loadShortlistStates(mapped);
       // Card decoration in ONE call — legal moves, offer state, interview state.
       //
@@ -483,7 +575,7 @@ export default function PipelinePage() {
     } finally {
       setLoading(false);
     }
-  }, [loadVerificationSummaries, loadShortlistStates, loadBoardCards]);
+  }, [loadVerificationSummaries, loadReferenceCheckSummaries, loadPsychometricSummaries, loadDelinquentSummaries, loadShortlistStates, loadBoardCards]);
 
   // P5: Fetch backend analytics
   // Note: the backend /api/pipeline/analytics returns { funnel, averageStageDurations, conversions, ... }
@@ -1341,7 +1433,6 @@ export default function PipelinePage() {
                   <div className="p-2.5 flex flex-col gap-2 overflow-y-auto max-h-[560px] flex-1 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-thumb]:rounded-sm">
                     {stageApplications.map(application => {
                       const cardState = boardCards[String(application.id)];
-                      const verification = verificationSummaries[application.id];
                       // One derivation, shared with the detail modal. The card and the modal used
                       // to reach their own conclusions about the same candidate from the same data.
                       const state = stageState({
@@ -1350,7 +1441,7 @@ export default function PipelinePage() {
                         pipelineStageEnteredAt: application.pipelineStageEnteredAt,
                         hasScreeningNote: Boolean(application.screeningNotes?.trim()),
                         card: cardState,
-                        verification: verification ?? null,
+                        verification: verificationStateFor(String(application.id)),
                         analytics,
                         regressed: regressed.has(String(application.id)),
                       });
@@ -1390,9 +1481,12 @@ export default function PipelinePage() {
                             setSelectedIds(next);
                           }}
                           checkDots={
-                            stage.id === 'checks' && verification && verification.totalRequired > 0
-                              ? { clear: verification.clearCount, total: verification.totalRequired }
-                              : null
+                            (() => {
+                              const dots = verificationSummaries[application.id];
+                              return stage.id === 'checks' && dots && dots.totalRequired > 0
+                                ? { clear: dots.clearCount, total: dots.totalRequired }
+                                : null;
+                            })()
                           }
                           // Applied and Screening only: ApplicationLifecycleGuard already refuses to
                           // move an application into an interview stage unless it is shortlisted
@@ -1599,7 +1693,6 @@ export default function PipelinePage() {
           const serverMoveLabel = serverMoveGroup?.displayName
             ?? (serverMove ? (BACKEND_STAGE_DISPLAY[serverMove] ?? 'Next') : 'Next');
           const summary = verificationSummaries[selectedApplication.id];
-          const checksBlocked = currentGroupId === 'checks' && summary?.enforceCheckCompletion && !summary?.allClear;
           const isChecksStage = ['REFERENCE_CHECK', 'BACKGROUND_CHECK'].includes(selectedApplication.backendStage);
           const isHiredStage = selectedApplication.backendStage === 'HIRED';
           const isOfferRelated = ['OFFER_PREPARATION', 'OFFER_EXTENDED', 'OFFER_NEGOTIATION', 'OFFER_ACCEPTED', 'HIRED'].includes(selectedApplication.backendStage);
@@ -1619,10 +1712,16 @@ export default function PipelinePage() {
             pipelineStageEnteredAt: selectedApplication.pipelineStageEnteredAt,
             hasScreeningNote: Boolean(selectedApplication.screeningNotes?.trim()),
             card: boardCards[String(selectedApplication.id)],
-            verification: summary ?? null,
+            verification: verificationStateFor(String(selectedApplication.id)),
             analytics,
             regressed: regressed.has(String(selectedApplication.id)),
           });
+
+          // Retired the independently-computed checksBlocked boolean (register #84) — it was a
+          // narrower re-derivation of exactly what stageState() already answers, and the two could
+          // only ever agree by construction, never by a second check. state.action is the single
+          // source of truth the Kanban card reads too.
+          const checksBlocked = state.action !== 'move';
 
           const candidateName = `${selectedApplication.candidate.firstName} ${selectedApplication.candidate.lastName}`;
 
@@ -1796,6 +1895,9 @@ export default function PipelinePage() {
               )}
               <DelinquentRegisterCheckPanel applicationId={selectedApplication.id} />
               <PsychometricAssessmentCard applicationId={selectedApplication.id} readOnly={isHiredStage} />
+              {isChecksStage && (
+                <ReferenceCheckPanel applicationId={selectedApplication.id} readOnly={isHiredStage} />
+              )}
             </div>
           );
 

@@ -36,14 +36,34 @@ export type SignalTone = 'settled' | 'owed' | 'stopped' | 'neutral';
  */
 export const MIN_MEDIAN_SAMPLE = 5;
 
-/** The verification fields this module reads. `VerificationSummary` satisfies it structurally. */
+/**
+ * The verification fields this module reads. `VerificationSummary` (DOTS-only) satisfies it
+ * structurally, which is why the four reg-84 dimensions below are optional rather than required —
+ * a caller that has not merged in the other three summaries yet still type-checks, and those
+ * dimensions are simply treated as not required (see {@link checksStateFor}).
+ */
 export interface ChecksState {
+  // Background checks (DOTS), unchanged from before register #84.
   clearCount: number;
   totalRequired: number;
   hasAdverse: boolean;
   allClear: boolean;
   noneStarted: boolean;
   enforceCheckCompletion: boolean;
+  // Reference checks (register #82) — always enforced once an application reaches the Checks
+  // group; `referenceChecksRequired` is never 0 in production (1-10, server-validated), but is
+  // left a plain number rather than a boolean so a defensive 0 still reads as "not required".
+  referenceChecksRequired?: number;
+  referenceChecksCompleted?: number;
+  // Psychometric assessment (register #84) — togglable per requisition; gates on a COMPLETED
+  // assessment existing at all, never on the free-text recommendation.
+  psychometricRequired?: boolean;
+  psychometricCompleted?: boolean;
+  // Delinquent-register check (register #84) — togglable per requisition for "must have been
+  // run at all," but a match blocks regardless of that toggle (mirrors DOTS's own `hasAdverse`).
+  delinquentRequired?: boolean;
+  delinquentChecked?: boolean;
+  delinquentMatched?: boolean;
 }
 
 export interface StageInput {
@@ -190,37 +210,102 @@ function interviewState(input: StageInput): StageState {
     detail: 'Nothing is booked and no feedback has been recorded.', action: 'reveal' };
 }
 
+/** One of the four checks dimensions, resolved to a plain required/satisfied/label shape so
+ *  {@link checksStateFor} can treat them uniformly once the two always-blocking cases (adverse,
+ *  delinquent match) are out of the way. */
+interface CheckDimension {
+  label: string;
+  required: boolean;
+  satisfied: boolean;
+}
+
+function checksDimensions(v: ChecksState): CheckDimension[] {
+  const referenceRequired = v.referenceChecksRequired ?? 0;
+  const referenceCompleted = v.referenceChecksCompleted ?? 0;
+  return [
+    {
+      label: `Background checks (${v.clearCount} of ${v.totalRequired})`,
+      required: v.totalRequired > 0 && v.enforceCheckCompletion,
+      satisfied: v.allClear,
+    },
+    {
+      label: `Reference checks (${referenceCompleted} of ${referenceRequired})`,
+      required: referenceRequired > 0,
+      satisfied: referenceCompleted >= referenceRequired,
+    },
+    {
+      label: 'Psychometric assessment',
+      required: v.psychometricRequired === true,
+      satisfied: v.psychometricCompleted === true,
+    },
+    {
+      label: 'Delinquent-register check',
+      required: v.delinquentRequired === true,
+      satisfied: v.delinquentChecked === true,
+    },
+  ];
+}
+
 function checksStateFor(input: StageInput): StageState {
   const v = input.verification;
-  if (!v || v.totalRequired === 0) {
+  if (!v) {
     return { tone: 'neutral', line: 'No checks required', headline: 'No checks required for this role',
       detail: null, action: 'move' };
   }
+
+  // Priority 1 — these two always block, independently of whether the requisition formally
+  // requires the check that found them (mirrors DotsAfricaService's hasAdverse behaviour, and
+  // DelinquentRegisterService.enforceDelinquentCheckCompletion's identical reasoning for a match).
   if (v.hasAdverse) {
     return { tone: 'stopped', line: 'Adverse finding', headline: 'Adverse finding — review required',
       detail: 'Progression is barred until the finding is reviewed.', action: 'reveal' };
   }
-  if (v.allClear) {
-    return { tone: 'settled', line: `All ${v.totalRequired} clear`,
-      headline: `All ${v.totalRequired} checks clear`, detail: 'Cleared to proceed to Offer.', action: 'move' };
+  if (v.delinquentMatched) {
+    return { tone: 'stopped', line: 'Delinquent-register match',
+      headline: 'Delinquent-register match — review required',
+      detail: 'Progression is barred until the match is reviewed.', action: 'reveal' };
   }
-  const outstanding = v.totalRequired - v.clearCount;
-  if (v.enforceCheckCompletion) {
+
+  const dimensions = checksDimensions(v);
+  const required = dimensions.filter(d => d.required);
+  const outstanding = required.filter(d => !d.satisfied);
+
+  if (outstanding.length > 0) {
     return {
       tone: 'stopped',
-      line: `${v.clearCount} of ${v.totalRequired} clear`,
-      headline: `Blocked from Offer — ${outstanding} of ${v.totalRequired} outstanding`,
-      detail: 'This vacancy enforces check completion. The move will be refused until all clear.',
+      line: outstanding.length === 1 ? outstanding[0].label : `${outstanding.length} checks outstanding`,
+      headline: `Blocked from Offer — ${outstanding.length} of ${required.length} required checks outstanding`,
+      detail: outstanding.map(d => d.label).join(' · '),
       action: 'reveal',
     };
   }
-  return {
-    tone: 'owed',
-    line: v.noneStarted ? 'Checks not started' : `${v.clearCount} of ${v.totalRequired} clear`,
-    headline: v.noneStarted ? 'Verification checks not started' : `${v.clearCount} of ${v.totalRequired} checks clear`,
-    detail: `${outstanding} still outstanding.`,
-    action: 'reveal',
-  };
+
+  if (required.length > 0) {
+    return {
+      tone: 'settled',
+      line: 'All required checks clear',
+      headline: `All ${required.length} required checks clear`,
+      detail: 'Cleared to proceed to Offer.',
+      action: 'move',
+    };
+  }
+
+  // Nothing is formally required, but DOTS may still carry informational check types the
+  // requisition tracks without enforcing — surface those as owed rather than silent, same as
+  // before this dimension was folded into the combined required/outstanding list above.
+  if (v.totalRequired > 0 && !v.allClear) {
+    const dotsOutstanding = v.totalRequired - v.clearCount;
+    return {
+      tone: 'owed',
+      line: v.noneStarted ? 'Checks not started' : `${v.clearCount} of ${v.totalRequired} clear`,
+      headline: v.noneStarted ? 'Verification checks not started' : `${v.clearCount} of ${v.totalRequired} checks clear`,
+      detail: `${dotsOutstanding} still outstanding.`,
+      action: 'reveal',
+    };
+  }
+
+  return { tone: 'neutral', line: 'No checks required', headline: 'No checks required for this role',
+    detail: null, action: 'move' };
 }
 
 function offerState(input: StageInput): StageState {

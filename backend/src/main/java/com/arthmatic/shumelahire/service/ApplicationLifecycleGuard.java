@@ -74,6 +74,32 @@ public class ApplicationLifecycleGuard {
     @Lazy
     private BackgroundCheckService backgroundCheckService;
 
+    /** Independent gate from the DOTS one above — IDC does not use DOTS's own REFERENCE_CHECK
+     *  type at all (register #82), so this enforces in-house reference-check completion on its
+     *  own terms, called alongside (never instead of) {@link #enforceBackgroundCheckCompletion}. */
+    @Autowired
+    private ReferenceCheckService referenceCheckService;
+
+    /** Register #84, same independence as {@code referenceCheckService} above — gates on a
+     *  completed psychometric assessment, called alongside the other three checks gates.
+     *
+     *  <p>{@code @Lazy}: {@code PsychometricAssessmentService} itself depends on this guard (to
+     *  gate {@code request()}/{@code schedule()}), the same construction-time cycle
+     *  {@code backgroundCheckService} above already has to work around. */
+    @Autowired
+    @Lazy
+    private PsychometricAssessmentService psychometricAssessmentService;
+
+    /** Register #84, same independence as the others — gates on a clear, recorded
+     *  delinquent-register check.
+     *
+     *  <p>{@code @Lazy}: {@code DelinquentRegisterService} itself depends on this guard (to gate
+     *  {@code check()}), the same cycle as {@code backgroundCheckService} and
+     *  {@code psychometricAssessmentService} above. */
+    @Autowired
+    @Lazy
+    private DelinquentRegisterService delinquentRegisterService;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public void requireNotTerminal(Application application, String action) {
@@ -142,7 +168,16 @@ public class ApplicationLifecycleGuard {
         }
 
         if (PipelineStage.requiresCompletedChecks(fromStage, toStage)) {
+            // Both fire together, unconditionally — never "whichever stage is nominally being
+            // left" — because a move can skip both REFERENCE_CHECK and BACKGROUND_CHECK in one
+            // transition (PipelineStage.canProgressTo allows skipping up to two stages), and a
+            // requisition can require either control, both, or neither independently of the other.
+            // Register #84 extends this to all four checks gates — same reasoning, all fire
+            // together, unconditionally.
             enforceBackgroundCheckCompletion(application);
+            referenceCheckService.enforceReferenceCheckCompletion(application);
+            psychometricAssessmentService.enforcePsychometricCompletion(application);
+            delinquentRegisterService.enforceDelinquentCheckCompletion(application);
         }
     }
 

@@ -99,6 +99,37 @@ public class Requisition extends TenantAwareEntity {
     private Boolean enforceCheckCompletion = false;
 
     /**
+     * How many in-house {@code ReferenceCheck} records (register #82) must show {@code COMPLETED}
+     * before a candidate may progress out of the {@code REFERENCE_CHECK} pipeline stage. IDC does
+     * not use DOTS Africa's {@code REFERENCE_CHECK} type at all, so this is an independent gate
+     * from {@link #requiredCheckTypes}/{@link #enforceCheckCompletion} above, not a variant of it —
+     * both are enforced together, never instead of each other.
+     * <p>
+     * {@code null} on an unset/pre-existing requisition resolves to a default of 2 at the point of
+     * enforcement ({@code ReferenceCheckService.enforceReferenceCheckCompletion}), the same
+     * null-means-"use the default" convention {@link #timeToHireTargetWorkingDays} already uses —
+     * not stored as 2 here, so a record predating this field is distinguishable from one that was
+     * explicitly set to 2.
+     */
+    private Integer requiredReferenceCheckCount;
+
+    /**
+     * Whether a candidate must have a {@code COMPLETED} psychometric assessment on file before
+     * progressing out of the {@code REFERENCE_CHECK}/{@code BACKGROUND_CHECK} group — register
+     * #84. Gates on completion only, not on the content of the assessment's free-text
+     * {@code recommendation} field, which has no pass/fail structure to read.
+     */
+    private Boolean enforcePsychometricCompletion = false;
+
+    /**
+     * Whether a candidate must have a delinquent-register check recorded (and clear) before
+     * progressing — register #84. Independent of this flag: a match always blocks, the same
+     * asymmetry {@link #enforceCheckCompletion}'s DOTS gate already has for an adverse finding.
+     * This flag only controls whether the check is required to have been run at all.
+     */
+    private Boolean enforceDelinquentCheckCompletion = false;
+
+    /**
      * Whether, when both HR and Executive approval are required (see
      * {@code DelegationMatrixService#requiredChain}), they are sought concurrently rather than one
      * after the other — register item #49. Default {@code false} preserves today's serial
@@ -228,6 +259,15 @@ public class Requisition extends TenantAwareEntity {
 
     public Boolean getEnforceCheckCompletion() { return enforceCheckCompletion; }
     public void setEnforceCheckCompletion(Boolean enforceCheckCompletion) { this.enforceCheckCompletion = enforceCheckCompletion; }
+
+    public Integer getRequiredReferenceCheckCount() { return requiredReferenceCheckCount; }
+    public void setRequiredReferenceCheckCount(Integer requiredReferenceCheckCount) { this.requiredReferenceCheckCount = requiredReferenceCheckCount; }
+
+    public Boolean getEnforcePsychometricCompletion() { return enforcePsychometricCompletion; }
+    public void setEnforcePsychometricCompletion(Boolean enforcePsychometricCompletion) { this.enforcePsychometricCompletion = enforcePsychometricCompletion; }
+
+    public Boolean getEnforceDelinquentCheckCompletion() { return enforceDelinquentCheckCompletion; }
+    public void setEnforceDelinquentCheckCompletion(Boolean enforceDelinquentCheckCompletion) { this.enforceDelinquentCheckCompletion = enforceDelinquentCheckCompletion; }
 
     public Boolean getParallelApproval() { return parallelApproval; }
     public void setParallelApproval(Boolean parallelApproval) { this.parallelApproval = parallelApproval; }
