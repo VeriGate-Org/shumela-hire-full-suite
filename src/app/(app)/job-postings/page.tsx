@@ -372,7 +372,6 @@ export default function JobPostingsPage() {
         const payload = new URLSearchParams();
         const actionMap: Record<string, string> = {
           'submit-for-approval': 'submittedBy',
-          'approve': 'approvedBy',
           'publish': 'publishedBy',
           'unpublish': 'unpublishedBy',
           'close': 'closedBy',

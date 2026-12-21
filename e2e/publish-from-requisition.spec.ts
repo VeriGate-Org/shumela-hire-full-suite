@@ -1,10 +1,10 @@
 import { test, expect, Page, Route } from '@playwright/test';
 
 /**
- * Publishing a job posting from an approved requisition, in a real browser.
+ * Raising a job posting from an approved requisition, in a real browser.
  *
  * The job details come from the requisition and cannot be edited; only the channels can. The
- * channels are pre-ticked from Settings, and the last button publishes. What matters is the
+ * channels are pre-ticked from Settings, and the last button submits for approval. What matters is the
  * request the browser sends, so that is what these tests assert.
  *
  * The API is stubbed at the network boundary; routing, hydration, the auth context and the
@@ -91,7 +91,7 @@ test.beforeEach(async ({ page }) => {
   await signInAs(page, 'RECRUITER');
 });
 
-test('a recruiter picks an approved requisition, reviews it read-only, and publishes to the chosen channels', async ({ page }) => {
+test('a recruiter picks an approved requisition, reviews it read-only, and submits it for approval with the chosen channels', async ({ page }) => {
   const published = await stubApi(page);
   await page.goto('/job-postings/new');
 
@@ -116,8 +116,9 @@ test('a recruiter picks an approved requisition, reviews it read-only, and publi
   await page.getByRole('checkbox', { name: 'LinkedIn' }).check();
   await next.click();
 
-  await expect(page.getByRole('button', { name: /submit|create/i })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText(/other than you must approve it first/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Submit for approval', exact: true }).click();
 
   await expect.poll(() => published.length).toBe(1);
   expect(published[0]).toEqual({ requisitionId: REQ_ID, boardTypes: ['INTERNAL_PORTAL', 'LINKEDIN'] });
@@ -133,7 +134,7 @@ test('arriving from a requisition pre-selects it', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^next/i })).toBeEnabled();
 });
 
-test('publishing needs at least one channel', async ({ page }) => {
+test('submitting needs at least one channel', async ({ page }) => {
   await stubApi(page);
   await page.goto(`/job-postings/new?requisitionId=${REQ_ID}`);
   const next = page.getByRole('button', { name: /^next/i });

@@ -94,7 +94,10 @@ public class PendingApprovalsService {
             collect(result, "requisitions", items, () -> requisitions(viewer));
         }
         if (anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER")) {
-            collect(result, "jobAdverts", items, this::jobAdverts);
+            // A posting needs a second person, so the viewer's own are not theirs to decide.
+            // They are listed under "raised by you" instead.
+            String viewerId = actorResolver == null ? null : actorResolver.userId(viewer).orElse(null);
+            collect(result, "jobAdverts", items, () -> jobAdverts(posting -> !posting.isRaisedBy(viewerId)));
         }
         if (anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER", "ROLE_EXECUTIVE")) {
             collect(result, "salaryRecommendations", items, this::salaryRecommendations);
@@ -190,11 +193,9 @@ public class PendingApprovalsService {
 
     private List<PendingApproval> jobAdvertsRaisedBy(String viewerId) {
         List<PendingApproval> out = new ArrayList<>();
-        for (PendingApproval item : jobAdverts()) {
-            if (viewerId.equals(item.getRaisedBy())) {
-                item.setWaitingOn("HR approval");
-                out.add(item);
-            }
+        for (PendingApproval item : jobAdverts(posting -> posting.isRaisedBy(viewerId))) {
+            item.setWaitingOn("HR approval");
+            out.add(item);
         }
         return out;
     }
@@ -333,10 +334,11 @@ public class PendingApprovalsService {
         return item;
     }
 
-    private List<PendingApproval> jobAdverts() {
+    private List<PendingApproval> jobAdverts(java.util.function.Predicate<JobPosting> include) {
         List<PendingApproval> out = new ArrayList<>();
         for (JobPosting posting :
                 jobPostingRepository.findByStatusOrderByCreatedAtDesc(JobPostingStatus.PENDING_APPROVAL)) {
+            if (!include.test(posting)) continue;
             PendingApproval item = new PendingApproval();
             item.setId(String.valueOf(posting.getId()));
             item.setKind(PendingApproval.Kind.JOB_ADVERT);

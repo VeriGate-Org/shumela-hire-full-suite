@@ -58,7 +58,7 @@ export const gettingStartedByRole: GettingStartedGuide[] = [
     roles: ['RECRUITER', 'HR_MANAGER'],
     steps: [
       { step: 1, title: 'Review the Dashboard', description: 'The Dashboard provides an at-a-glance view of open requisitions, pipeline health, and upcoming interviews. Use it as your daily starting point.', href: '/dashboard' },
-      { step: 2, title: 'Create a Job Posting', description: 'Navigate to Job Postings and select "New Job". Fill in the role details, requirements, and compensation range. Once published, the posting is visible to candidates.', href: '/job-postings' },
+      { step: 2, title: 'Create a Job Posting', description: 'Navigate to Job Postings and start a new vacancy from an approved requisition. Choose where it is advertised and submit it for approval. Once an HR Manager or Administrator approves it, it is published to those channels.', href: '/job-postings' },
       { step: 3, title: 'Configure Pipeline Stages', description: 'Open Pipeline Management to define the stages a candidate moves through — screening, technical assessment, interview, offer, and so on. Stages can be reordered at any time.', href: '/pipeline' },
       { step: 4, title: 'Review Applications', description: 'Incoming applications appear in the Applications view. Use filters to sort by date, status, or AI screening score. Click into any application to see the full candidate profile.', href: '/applications' },
       { step: 5, title: 'Schedule Interviews', description: 'From an application detail page, schedule interviews directly. Select panellists, choose a time slot, and the system sends calendar invitations automatically.', href: '/interviews' },

@@ -52,29 +52,39 @@ public class JobPostingService {
     }
 
     /**
-     * Authority level at or above which a submitter approves their own job posting.
-     *
-     * <p>A Talent Acquisition Manager owns the vacancies they run, so their own submissions do not
-     * queue for someone else. A TA Specialist — {@code RECRUITER}, priority 60 — sits below this
-     * line and still requires a manager or above to approve. This is the same delegated-authority
-     * idea the requisition chain applies by value, applied here by seniority, and it reuses the
-     * priority ordering already declared on {@link User.Role}.</p>
+     * Every posting is approved by a second person, whatever the raiser's seniority. Neither the
+     * person who raised it nor the person who submitted it may approve or reject it.
      */
-    private static final User.Role SELF_APPROVAL_THRESHOLD = User.Role.HIRING_MANAGER;
+    private static void assertSecondPerson(JobPosting jobPosting, String actorUserId) {
+        if (actorUserId == null || actorUserId.isBlank()) {
+            throw new IllegalStateException("Your sign-in is not linked to a user, so this decision cannot be recorded.");
+        }
+        if (jobPosting.isRaisedBy(actorUserId)) {
+            throw new IllegalStateException(
+                    "You raised this job posting, so another HR Manager or Administrator must decide on it.");
+        }
+    }
 
     /**
-     * True when this user may approve their own submission.
-     *
-     * <p>Unknown users deliberately fall through to requiring approval — the safe direction.</p>
+     * Tells the people who can decide: every HR Manager except whoever raised it, or the
+     * Administrators when that leaves nobody.
      */
-    private boolean holdsSelfApprovalAuthority(String userId) {
-        if (userId == null || userId.isBlank()) {
-            return false;
+    private void notifyApprovers(JobPosting jobPosting) {
+        List<User> approvers = approversWithRole(User.Role.HR_MANAGER, jobPosting);
+        if (approvers.isEmpty()) {
+            approvers = approversWithRole(User.Role.ADMIN, jobPosting);
         }
-        return userRepository.findById(userId)
-                .map(User::getRole)
-                .filter(role -> role.hasPermission(SELF_APPROVAL_THRESHOLD))
-                .isPresent();
+        if (approvers.isEmpty()) {
+            logger.warn("Job posting {} is waiting for approval but nobody can approve it", jobPosting.getId());
+        }
+        approvers.forEach(approver ->
+                notificationService.notifyApprovalRequired(approver.getId(), "Job Posting", jobPosting.getTitle()));
+    }
+
+    private List<User> approversWithRole(User.Role role, JobPosting jobPosting) {
+        return userRepository.findByRole(role).stream()
+                .filter(user -> !jobPosting.isRaisedBy(user.getId()))
+                .toList();
     }
 
     /**
@@ -206,38 +216,37 @@ public class JobPostingService {
     }
 
     /**
-     * Create a posting from an approved requisition and publish it in one step.
+     * Create a posting from an approved requisition and submit it for approval.
      *
-     * <p>The requisition's approval is the posting's approval: the requisition already went through
-     * HR (and, above the threshold, executive) approval for exactly this role and band, and the
-     * posting carries nothing the requisition did not. The posting is stored as approved by the
-     * publisher with a note naming the requisition, and both events are audited, so the trail shows
-     * where the authority came from. Publishing then runs the ordinary path, which re-checks the
-     * requisition.</p>
+     * <p>The requisition's approval authorises the hire, not the advert: the posting still needs a
+     * second person's approval. The chosen channels are kept on the posting so that approving it
+     * can publish it to them; see {@link RequisitionPublishingService#approve}.</p>
      */
-    public JobPostingResponse publishFromRequisition(String requisitionId, boolean channelInternal,
-                                                     boolean channelExternal, String actorUserId) {
+    public JobPostingResponse submitFromRequisition(String requisitionId, java.util.Set<JobBoardType> channels,
+                                                    String actorUserId) {
+        // Without a known raiser there is no way to tell that the approver is somebody else.
+        if (actorUserId == null || actorUserId.isBlank()) {
+            throw new IllegalStateException("Your sign-in is not linked to a user, so a job posting cannot be raised.");
+        }
         Requisition requisition = approvedRequisition(requisitionId);
 
         JobPosting posting = draftFromRequisition(requisition);
         posting.setSlug(generateSlug(posting.getTitle()));
         posting.setCreatedBy(actorUserId);
-        posting.setStatus(JobPostingStatus.APPROVED);
-        posting.setApprovedBy(actorUserId);
-        posting.setApprovedAt(LocalDateTime.now());
-        // Named, not numbered: the note is read on screen, and the posting already carries the
-        // requisition's id in requisitionId for anything that needs to follow the link.
-        posting.setApprovalNotes(String.format("Approved through requisition '%s'%s",
-                requisition.getJobTitle(),
-                requisition.getApprovedAt() != null ? ", approved " + requisition.getApprovedAt().toLocalDate() : ""));
+        posting.setSubmittedBy(actorUserId);
+        posting.setSubmittedForApprovalAt(LocalDateTime.now());
+        posting.setStatus(JobPostingStatus.PENDING_APPROVAL);
+        posting.setRequestedChannels(channels.stream().map(Enum::name).collect(Collectors.joining(",")));
         JobPosting saved = jobPostingRepository.save(posting);
 
         auditLogService.logUserAction(actorUserId, "JOB_POSTING_CREATED", "JOB_POSTING", saved.getId(),
                 saved.getTitle() + " (ID: " + saved.getId() + ") from requisition '" + requisition.getJobTitle() + "'");
-        auditLogService.logUserAction(actorUserId, "JOB_POSTING_APPROVED", "JOB_POSTING", saved.getId(),
-                saved.getTitle() + " (ID: " + saved.getId() + "): " + saved.getApprovalNotes());
+        auditLogService.logUserAction(actorUserId, "JOB_POSTING_SUBMITTED_FOR_APPROVAL", "JOB_POSTING", saved.getId(),
+                saved.getTitle() + " (ID: " + saved.getId() + "): To be published to "
+                        + channels.stream().map(JobBoardType::getDisplayName).collect(Collectors.joining(", ")));
+        notifyApprovers(saved);
 
-        return publishJobPosting(saved.getId(), actorUserId, channelInternal, channelExternal);
+        return JobPostingResponse.fromEntity(saved);
     }
 
     /**
@@ -414,36 +423,18 @@ public class JobPostingService {
             throw new IllegalStateException("Job posting cannot be submitted for approval in current status: " + jobPosting.getStatus());
         }
         
-        LocalDateTime now = LocalDateTime.now();
-        jobPosting.setSubmittedForApprovalAt(now);
-
-        boolean selfApproves = holdsSelfApprovalAuthority(submittedBy);
-
-        if (selfApproves) {
-            // Delegated authority — the submitter is a hiring manager or above, so the posting is
-            // approved on submission rather than queuing for someone more senior. Recorded as a
-            // real approval, with who and why, so the audit trail explains the shortcut.
-            jobPosting.setStatus(JobPostingStatus.APPROVED);
-            jobPosting.setApprovedBy(submittedBy);
-            jobPosting.setApprovedAt(now);
-            jobPosting.setApprovalNotes("Approved under delegated authority: submitter holds "
-                    + SELF_APPROVAL_THRESHOLD.getDisplayName() + " authority or above.");
-        } else {
-            jobPosting.setStatus(JobPostingStatus.PENDING_APPROVAL);
-        }
+        jobPosting.setSubmittedForApprovalAt(LocalDateTime.now());
+        jobPosting.setSubmittedBy(submittedBy);
+        jobPosting.setStatus(JobPostingStatus.PENDING_APPROVAL);
 
         JobPosting updatedJobPosting = jobPostingRepository.save(jobPosting);
 
         // Log to audit
-        auditLogService.logUserAction(submittedBy,
-                selfApproves ? "JOB_POSTING_APPROVED_UNDER_DELEGATED_AUTHORITY"
-                             : "JOB_POSTING_SUBMITTED_FOR_APPROVAL",
+        auditLogService.logUserAction(submittedBy, "JOB_POSTING_SUBMITTED_FOR_APPROVAL",
                 "JOB_POSTING", updatedJobPosting.getId(),
                 updatedJobPosting.getTitle() + " (ID: " + updatedJobPosting.getId() + ")");
 
-        if (!selfApproves) {
-            notificationService.notifyApprovalRequired(submittedBy, "Job Posting", jobPosting.getTitle());
-        }
+        notifyApprovers(updatedJobPosting);
 
         logger.info("Job posting {} submitted for approval", id);
 
@@ -461,6 +452,9 @@ public class JobPostingService {
         if (!jobPosting.canBeApproved()) {
             throw new IllegalStateException("Job posting cannot be approved in current status: " + jobPosting.getStatus());
         }
+        assertSecondPerson(jobPosting, approvedBy);
+        // Approving can publish straight away, so refuse now rather than after recording an approval.
+        assertRequisitionAuthorises(jobPosting);
         
         jobPosting.setStatus(JobPostingStatus.APPROVED);
         jobPosting.setApprovedBy(approvedBy);
@@ -491,6 +485,7 @@ public class JobPostingService {
         if (!jobPosting.canBeRejected()) {
             throw new IllegalStateException("Job posting cannot be rejected in current status: " + jobPosting.getStatus());
         }
+        assertSecondPerson(jobPosting, rejectedBy);
         
         jobPosting.setStatus(JobPostingStatus.REJECTED);
         jobPosting.setRejectionReason(rejectionReason);
@@ -516,6 +511,12 @@ public class JobPostingService {
     }
 
     public JobPostingResponse publishJobPosting(String id, String publishedBy, Boolean channelInternal, Boolean channelExternal) {
+        return publishJobPosting(id, publishedBy, channelInternal, channelExternal, null);
+    }
+
+    /** @param auditNote added to the audit entry, for a publish that nobody pressed a button for. */
+    public JobPostingResponse publishJobPosting(String id, String publishedBy, Boolean channelInternal,
+                                                Boolean channelExternal, String auditNote) {
         logger.info("Publishing job posting {} by user {}", id, publishedBy);
 
         boolean internal = channelInternal == null || channelInternal;
@@ -543,7 +544,8 @@ public class JobPostingService {
 
         // Log to audit
         auditLogService.logUserAction(publishedBy, "JOB_POSTING_PUBLISHED", "JOB_POSTING", publishedJobPosting.getId(),
-                                     publishedJobPosting.getTitle() + " (ID: " + publishedJobPosting.getId() + ")");
+                                     publishedJobPosting.getTitle() + " (ID: " + publishedJobPosting.getId() + ")"
+                                             + (auditNote == null ? "" : ": " + auditNote));
 
         notificationService.notifyJobPublished(publishedJobPosting);
 
@@ -688,7 +690,7 @@ public class JobPostingService {
     
     // Helper methods
     
-    private JobPosting findJobPostingById(String id) {
+    JobPosting findJobPostingById(String id) {
         return jobPostingRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Job posting not found: " + id));
     }

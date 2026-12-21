@@ -146,6 +146,9 @@ public class LinkedInSocialService {
 
         JobPosting jobPosting = jobPostingRepository.findById(jobPostingId)
                 .orElseThrow(() -> new RuntimeException("Job posting not found: " + jobPostingId));
+        if (jobPosting.getStatus() != com.arthmatic.shumelahire.entity.JobPostingStatus.PUBLISHED) {
+            throw new RuntimeException("Only an approved and published job posting can be shared on LinkedIn.");
+        }
 
         // Refresh token if needed
         refreshTokenIfNeeded(connection);

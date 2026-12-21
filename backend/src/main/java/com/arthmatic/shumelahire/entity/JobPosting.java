@@ -90,6 +90,15 @@ public class JobPosting extends TenantAwareEntity {
     private String requisitionId;
 
     private String createdBy; // User ID who created the posting
+
+    /** User ID who last submitted the posting for approval. Usually, not always, its creator. */
+    private String submittedBy;
+
+    /**
+     * Where the posting is advertised once approved: {@link JobBoardType} names, comma-separated.
+     * Null on postings that were not raised from a requisition; those are published by hand.
+     */
+    private String requestedChannels;
     
     private String approvedBy; // User ID who approved the posting
     
@@ -184,6 +193,28 @@ public class JobPosting extends TenantAwareEntity {
     public boolean isRequisitionLinked() {
         return requisitionId != null && !requisitionId.isBlank();
     }
+
+    /** True when this user raised the posting or submitted it, and so may not decide on it. */
+    public boolean isRaisedBy(String userId) {
+        return userId != null && (userId.equals(createdBy) || userId.equals(submittedBy));
+    }
+
+    /** The channels chosen for this posting, in order. Empty when none were chosen. */
+    public java.util.Set<JobBoardType> requestedChannelTypes() {
+        java.util.Set<JobBoardType> channels = new java.util.LinkedHashSet<>();
+        if (requestedChannels == null || requestedChannels.isBlank()) {
+            return channels;
+        }
+        for (String name : requestedChannels.split(",")) {
+            channels.add(JobBoardType.valueOf(name.trim()));
+        }
+        return channels;
+    }
+
+    public String getSubmittedBy() { return submittedBy; }
+    public void setSubmittedBy(String submittedBy) { this.submittedBy = submittedBy; }
+    public String getRequestedChannels() { return requestedChannels; }
+    public void setRequestedChannels(String requestedChannels) { this.requestedChannels = requestedChannels; }
 
     public String getRequisitionId() { return requisitionId; }
     public void setRequisitionId(String requisitionId) { this.requisitionId = requisitionId; }

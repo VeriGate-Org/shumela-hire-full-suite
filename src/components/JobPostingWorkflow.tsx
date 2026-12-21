@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { serverTimeMs } from '@/lib/serverTime';
-import { auditNote } from '@/components/job-postings/workflow';
+import { approvalEffect, auditNote } from '@/components/job-postings/workflow';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { apiFetch } from '@/lib/api-fetch';
 
@@ -30,6 +30,10 @@ interface JobPostingWorkflowProps {
     approvalNotes?: string;
     rejectionReason?: string;
     createdBy: string | number;
+    /** Display names of the channels it goes to once approved. */
+    requestedChannels?: string[];
+    /** Only on the response to an approve or publish: channels that refused the advert. */
+    failedChannels?: string[];
     approvedBy?: string | number;
     publishedBy?: string | number;
     daysFromCreation: number;
@@ -183,12 +187,11 @@ export default function JobPostingWorkflow({ jobPosting, onStatusChange, current
         case 'submit-for-approval':
           payload.append('submittedBy', String(currentUserId));
           break;
+        // Approve and reject name nobody: the server records whoever is signed in.
         case 'approve':
-          payload.append('approvedBy', String(currentUserId));
           if (notes?.trim()) payload.append('approvalNotes', notes.trim());
           break;
         case 'reject':
-          payload.append('rejectedBy', String(currentUserId));
           payload.append('rejectionReason', notes?.trim() || '');
           break;
         case 'publish':
@@ -217,8 +220,10 @@ export default function JobPostingWorkflow({ jobPosting, onStatusChange, current
 
         // Optimistic success feedback
         setActionFeedback({
-          type: 'success',
-          message: `Successfully completed "${action.replace('-', ' ')}".`,
+          type: updatedJobPosting.failedChannels?.length ? 'error' : 'success',
+          message: updatedJobPosting.failedChannels?.length
+            ? `Published, but not posted to ${updatedJobPosting.failedChannels.join(', ')}.`
+            : `Successfully completed "${action.replace('-', ' ')}".`,
         });
 
         // Auto-dismiss success feedback after 3 seconds
@@ -1005,7 +1010,7 @@ export default function JobPostingWorkflow({ jobPosting, onStatusChange, current
       <ConfirmDialog
         open={pendingApproval}
         title="Approve Job Posting"
-        message="Are you sure you want to approve this job posting? It will become eligible for publishing."
+        message={`Are you sure you want to approve this job posting? ${approvalEffect(jobPosting.requestedChannels)}`}
         confirmLabel="Approve"
         variant="default"
         onConfirm={() => { setPendingApproval(false); handleWorkflowAction('approve', approvalNotes); }}

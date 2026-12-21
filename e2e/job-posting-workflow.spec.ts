@@ -314,7 +314,7 @@ test.describe('Job posting workflow — a rejection explains itself', () => {
 });
 
 test.describe('Job posting workflow — every action still calls its endpoint', () => {
-  test('approve posts to /approve with the notes and the actor', async ({ page }) => {
+  test('approve posts to /approve with the notes', async ({ page }) => {
     const captured = await openWorkflow(page, BASE_POSTING);
 
     await page.getByRole('button', { name: /^approve$/i }).click();
@@ -325,7 +325,7 @@ test.describe('Job posting workflow — every action still calls its endpoint', 
     await expect.poll(() => captured.actions.length).toBe(1);
     expect(captured.actions[0].path).toBe(`/api/job-postings/${POSTING_ID}/approve`);
     const body = new URLSearchParams(captured.actions[0].body);
-    expect(body.get('approvedBy')).toBe('e2e-user');
+    expect(body.has('approvedBy')).toBe(false); // the server records whoever is signed in
     expect(body.get('approvalNotes')).toBe('Headcount confirmed in the Q2 plan.');
   });
 
@@ -345,7 +345,7 @@ test.describe('Job posting workflow — every action still calls its endpoint', 
     expect(captured.actions[0].path).toBe(`/api/job-postings/${POSTING_ID}/reject`);
     const body = new URLSearchParams(captured.actions[0].body);
     expect(body.get('rejectionReason')).toBe('Salary band above the scale.');
-    expect(body.get('rejectedBy')).toBe('e2e-user');
+    expect(body.has('rejectedBy')).toBe(false);
   });
 
   test('publish posts the chosen audience to /publish', async ({ page }) => {

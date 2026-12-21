@@ -45,6 +45,11 @@ export interface JobPostingRecord {
   salaryMax?: number | null;
   salaryRange?: string;
   createdBy?: string;
+  submittedBy?: string;
+  /** Display names of the channels it goes to once approved. Empty: published by hand. */
+  requestedChannels?: string[];
+  /** Only on the response to an approve or publish: channels that refused the advert. */
+  failedChannels?: string[];
   approvedBy?: string;
   publishedBy?: string;
   approvalNotes?: string;
@@ -76,6 +81,13 @@ export function isJobPostingRecord(value: unknown): value is JobPostingRecord {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Partial<JobPostingRecord>;
   return typeof candidate.id === 'string';
+}
+
+/** What approving does, in words: publish to the chosen channels, or only clear it to be published. */
+export function approvalEffect(channels?: string[]): string {
+  return channels && channels.length > 0
+    ? `Approving publishes it to ${channels.join(', ')} straight away.`
+    : 'Approving does not publish it. It is published as a separate step.';
 }
 
 /** The five steps, in order. */

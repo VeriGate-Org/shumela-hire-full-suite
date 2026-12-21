@@ -9,6 +9,7 @@ import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.entity.JobPostingStatus;
 import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.entity.Requisition.RequisitionStatus;
+import com.arthmatic.shumelahire.entity.User;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 import com.arthmatic.shumelahire.repository.UserDataRepository;
@@ -29,21 +30,23 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * A job posting is raised from an approved requisition and published in one step: every field comes
- * from the requisition, the requisition's approval stands in for the posting's own, and the chosen
- * channels decide where it is advertised.
+ * A job posting is raised from an approved requisition: every field comes from the requisition, a
+ * second person approves the posting, and approving it publishes it to the channels chosen when it
+ * was raised.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -94,6 +97,20 @@ class JobPostingFromRequisitionTest {
         requisition.setStatus(RequisitionStatus.APPROVED);
         requisition.setApprovedAt(LocalDateTime.of(2026, 12, 1, 9, 0));
         when(requisitionRepository.findById("req-1")).thenReturn(Optional.of(requisition));
+        when(userRepository.findByRole(User.Role.HR_MANAGER)).thenReturn(List.of(user("hr-1"), user("hr-2")));
+        when(userRepository.findByRole(User.Role.ADMIN)).thenReturn(List.of(user("admin-1")));
+    }
+
+    private static User user(String id) {
+        User user = new User();
+        user.setId(id);
+        return user;
+    }
+
+    /** Raised by one person, approved by another. */
+    private JobPostingResponse raiseAndApprove(List<JobBoardType> channels) {
+        publishing.submit("req-1", channels, "recruiter-1");
+        return publishing.approve("posting-1", "hr-1", "Thandi Molefe", null);
     }
 
     @Test
@@ -125,23 +142,127 @@ class JobPostingFromRequisitionTest {
     }
 
     @Test
-    @DisplayName("publishing goes live at once, with the approval attributed to the requisition")
-    void publishGoesLiveWithInheritedApproval() {
-        Map<String, Object> result = publishing.publish("req-1",
-                List.of(JobBoardType.INTERNAL_PORTAL, JobBoardType.PUBLIC_WEBSITE), "recruiter-1");
+    @DisplayName("raising a posting sends it for approval and advertises nothing")
+    void raisingSubmitsForApproval() {
+        Map<String, Object> result = publishing.submit("req-1",
+                List.of(JobBoardType.INTERNAL_PORTAL, JobBoardType.LINKEDIN), "recruiter-1");
 
-        JobPostingResponse posting = (JobPostingResponse) result.get("posting");
+        assertEquals("posting-1", ((JobPostingResponse) result.get("posting")).getId());
+        assertEquals(JobPostingStatus.PENDING_APPROVAL, stored.getStatus());
+        assertEquals("recruiter-1", stored.getSubmittedBy());
+        assertEquals("INTERNAL_PORTAL,LINKEDIN", stored.getRequestedChannels());
+        assertNull(stored.getApprovedBy());
+        assertNull(stored.getPublishedAt());
+        verify(jobAdSyncService, never()).onJobPostingPublished(any(), anyBoolean(), anyBoolean());
+        verify(jobBoardService, never()).postToMultipleBoards(anyString(), anyList());
+        verify(notificationService).notifyApprovalRequired("hr-1", "Job Posting", "Senior Investment Analyst");
+        verify(notificationService).notifyApprovalRequired("hr-2", "Job Posting", "Senior Investment Analyst");
+        verify(notificationService, never()).notifyApprovalRequired(eq("recruiter-1"), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("approving publishes at once; the publish is recorded against the raiser")
+    void approvalPublishesAsTheRaiser() {
+        raiseAndApprove(List.of(JobBoardType.INTERNAL_PORTAL, JobBoardType.PUBLIC_WEBSITE));
+
         assertEquals(JobPostingStatus.PUBLISHED, stored.getStatus());
-        assertEquals("posting-1", posting.getId());
-        assertEquals("recruiter-1", stored.getCreatedBy());
-        assertEquals("recruiter-1", stored.getApprovedBy());
+        assertEquals("hr-1", stored.getApprovedBy());
         assertEquals("recruiter-1", stored.getPublishedBy());
-        assertEquals("Approved through requisition 'Senior Investment Analyst', approved 2026-12-01",
-                stored.getApprovalNotes());
-        verify(auditLogService).logUserAction(eq("recruiter-1"), eq("JOB_POSTING_APPROVED"), eq("JOB_POSTING"),
-                eq("posting-1"), org.mockito.ArgumentMatchers.contains("Approved through requisition"));
+        verify(auditLogService).logUserAction(eq("hr-1"), eq("JOB_POSTING_APPROVED"), eq("JOB_POSTING"),
+                eq("posting-1"), anyString());
+        verify(auditLogService).logUserAction(eq("recruiter-1"), eq("JOB_POSTING_PUBLISHED"), eq("JOB_POSTING"),
+                eq("posting-1"), contains("Published automatically on approval by Thandi Molefe"));
         verify(jobAdSyncService).onJobPostingPublished(any(JobPosting.class), eq(true), eq(true));
         verify(jobBoardService, never()).postToMultipleBoards(anyString(), anyList());
+    }
+
+    @Test
+    @DisplayName("nobody approves or rejects their own posting, whatever their role")
+    void raiserCannotDecide() {
+        publishing.submit("req-1", List.of(JobBoardType.INTERNAL_PORTAL), "hr-1");
+
+        assertThrows(IllegalStateException.class, () -> publishing.approve("posting-1", "hr-1", "Thandi", null));
+        assertThrows(IllegalStateException.class, () -> service.rejectJobPosting("posting-1", "hr-1", "No"));
+        assertThrows(IllegalStateException.class, () -> publishing.approve("posting-1", null, null, null));
+        assertEquals(JobPostingStatus.PENDING_APPROVAL, stored.getStatus());
+        verify(notificationService, never()).notifyApprovalRequired(eq("hr-1"), anyString(), anyString());
+
+        publishing.approve("posting-1", "hr-2", "Sipho", null);
+        assertEquals(JobPostingStatus.PUBLISHED, stored.getStatus());
+    }
+
+    @Test
+    @DisplayName("whoever resubmits a rejected posting cannot approve it either, and its channels are kept")
+    void resubmitterCannotApprove() {
+        publishing.submit("req-1", List.of(JobBoardType.INTERNAL_PORTAL), "recruiter-1");
+        service.rejectJobPosting("posting-1", "hr-1", "Wrong channel");
+        service.submitForApproval("posting-1", "hr-1");
+
+        assertEquals(JobPostingStatus.PENDING_APPROVAL, stored.getStatus());
+        assertThrows(IllegalStateException.class, () -> publishing.approve("posting-1", "hr-1", "Thandi", null));
+        publishing.approve("posting-1", "hr-2", "Sipho", null);
+        verify(jobAdSyncService).onJobPostingPublished(any(JobPosting.class), eq(true), eq(false));
+    }
+
+    @Test
+    @DisplayName("Administrators are told when the only HR Manager raised the posting")
+    void notifiesAdminsWhenNoOtherHrManager() {
+        when(userRepository.findByRole(User.Role.HR_MANAGER)).thenReturn(List.of(user("hr-1")));
+
+        publishing.submit("req-1", List.of(JobBoardType.INTERNAL_PORTAL), "hr-1");
+
+        verify(notificationService).notifyApprovalRequired("admin-1", "Job Posting", "Senior Investment Analyst");
+    }
+
+    @Test
+    @DisplayName("a requisition that lost its approval blocks the posting's approval, and nothing is recorded")
+    void requisitionMustStillBeApproved() {
+        publishing.submit("req-1", List.of(JobBoardType.INTERNAL_PORTAL), "recruiter-1");
+        requisition.setStatus(RequisitionStatus.PENDING_HR_APPROVAL);
+
+        assertThrows(IllegalStateException.class, () -> publishing.approve("posting-1", "hr-1", "Thandi", null));
+        assertEquals(JobPostingStatus.PENDING_APPROVAL, stored.getStatus());
+    }
+
+    @Test
+    @DisplayName("a posting with no chosen channels is only approved; it is published by hand")
+    void approvalWithoutChannels() {
+        publishing.submit("req-1", List.of(JobBoardType.INTERNAL_PORTAL), "recruiter-1");
+        stored.setRequestedChannels(null);
+
+        publishing.approve("posting-1", "hr-1", "Thandi", null);
+
+        assertEquals(JobPostingStatus.APPROVED, stored.getStatus());
+        verify(jobAdSyncService, never()).onJobPostingPublished(any(), anyBoolean(), anyBoolean());
+    }
+
+    @Test
+    @DisplayName("a board that refuses is named, and the posting stays published")
+    void failedBoardIsReported() {
+        when(jobBoardService.postToMultipleBoards(anyString(), anyList())).thenReturn(List.of(
+                Map.of("boardDisplayName", "LinkedIn", "success", true),
+                Map.of("boardDisplayName", "PNet", "success", false)));
+
+        JobPostingResponse response = raiseAndApprove(List.of(JobBoardType.LINKEDIN, JobBoardType.PNET));
+
+        assertEquals(List.of("PNet"), response.getFailedChannels());
+        assertEquals(JobPostingStatus.PUBLISHED, stored.getStatus());
+    }
+
+    @Test
+    @DisplayName("if publishing fails the approval stands, and publishing by hand uses the same channels")
+    void retryAfterFailedPublish() {
+        doThrow(new RuntimeException("table unavailable")).doNothing()
+                .when(jobAdSyncService).onJobPostingPublished(any(), anyBoolean(), anyBoolean());
+        publishing.submit("req-1", List.of(JobBoardType.INTERNAL_PORTAL), "recruiter-1");
+
+        assertThrows(IllegalStateException.class, () -> publishing.approve("posting-1", "hr-1", "Thandi", null));
+        assertEquals("hr-1", stored.getApprovedBy());
+
+        stored.setStatus(JobPostingStatus.APPROVED);
+        publishing.publish("posting-1", "recruiter-1", null, null);
+        verify(jobAdSyncService, org.mockito.Mockito.times(2))
+                .onJobPostingPublished(any(JobPosting.class), eq(true), eq(false));
     }
 
     @Test
@@ -149,7 +270,7 @@ class JobPostingFromRequisitionTest {
     void channelsSplitIntoAudienceAndBoards() {
         when(jobBoardService.postToMultipleBoards(anyString(), anyList())).thenReturn(List.of());
 
-        publishing.publish("req-1", List.of(JobBoardType.INTERNAL_PORTAL, JobBoardType.LINKEDIN), "recruiter-1");
+        raiseAndApprove(List.of(JobBoardType.INTERNAL_PORTAL, JobBoardType.LINKEDIN));
 
         // LinkedIn links back to the public application page, so the posting is also external.
         verify(jobAdSyncService).onJobPostingPublished(any(JobPosting.class), eq(true), eq(true));
@@ -163,7 +284,7 @@ class JobPostingFromRequisitionTest {
     @Test
     @DisplayName("internal-only keeps the posting off the public site")
     void internalOnly() {
-        publishing.publish("req-1", List.of(JobBoardType.INTERNAL_PORTAL), "recruiter-1");
+        raiseAndApprove(List.of(JobBoardType.INTERNAL_PORTAL));
 
         verify(jobAdSyncService).onJobPostingPublished(any(JobPosting.class), eq(true), eq(false));
     }
@@ -171,7 +292,7 @@ class JobPostingFromRequisitionTest {
     @Test
     @DisplayName("publishing needs at least one channel")
     void refusesNoChannels() {
-        assertThrows(IllegalArgumentException.class, () -> publishing.publish("req-1", List.of(), "recruiter-1"));
+        assertThrows(IllegalArgumentException.class, () -> publishing.submit("req-1", List.of(), "recruiter-1"));
         verify(jobPostingRepository, never()).save(any(JobPosting.class));
     }
 
@@ -181,7 +302,7 @@ class JobPostingFromRequisitionTest {
         requisition.setStatus(RequisitionStatus.PENDING_HR_APPROVAL);
 
         assertThrows(IllegalStateException.class,
-                () -> publishing.publish("req-1", List.of(JobBoardType.INTERNAL_PORTAL), "recruiter-1"));
+                () -> publishing.submit("req-1", List.of(JobBoardType.INTERNAL_PORTAL), "recruiter-1"));
         assertThrows(IllegalStateException.class, () -> publishing.preview("req-1"));
         verify(jobPostingRepository, never()).save(any(JobPosting.class));
         verify(jobAdSyncService, never()).onJobPostingPublished(any(), anyBoolean(), anyBoolean());
