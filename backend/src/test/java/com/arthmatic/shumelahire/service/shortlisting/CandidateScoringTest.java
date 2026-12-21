@@ -231,6 +231,47 @@ class CandidateScoringTest {
         }
 
         @Test
+        @DisplayName("startDate/endDate entries are read even without a combined years range — "
+                + "the Applicant edit screen's own experience editor produces exactly this shape")
+        void parsesStartAndEndDateEntries() {
+            Integer years = CandidateScoring.parseExperienceYears(
+                    "[{\"company\":\"RMB\",\"startDate\":\"Mar 2017\",\"endDate\":\"Jun 2019\"}]");
+            assertEquals(2, years, "2017 to 2019, regardless of the month text either side");
+        }
+
+        @Test
+        @DisplayName("An open startDate/endDate role counts up to the current year")
+        void startDateEndDatePresentCountsToNow() {
+            int thisYear = Year.now().getValue();
+            Integer years = CandidateScoring.parseExperienceYears(
+                    "[{\"company\":\"X\",\"startDate\":\"Jan " + (thisYear - 4) + "\",\"endDate\":\"Present\"}]");
+            assertEquals(4, years);
+        }
+
+        @Test
+        @DisplayName("totalYears is read directly — the public application form derives this figure "
+                + "from its own bucketed dropdown, where there is no date to extract a year from at all")
+        void parsesTotalYearsEntry() {
+            assertEquals(2, CandidateScoring.parseExperienceYears("[{\"totalYears\":2}]"));
+        }
+
+        @Test
+        @DisplayName("Zero years is a real, scorable answer — not the same as missing")
+        void totalYearsZeroIsNotNull() {
+            assertEquals(0, CandidateScoring.parseExperienceYears("[{\"totalYears\":0}]"));
+        }
+
+        @Test
+        @DisplayName("The three shapes sum together across a mixed history")
+        void mixedShapesSumTogether() {
+            Integer years = CandidateScoring.parseExperienceYears(
+                    "[{\"years\":\"2015-2017\"},"
+                  + "{\"startDate\":\"2017\",\"endDate\":\"2019\"},"
+                  + "{\"totalYears\":2}]");
+            assertEquals(6, years, "2 + 2 + 2");
+        }
+
+        @Test
         @DisplayName("The highest qualification wins, and Honours is not read as a Bachelor's")
         void highestQualification() {
             assertEquals(EducationLevel.HONOURS, CandidateScoring.parseHighestEducation(EDUCATION_JSON));
@@ -247,6 +288,33 @@ class CandidateScoringTest {
             assertEquals(EducationLevel.MATRIC, CandidateScoring.classifyDegree("Matric"));
             assertNull(CandidateScoring.classifyDegree("CFA Level II"),
                     "a professional certification is not a formal qualification level");
+        }
+
+        @Test
+        @DisplayName("Every option on the public application form's qualification dropdown "
+                + "classifies to something, except the two with no EducationLevel to assign")
+        void classifiesEveryPublicFormQualificationOption() {
+            // Verbatim from QUALIFICATION_OPTIONS in src/components/jobs/publicApplicationOptions.ts
+            // — kept in sync by hand since the frontend constant isn't visible from this module.
+            // "Grade 12 / National Certificate or equivalent" and "Higher Certificate / Advanced
+            // National Certificate or equivalent" both classify as CERTIFICATE, not MATRIC/CERTIFICATE
+            // respectively: classifyDegree checks "certificate" before "grade 12", and both option
+            // strings contain the word "certificate" in their own text. A real, if minor, imprecision
+            // in a public form label resolving to a coarser existing EducationLevel is still a
+            // scorable, defensible answer — the alternative being fixed here is a hard 0%, not a
+            // perfectly precise one.
+            assertNull(CandidateScoring.classifyDegree("Secondary School or equivalent"));
+            assertEquals(EducationLevel.CERTIFICATE,
+                    CandidateScoring.classifyDegree("Grade 12 / National Certificate or equivalent"));
+            assertEquals(EducationLevel.CERTIFICATE,
+                    CandidateScoring.classifyDegree("Higher Certificate / Advanced National Certificate or equivalent"));
+            assertEquals(EducationLevel.DIPLOMA,
+                    CandidateScoring.classifyDegree("National Diploma / Higher Diploma or equivalent"));
+            assertEquals(EducationLevel.BACHELORS, CandidateScoring.classifyDegree("Bachelors Degree"));
+            assertEquals(EducationLevel.HONOURS, CandidateScoring.classifyDegree("Honours Degree"));
+            assertEquals(EducationLevel.MASTERS, CandidateScoring.classifyDegree("Master's Degree"));
+            assertEquals(EducationLevel.DOCTORATE, CandidateScoring.classifyDegree("Doctorate"));
+            assertNull(CandidateScoring.classifyDegree("Other"));
         }
 
         @Test

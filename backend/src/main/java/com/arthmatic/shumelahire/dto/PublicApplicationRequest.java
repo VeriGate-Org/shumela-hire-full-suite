@@ -95,6 +95,10 @@ public class PublicApplicationRequest {
     @Size(max = 50)
     private String yearsInCurrentRole;
 
+    /** Optional — not every candidate will fill it in, and this must never block submission. */
+    @Size(max = 30, message = "No more than 30 skills")
+    private java.util.List<@Size(max = 100) String> skills;
+
     @NotBlank(message = "Tell us how you heard about us")
     @Size(max = 100)
     private String referralSource;
@@ -158,6 +162,9 @@ public class PublicApplicationRequest {
     public void setCurrentJobTitle(String currentJobTitle) { this.currentJobTitle = currentJobTitle; }
     public String getYearsInCurrentRole() { return yearsInCurrentRole; }
     public void setYearsInCurrentRole(String yearsInCurrentRole) { this.yearsInCurrentRole = yearsInCurrentRole; }
+
+    public java.util.List<String> getSkills() { return skills; }
+    public void setSkills(java.util.List<String> skills) { this.skills = skills; }
     public String getReferralSource() { return referralSource; }
     public void setReferralSource(String referralSource) { this.referralSource = referralSource; }
     public boolean isPrivacyConsent() { return privacyConsent; }

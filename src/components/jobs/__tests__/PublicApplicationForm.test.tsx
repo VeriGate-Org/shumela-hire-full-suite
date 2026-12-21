@@ -185,6 +185,55 @@ describe('PublicApplicationForm', () => {
     expect(screen.getByRole('link', { name: /create an account/i })).toHaveAttribute('href', '/register');
   }, 30_000);
 
+  it('lets the applicant add and remove skill tags, and submits them as an array', async () => {
+    const user = userEvent.setup({ delay: null });
+    mockApiFetch.mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ applicationId: 'app-1', jobTitle: 'Communications Specialist', hasAccount: false }),
+    });
+    renderForm();
+
+    const skillInput = screen.getByLabelText('Skills (optional)');
+    await user.type(skillInput, 'Stakeholder Engagement');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.type(skillInput, 'Media Relations{Enter}');
+
+    expect(screen.getByText('Stakeholder Engagement')).toBeInTheDocument();
+    expect(screen.getByText('Media Relations')).toBeInTheDocument();
+    expect(skillInput).toHaveValue('');
+
+    await user.click(screen.getByRole('button', { name: 'Remove Stakeholder Engagement' }));
+    expect(screen.queryByText('Stakeholder Engagement')).not.toBeInTheDocument();
+    expect(screen.getByText('Media Relations')).toBeInTheDocument();
+
+    await fillValidForm(user);
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(1));
+    const body = mockApiFetch.mock.calls[0][1].body as FormData;
+    const application = JSON.parse(await readBlob(body.get('application') as Blob));
+    expect(application.skills).toEqual(['Media Relations']);
+  }, 30_000);
+
+  it('omits skills entirely from the payload when none were added', async () => {
+    const user = userEvent.setup({ delay: null });
+    mockApiFetch.mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ applicationId: 'app-1', jobTitle: 'Communications Specialist', hasAccount: false }),
+    });
+    renderForm();
+
+    await fillValidForm(user);
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(1));
+    const body = mockApiFetch.mock.calls[0][1].body as FormData;
+    const application = JSON.parse(await readBlob(body.get('application') as Blob));
+    expect(application.skills).toBeUndefined();
+  }, 30_000);
+
   it('shows the server’s reason when the application is refused', async () => {
     const user = userEvent.setup({ delay: null });
     mockApiFetch.mockResolvedValue({
@@ -327,5 +376,11 @@ describe('validate / toPayload', () => {
     expect(payload.mobilePhone).toBe('+27 820000000');
     expect(payload.homePhone).toBeUndefined();
     expect(toPayload({ ...base, saCitizenOrPermanentResident: 'Yes' }, 'job-1').workPermit).toBeUndefined();
+  });
+
+  it('includes skills only when at least one was added', () => {
+    expect(toPayload(base, 'job-1').skills).toBeUndefined();
+    expect(toPayload(base, 'job-1', []).skills).toBeUndefined();
+    expect(toPayload(base, 'job-1', ['Project Management']).skills).toEqual(['Project Management']);
   });
 });
