@@ -102,4 +102,13 @@ public class ReferenceCheckController {
             @RequestParam(defaultValue = "" + DEFAULT_REMINDER_WINDOW_DAYS) int reminderWindowDays) {
         return ResponseEntity.ok(referenceCheckService.needsFollowUp(reminderWindowDays));
     }
+
+    /** Batched, for the pipeline board's Checks-stage card/modal signal — register #84. Mirrors
+     *  {@code GET /api/background-checks/summary?applicationIds=...}. */
+    @GetMapping("/reference-checks/summary")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    public ResponseEntity<Map<String, ReferenceCheckService.ReferenceCheckSummary>> getSummaries(
+            @RequestParam List<String> applicationIds) {
+        return ResponseEntity.ok(referenceCheckService.summaryFor(applicationIds));
+    }
 }

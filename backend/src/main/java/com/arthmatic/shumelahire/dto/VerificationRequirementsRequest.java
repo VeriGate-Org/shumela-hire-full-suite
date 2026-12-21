@@ -32,6 +32,16 @@ public class VerificationRequirementsRequest {
      */
     private Integer requiredReferenceCheckCount;
 
+    /** Register #84 — same unconditional-set-on-every-call semantics as
+     *  {@link #enforceCheckCompletion} (a plain boolean with a real default of {@code false}, not
+     *  {@link #requiredReferenceCheckCount}'s "null resets to the default" nullable-Integer shape). */
+    private Boolean enforcePsychometricCompletion;
+
+    /** Register #84 — same semantics as {@link #enforcePsychometricCompletion}. A matched
+     *  delinquent-register result blocks regardless of this flag; this only controls whether the
+     *  check is required to have been run at all. */
+    private Boolean enforceDelinquentCheckCompletion;
+
     public VerificationRequirementsRequest() {
     }
 
@@ -62,5 +72,21 @@ public class VerificationRequirementsRequest {
 
     public void setRequiredReferenceCheckCount(Integer requiredReferenceCheckCount) {
         this.requiredReferenceCheckCount = requiredReferenceCheckCount;
+    }
+
+    public Boolean getEnforcePsychometricCompletion() {
+        return enforcePsychometricCompletion;
+    }
+
+    public void setEnforcePsychometricCompletion(Boolean enforcePsychometricCompletion) {
+        this.enforcePsychometricCompletion = enforcePsychometricCompletion;
+    }
+
+    public Boolean getEnforceDelinquentCheckCompletion() {
+        return enforceDelinquentCheckCompletion;
+    }
+
+    public void setEnforceDelinquentCheckCompletion(Boolean enforceDelinquentCheckCompletion) {
+        this.enforceDelinquentCheckCompletion = enforceDelinquentCheckCompletion;
     }
 }

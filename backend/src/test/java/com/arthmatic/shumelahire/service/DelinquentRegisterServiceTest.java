@@ -3,13 +3,18 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.dto.DelinquentRegisterCheckResult;
 import com.arthmatic.shumelahire.entity.Applicant;
 import com.arthmatic.shumelahire.entity.Application;
+import com.arthmatic.shumelahire.entity.DelinquentRegisterCheckRecord;
 import com.arthmatic.shumelahire.entity.DelinquentRegisterEntry;
 import com.arthmatic.shumelahire.entity.Document;
 import com.arthmatic.shumelahire.entity.DocumentType;
+import com.arthmatic.shumelahire.entity.JobPosting;
+import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
+import com.arthmatic.shumelahire.repository.DelinquentRegisterCheckRecordDataRepository;
 import com.arthmatic.shumelahire.repository.DelinquentRegisterDataRepository;
 import com.arthmatic.shumelahire.repository.DocumentDataRepository;
+import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,6 +29,7 @@ import org.springframework.mock.web.MockMultipartFile;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -72,6 +78,15 @@ class DelinquentRegisterServiceTest {
 
     @Mock
     private ApplicationLifecycleGuard applicationLifecycleGuard;
+
+    @Mock
+    private DelinquentRegisterCheckRecordDataRepository checkRecordRepository;
+
+    @Mock
+    private ApplicationJobPostingResolver jobPostingResolver;
+
+    @Mock
+    private RequisitionDataRepository requisitionRepository;
 
     @InjectMocks
     private DelinquentRegisterService service;
@@ -266,5 +281,135 @@ class DelinquentRegisterServiceTest {
         assertThrows(IllegalStateException.class, () -> service.check(APP_ID, "user-1"));
 
         verify(registerRepository, never()).findByIdNumber(anyString());
+    }
+
+    @Test
+    @DisplayName("Register #84: a matched check persists a record carrying the match's own details")
+    void checkPersistsRecordOnMatch() {
+        candidateWithIdNumber("8001015800088");
+        DelinquentRegisterEntry entry = new DelinquentRegisterEntry();
+        entry.setIdNumber("8001015800088");
+        entry.setName("Jane Doe");
+        entry.setCategory("Fraud");
+        entry.setReason("Invoiced twice for the same work");
+        when(registerRepository.findByIdNumber("8001015800088")).thenReturn(Optional.of(entry));
+        when(documentRepository.findByApplicationId(APP_ID)).thenReturn(List.of());
+
+        service.check(APP_ID, "user-1");
+
+        ArgumentCaptor<DelinquentRegisterCheckRecord> captor =
+                ArgumentCaptor.forClass(DelinquentRegisterCheckRecord.class);
+        verify(checkRecordRepository).save(captor.capture());
+        DelinquentRegisterCheckRecord record = captor.getValue();
+        assertTrue(record.isMatched());
+        assertEquals("Jane Doe", record.getMatchedName());
+        assertEquals("Fraud", record.getMatchedCategory());
+        assertEquals("Invoiced twice for the same work", record.getMatchedReason());
+        assertEquals("user-1", record.getCheckedByUserId());
+    }
+
+    @Test
+    @DisplayName("Register #84: a clear check still persists a record — clear is evidence it ran, not an absence of one")
+    void checkPersistsRecordOnClear() {
+        candidateWithIdNumber("9999999999999");
+        when(registerRepository.findByIdNumber("9999999999999")).thenReturn(Optional.empty());
+
+        service.check(APP_ID, "user-1");
+
+        ArgumentCaptor<DelinquentRegisterCheckRecord> captor =
+                ArgumentCaptor.forClass(DelinquentRegisterCheckRecord.class);
+        verify(checkRecordRepository).save(captor.capture());
+        assertFalse(captor.getValue().isMatched());
+        assertEquals("user-1", captor.getValue().getCheckedByUserId());
+    }
+
+    private Application applicationWithId(String id) {
+        Application application = new Application();
+        application.setId(id);
+        return application;
+    }
+
+    private void requisitionRequires(Application application, boolean enforce) {
+        JobPosting jobPosting = new JobPosting();
+        jobPosting.setRequisitionId("req-1");
+        when(jobPostingResolver.resolve(application)).thenReturn(Optional.of(jobPosting));
+
+        Requisition requisition = new Requisition();
+        requisition.setEnforceDelinquentCheckCompletion(enforce);
+        when(requisitionRepository.findById("req-1")).thenReturn(Optional.of(requisition));
+    }
+
+    @Test
+    @DisplayName("Pipeline gate: passes when the check was never required and never run")
+    void enforceDelinquentCheckCompletion_passesWhenNeverRequiredAndNeverChecked() {
+        Application application = applicationWithId(APP_ID);
+        when(jobPostingResolver.resolve(application)).thenReturn(Optional.empty());
+        when(checkRecordRepository.findLatestByApplicationId(APP_ID)).thenReturn(Optional.empty());
+
+        assertDoesNotThrowGate(() -> service.enforceDelinquentCheckCompletion(application));
+    }
+
+    @Test
+    @DisplayName("Pipeline gate: throws when the requisition requires a check and none has been run")
+    void enforceDelinquentCheckCompletion_throwsWhenRequiredAndNeverChecked() {
+        Application application = applicationWithId(APP_ID);
+        requisitionRequires(application, true);
+        when(checkRecordRepository.findLatestByApplicationId(APP_ID)).thenReturn(Optional.empty());
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> service.enforceDelinquentCheckCompletion(application));
+        assertTrue(ex.getMessage().contains("none has been run"));
+    }
+
+    @Test
+    @DisplayName("Pipeline gate: passes when required and the latest run came back clear")
+    void enforceDelinquentCheckCompletion_passesWhenRequiredAndClear() {
+        Application application = applicationWithId(APP_ID);
+        requisitionRequires(application, true);
+        DelinquentRegisterCheckRecord clearRecord = new DelinquentRegisterCheckRecord();
+        clearRecord.setMatched(false);
+        when(checkRecordRepository.findLatestByApplicationId(APP_ID)).thenReturn(Optional.of(clearRecord));
+
+        assertDoesNotThrowGate(() -> service.enforceDelinquentCheckCompletion(application));
+    }
+
+    @Test
+    @DisplayName("Pipeline gate: a matched latest run blocks even when the requisition does not require the check at all")
+    void enforceDelinquentCheckCompletion_throwsOnMatchRegardlessOfRequiredFlag() {
+        Application application = applicationWithId(APP_ID);
+        when(jobPostingResolver.resolve(application)).thenReturn(Optional.empty());
+        DelinquentRegisterCheckRecord matchedRecord = new DelinquentRegisterCheckRecord();
+        matchedRecord.setMatched(true);
+        when(checkRecordRepository.findLatestByApplicationId(APP_ID)).thenReturn(Optional.of(matchedRecord));
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> service.enforceDelinquentCheckCompletion(application));
+        assertTrue(ex.getMessage().contains("returned a match"));
+    }
+
+    @Test
+    @DisplayName("summaryFor reports required/checked/matched per application, batched")
+    void summaryFor_reflectsRequiredCheckedAndMatched() {
+        Application application = applicationWithId(APP_ID);
+        when(applicationRepository.findById(APP_ID)).thenReturn(Optional.of(application));
+        requisitionRequires(application, true);
+        DelinquentRegisterCheckRecord clearRecord = new DelinquentRegisterCheckRecord();
+        clearRecord.setMatched(false);
+        when(checkRecordRepository.findLatestByApplicationId(APP_ID)).thenReturn(Optional.of(clearRecord));
+
+        Map<String, DelinquentRegisterService.DelinquentCheckSummary> summaries =
+                service.summaryFor(List.of(APP_ID));
+
+        DelinquentRegisterService.DelinquentCheckSummary summary = summaries.get(APP_ID);
+        assertTrue(summary.required());
+        assertTrue(summary.checked());
+        assertFalse(summary.matched());
+    }
+
+    /** {@code DelinquentRegisterService} methods are {@code @Transactional}, which Mockito's plain
+     *  unit test does not wrap — {@code assertDoesNotThrow} alone is enough here, this wrapper just
+     *  keeps the gate tests' intent readable next to their throwing counterparts. */
+    private void assertDoesNotThrowGate(org.junit.jupiter.api.function.Executable executable) {
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(executable);
     }
 }

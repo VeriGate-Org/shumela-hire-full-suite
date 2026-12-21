@@ -71,4 +71,13 @@ public class DelinquentRegisterController {
         DelinquentRegisterCheckResult result = delinquentRegisterService.check(applicationId, actorId);
         return ResponseEntity.ok(result);
     }
+
+    /** Batched, for the pipeline board's Checks-stage card/modal signal — register #84. Mirrors
+     *  {@code GET /api/background-checks/summary?applicationIds=...}. */
+    @GetMapping("/summary")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    public ResponseEntity<Map<String, DelinquentRegisterService.DelinquentCheckSummary>> getSummaries(
+            @RequestParam List<String> applicationIds) {
+        return ResponseEntity.ok(delinquentRegisterService.summaryFor(applicationIds));
+    }
 }

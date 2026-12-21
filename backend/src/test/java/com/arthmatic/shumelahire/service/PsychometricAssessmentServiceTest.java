@@ -3,12 +3,15 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ConsentRequest;
 import com.arthmatic.shumelahire.entity.ConsentRequestStatus;
+import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.entity.PsychometricAssessment;
 import com.arthmatic.shumelahire.entity.PsychometricAssessmentStatus;
+import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ConsentRequestDataRepository;
 import com.arthmatic.shumelahire.repository.PsychometricAssessmentDataRepository;
+import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -22,6 +25,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -54,6 +59,12 @@ class PsychometricAssessmentServiceTest {
     @Mock
     private ApplicationLifecycleGuard applicationLifecycleGuard;
 
+    @Mock
+    private ApplicationJobPostingResolver jobPostingResolver;
+
+    @Mock
+    private RequisitionDataRepository requisitionRepository;
+
     private PsychometricAssessmentService service;
 
     @BeforeEach
@@ -65,9 +76,21 @@ class PsychometricAssessmentServiceTest {
         ReflectionTestUtils.setField(service, "storageService", storageService);
         ReflectionTestUtils.setField(service, "auditLogService", auditLogService);
         ReflectionTestUtils.setField(service, "applicationLifecycleGuard", applicationLifecycleGuard);
+        ReflectionTestUtils.setField(service, "jobPostingResolver", jobPostingResolver);
+        ReflectionTestUtils.setField(service, "requisitionRepository", requisitionRepository);
 
         when(assessmentRepository.save(any(PsychometricAssessment.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    private void requisitionRequires(Application application, boolean enforce) {
+        JobPosting jobPosting = new JobPosting();
+        jobPosting.setRequisitionId("req-1");
+        when(jobPostingResolver.resolve(application)).thenReturn(Optional.of(jobPosting));
+
+        Requisition requisition = new Requisition();
+        requisition.setEnforcePsychometricCompletion(enforce);
+        when(requisitionRepository.findById("req-1")).thenReturn(Optional.of(requisition));
     }
 
     private PsychometricAssessment assessmentFor(String id, String applicationId, String consentRequestId) {
@@ -291,5 +314,67 @@ class PsychometricAssessmentServiceTest {
         assertThrows(IllegalStateException.class, () -> service.request("app-1", null, "hr-1"));
 
         verify(assessmentRepository, never()).save(any(PsychometricAssessment.class));
+    }
+
+    @Test
+    @DisplayName("Pipeline gate: passes when the requisition does not require a psychometric assessment at all")
+    void enforcePsychometricCompletion_passesWhenNotRequired() {
+        Application application = new Application();
+        application.setId("app-1");
+        when(jobPostingResolver.resolve(application)).thenReturn(Optional.empty());
+
+        assertDoesNotThrow(() -> service.enforcePsychometricCompletion(application));
+        verify(assessmentRepository, never()).findByApplicationIdOrderByCreatedAtDesc(anyString());
+    }
+
+    @Test
+    @DisplayName("Pipeline gate: throws when required and no COMPLETED assessment is on file")
+    void enforcePsychometricCompletion_throwsWhenRequiredAndNoneCompleted() {
+        Application application = new Application();
+        application.setId("app-1");
+        requisitionRequires(application, true);
+        PsychometricAssessment scheduled = assessmentFor("assess-1", "app-1", "consent-1");
+        scheduled.setStatus(PsychometricAssessmentStatus.SCHEDULED);
+        when(assessmentRepository.findByApplicationIdOrderByCreatedAtDesc("app-1"))
+                .thenReturn(List.of(scheduled));
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> service.enforcePsychometricCompletion(application));
+        assertTrue(ex.getMessage().contains("completed psychometric assessment"));
+    }
+
+    @Test
+    @DisplayName("Pipeline gate: a COMPLETED assessment satisfies the gate regardless of its recommendation text")
+    void enforcePsychometricCompletion_passesWhenCompletedOnFile() {
+        Application application = new Application();
+        application.setId("app-1");
+        requisitionRequires(application, true);
+        PsychometricAssessment completed = assessmentFor("assess-1", "app-1", "consent-1");
+        completed.setStatus(PsychometricAssessmentStatus.COMPLETED);
+        completed.setRecommendation("Not a good fit");
+        when(assessmentRepository.findByApplicationIdOrderByCreatedAtDesc("app-1"))
+                .thenReturn(List.of(completed));
+
+        assertDoesNotThrow(() -> service.enforcePsychometricCompletion(application));
+    }
+
+    @Test
+    @DisplayName("summaryFor reports required/completed per application, batched")
+    void summaryFor_reflectsRequiredAndCompleted() {
+        Application application = new Application();
+        application.setId("app-1");
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(application));
+        requisitionRequires(application, true);
+        PsychometricAssessment completed = assessmentFor("assess-1", "app-1", "consent-1");
+        completed.setStatus(PsychometricAssessmentStatus.COMPLETED);
+        when(assessmentRepository.findByApplicationIdOrderByCreatedAtDesc("app-1"))
+                .thenReturn(List.of(completed));
+
+        Map<String, PsychometricAssessmentService.PsychometricSummary> summaries =
+                service.summaryFor(List.of("app-1"));
+
+        PsychometricAssessmentService.PsychometricSummary summary = summaries.get("app-1");
+        assertTrue(summary.required());
+        assertTrue(summary.completed());
     }
 }

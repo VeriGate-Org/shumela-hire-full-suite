@@ -60,6 +60,12 @@ class ApplicationLifecycleGuardTest {
     @Mock
     private ReferenceCheckService referenceCheckService;
 
+    @Mock
+    private PsychometricAssessmentService psychometricAssessmentService;
+
+    @Mock
+    private DelinquentRegisterService delinquentRegisterService;
+
     @InjectMocks
     private ApplicationLifecycleGuard guard;
 
@@ -367,18 +373,19 @@ class ApplicationLifecycleGuardTest {
         assertDoesNotThrow(() ->
                 guard.requireTransitionPreconditions(application, PipelineStage.INITIAL_SCREENING, PipelineStage.PHONE_SCREENING));
 
-        verifyNoInteractions(backgroundCheckService, jobPostingResolver, backgroundCheckRepository, referenceCheckService);
+        verifyNoInteractions(backgroundCheckService, jobPostingResolver, backgroundCheckRepository, referenceCheckService,
+                psychometricAssessmentService, delinquentRegisterService);
     }
 
     // ── requireTransitionPreconditions: reference-check completion (register #82, independent of DOTS) ──────────────────────────────
 
     @Test
-    @DisplayName("Moving within the Checks group (Reference Check to Background Check itself) never triggers either gate — only leaving the whole group does")
+    @DisplayName("Moving within the Checks group (Reference Check to Background Check itself) never triggers any of the four gates — only leaving the whole group does")
     void movingWithinChecksGroupNeverTriggersEitherGate() {
         assertDoesNotThrow(() ->
                 guard.requireTransitionPreconditions(application, PipelineStage.REFERENCE_CHECK, PipelineStage.BACKGROUND_CHECK));
 
-        verifyNoInteractions(referenceCheckService, backgroundCheckService);
+        verifyNoInteractions(referenceCheckService, backgroundCheckService, psychometricAssessmentService, delinquentRegisterService);
     }
 
     @Test
@@ -394,13 +401,50 @@ class ApplicationLifecycleGuardTest {
     }
 
     @Test
-    @DisplayName("Both the DOTS gate and the reference-check gate fire together on a move that skips both checks stages at once")
+    @DisplayName("All four checks gates fire together on a move that skips both checks stages at once")
     void bothGatesFireTogetherOnASkippedTransition() {
         assertDoesNotThrow(() ->
                 guard.requireTransitionPreconditions(application, PipelineStage.REFERENCE_CHECK, PipelineStage.OFFER_PREPARATION));
 
         verify(backgroundCheckService).enforceBackgroundCheckCompletion(application);
         verify(referenceCheckService).enforceReferenceCheckCompletion(application);
+        verify(psychometricAssessmentService).enforcePsychometricCompletion(application);
+        verify(delinquentRegisterService).enforceDelinquentCheckCompletion(application);
+    }
+
+    // ── requireTransitionPreconditions: psychometric and delinquent-register completion (register #84) ──────────────────────────────
+
+    @Test
+    @DisplayName("Leaving Reference Check for Offer Preparation enforces the independent psychometric gate")
+    void enforcesPsychometricGateLeavingChecksGroup() {
+        doThrow(new IllegalStateException("Cannot progress — this requisition requires a completed psychometric assessment."))
+                .when(psychometricAssessmentService).enforcePsychometricCompletion(application);
+
+        assertThrows(IllegalStateException.class, () ->
+                guard.requireTransitionPreconditions(application, PipelineStage.REFERENCE_CHECK, PipelineStage.OFFER_PREPARATION));
+
+        verify(psychometricAssessmentService).enforcePsychometricCompletion(application);
+    }
+
+    @Test
+    @DisplayName("Leaving Reference Check for Offer Preparation enforces the independent delinquent-register gate")
+    void enforcesDelinquentGateLeavingChecksGroup() {
+        doThrow(new IllegalStateException("Cannot progress — the delinquent-register check for this candidate returned a match."))
+                .when(delinquentRegisterService).enforceDelinquentCheckCompletion(application);
+
+        assertThrows(IllegalStateException.class, () ->
+                guard.requireTransitionPreconditions(application, PipelineStage.REFERENCE_CHECK, PipelineStage.OFFER_PREPARATION));
+
+        verify(delinquentRegisterService).enforceDelinquentCheckCompletion(application);
+    }
+
+    @Test
+    @DisplayName("Rejecting out of Reference Check is never blocked by the psychometric or delinquent gates either")
+    void rejectingOutOfReferenceCheckNeverBlockedByEitherNewGate() {
+        assertDoesNotThrow(() ->
+                guard.requireTransitionPreconditions(application, PipelineStage.REFERENCE_CHECK, PipelineStage.REJECTED));
+
+        verifyNoInteractions(psychometricAssessmentService, delinquentRegisterService);
     }
 
     @Test

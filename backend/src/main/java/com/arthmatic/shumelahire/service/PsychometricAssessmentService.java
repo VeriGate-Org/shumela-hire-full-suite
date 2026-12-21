@@ -3,12 +3,15 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ConsentRequest;
 import com.arthmatic.shumelahire.entity.ConsentRequestStatus;
+import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.entity.PsychometricAssessment;
 import com.arthmatic.shumelahire.entity.PsychometricAssessmentStatus;
+import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ConsentRequestDataRepository;
 import com.arthmatic.shumelahire.repository.PsychometricAssessmentDataRepository;
+import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,7 +22,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Tracks psychometric assessments against an application — register #57 follow-up. Linked to,
@@ -51,6 +56,64 @@ public class PsychometricAssessmentService {
 
     @Autowired
     private ApplicationLifecycleGuard applicationLifecycleGuard;
+
+    @Autowired
+    private ApplicationJobPostingResolver jobPostingResolver;
+
+    @Autowired
+    private RequisitionDataRepository requisitionRepository;
+
+    /**
+     * The pipeline-gate enforcement called from {@code ApplicationLifecycleGuard} alongside the
+     * other three checks gates — register #84. Gates on {@code status == COMPLETED} only, not on
+     * the content of {@code recommendation} — that field is free text with no pass/fail
+     * structure, so a "must pass" reading of it would be invented, not real. If IDC wants an
+     * actual pass/fail gate, that needs a structured outcome field added first (see reg-84's Open
+     * Questions) — not something to approximate from free text here.
+     */
+    public void enforcePsychometricCompletion(Application application) {
+        if (!resolveEnforcePsychometricCompletion(application)) {
+            return;
+        }
+        boolean hasCompleted = assessmentRepository.findByApplicationIdOrderByCreatedAtDesc(application.getId())
+                .stream()
+                .anyMatch(a -> a.getStatus() == PsychometricAssessmentStatus.COMPLETED);
+        if (!hasCompleted) {
+            throw new IllegalStateException(
+                    "Cannot progress — this requisition requires a completed psychometric assessment, "
+                            + "and none is on file for this candidate yet.");
+        }
+    }
+
+    /** Batched, for the pipeline board — mirrors the shape of the existing DOTS summary endpoint. */
+    public Map<String, PsychometricSummary> summaryFor(List<String> applicationIds) {
+        Map<String, PsychometricSummary> result = new HashMap<>();
+        for (String applicationId : applicationIds) {
+            Application application = applicationRepository.findById(applicationId).orElse(null);
+            boolean required = application != null && resolveEnforcePsychometricCompletion(application);
+            boolean completed = assessmentRepository.findByApplicationIdOrderByCreatedAtDesc(applicationId)
+                    .stream()
+                    .anyMatch(a -> a.getStatus() == PsychometricAssessmentStatus.COMPLETED);
+            result.put(applicationId, new PsychometricSummary(required, completed));
+        }
+        return result;
+    }
+
+    private boolean resolveEnforcePsychometricCompletion(Application application) {
+        JobPosting jobPosting = jobPostingResolver.resolve(application).orElse(null);
+        if (jobPosting == null || jobPosting.getRequisitionId() == null) {
+            return false;
+        }
+        return requisitionRepository.findById(jobPosting.getRequisitionId())
+                .map(Requisition::getEnforcePsychometricCompletion)
+                .map(Boolean.TRUE::equals)
+                .orElse(false);
+    }
+
+    /** {@code required}: whether the owning requisition enforces this check. {@code completed}:
+     *  whether a COMPLETED assessment is on file, regardless of what it recommends. */
+    public record PsychometricSummary(boolean required, boolean completed) {
+    }
 
     public PsychometricAssessment request(String applicationId, String consentRequestId, String actorUserId) {
         Application application = applicationRepository.findById(applicationId)

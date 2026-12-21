@@ -29,7 +29,9 @@ import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -258,6 +260,26 @@ public class ReferenceCheckService {
         return requisitionRepository.findById(jobPosting.getRequisitionId())
                 .map(Requisition::getRequiredReferenceCheckCount)
                 .orElse(DEFAULT_REQUIRED_REFERENCE_CHECK_COUNT);
+    }
+
+    /** Batched, for the pipeline board — register #84, mirrors the shape of the existing DOTS
+     *  summary endpoint so the board does not pay an N+1 fetching this per card. */
+    @Transactional(readOnly = true)
+    public Map<String, ReferenceCheckSummary> summaryFor(List<String> applicationIds) {
+        Map<String, ReferenceCheckSummary> result = new HashMap<>();
+        for (String applicationId : applicationIds) {
+            Application application = applicationRepository.findById(applicationId).orElse(null);
+            int required = application != null ? resolveRequiredReferenceCheckCount(application) : 0;
+            long completed = countCompleted(applicationId);
+            result.put(applicationId, new ReferenceCheckSummary(required, completed));
+        }
+        return result;
+    }
+
+    /** {@code required}: resolved from the owning requisition, defaulting to
+     *  {@value #DEFAULT_REQUIRED_REFERENCE_CHECK_COUNT}. {@code completed}: how many
+     *  {@code ReferenceCheck} records for the application are {@code COMPLETED}. */
+    public record ReferenceCheckSummary(int required, long completed) {
     }
 
     private boolean sendSelfServiceEmail(ReferenceCheck referenceCheck, Application application) {

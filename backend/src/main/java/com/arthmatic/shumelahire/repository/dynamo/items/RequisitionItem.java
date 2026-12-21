@@ -65,6 +65,8 @@ public class RequisitionItem {
     private String parallelApproval;
     private String timeToHireTargetWorkingDays;
     private String requiredReferenceCheckCount;
+    private String enforcePsychometricCompletion;
+    private String enforceDelinquentCheckCompletion;
     private String approvedAt;
     private String filledAt;
     private String kpiWarningIssuedAt;
@@ -205,6 +207,12 @@ public class RequisitionItem {
 
     public String getRequiredReferenceCheckCount() { return requiredReferenceCheckCount; }
     public void setRequiredReferenceCheckCount(String requiredReferenceCheckCount) { this.requiredReferenceCheckCount = requiredReferenceCheckCount; }
+
+    public String getEnforcePsychometricCompletion() { return enforcePsychometricCompletion; }
+    public void setEnforcePsychometricCompletion(String enforcePsychometricCompletion) { this.enforcePsychometricCompletion = enforcePsychometricCompletion; }
+
+    public String getEnforceDelinquentCheckCompletion() { return enforceDelinquentCheckCompletion; }
+    public void setEnforceDelinquentCheckCompletion(String enforceDelinquentCheckCompletion) { this.enforceDelinquentCheckCompletion = enforceDelinquentCheckCompletion; }
 
     public String getApprovedAt() { return approvedAt; }
     public void setApprovedAt(String approvedAt) { this.approvedAt = approvedAt; }

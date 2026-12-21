@@ -311,9 +311,14 @@ public class RequisitionService {
         Integer requiredReferenceCheckCount = request.getRequiredReferenceCheckCount();
         validateRequiredReferenceCheckCount(requiredReferenceCheckCount);
 
+        boolean enforcePsychometric = Boolean.TRUE.equals(request.getEnforcePsychometricCompletion());
+        boolean enforceDelinquent = Boolean.TRUE.equals(request.getEnforceDelinquentCheckCompletion());
+
         String previousTypes = requisition.getRequiredCheckTypes();
         boolean previousEnforce = Boolean.TRUE.equals(requisition.getEnforceCheckCompletion());
         Integer previousReferenceCheckCount = requisition.getRequiredReferenceCheckCount();
+        boolean previousEnforcePsychometric = Boolean.TRUE.equals(requisition.getEnforcePsychometricCompletion());
+        boolean previousEnforceDelinquent = Boolean.TRUE.equals(requisition.getEnforceDelinquentCheckCompletion());
 
         try {
             requisition.setRequiredCheckTypes(objectMapper.writeValueAsString(requested));
@@ -322,6 +327,8 @@ public class RequisitionService {
         }
         requisition.setEnforceCheckCompletion(enforce);
         requisition.setRequiredReferenceCheckCount(requiredReferenceCheckCount);
+        requisition.setEnforcePsychometricCompletion(enforcePsychometric);
+        requisition.setEnforceDelinquentCheckCompletion(enforceDelinquent);
         requisition.onUpdate();
 
         Requisition saved = requisitionRepository.save(requisition);
@@ -330,13 +337,16 @@ public class RequisitionService {
         // asks. Record the before and after, not just that something changed.
         audit(updatedBy, "REQUISITION_VERIFICATION_REQUIREMENTS_UPDATED", saved.getId(),
                 String.format("%s (ID: %s): enforcement %s -> %s, required checks %s -> %s, "
-                                + "required reference checks %s -> %s",
+                                + "required reference checks %s -> %s, psychometric enforcement %s -> %s, "
+                                + "delinquent-check enforcement %s -> %s",
                         saved.getJobTitle(), saved.getId(),
                         previousEnforce ? "on" : "off", enforce ? "on" : "off",
                         previousTypes == null || previousTypes.isBlank() ? "[]" : previousTypes,
                         requested,
                         previousReferenceCheckCount == null ? "default(2)" : previousReferenceCheckCount,
-                        requiredReferenceCheckCount == null ? "default(2)" : requiredReferenceCheckCount));
+                        requiredReferenceCheckCount == null ? "default(2)" : requiredReferenceCheckCount,
+                        previousEnforcePsychometric ? "on" : "off", enforcePsychometric ? "on" : "off",
+                        previousEnforceDelinquent ? "on" : "off", enforceDelinquent ? "on" : "off"));
 
         logger.info("Verification requirements updated on requisition {} by {}: enforce={}, types={}",
                 id, updatedBy, enforce, requested);
@@ -412,6 +422,26 @@ public class RequisitionService {
                 changes.add("required reference checks: "
                         + (before == null ? "default(2)" : before) + " -> " + updated.getRequiredReferenceCheckCount());
                 existing.setRequiredReferenceCheckCount(updated.getRequiredReferenceCheckCount());
+            }
+        }
+
+        // Register #84 — same "absent means leave alone" treatment as the reference-check count
+        // above, not the DOTS pair's "every call sets it" treatment, since this is the general
+        // DRAFT edit path rather than the dedicated verification-requirements endpoint.
+        if (updated.getEnforcePsychometricCompletion() != null) {
+            boolean before = Boolean.TRUE.equals(existing.getEnforcePsychometricCompletion());
+            boolean after = updated.getEnforcePsychometricCompletion();
+            if (before != after) {
+                changes.add("psychometric enforcement: " + (before ? "on" : "off") + " -> " + (after ? "on" : "off"));
+                existing.setEnforcePsychometricCompletion(after);
+            }
+        }
+        if (updated.getEnforceDelinquentCheckCompletion() != null) {
+            boolean before = Boolean.TRUE.equals(existing.getEnforceDelinquentCheckCompletion());
+            boolean after = updated.getEnforceDelinquentCheckCompletion();
+            if (before != after) {
+                changes.add("delinquent-check enforcement: " + (before ? "on" : "off") + " -> " + (after ? "on" : "off"));
+                existing.setEnforceDelinquentCheckCompletion(after);
             }
         }
 
