@@ -15,6 +15,7 @@ import { apiFetch, refusalMessage } from '@/lib/api-fetch';
 import { serverDate, serverTimeMs } from '@/lib/serverTime';
 import {
   JobPostingRecord,
+  approvalEffect,
   auditNote,
   buildStages,
   checkTypes,
@@ -42,11 +43,12 @@ import { useAuth } from '@/contexts/AuthContext';
  * reintroduce exactly the client-side/server-side divergence the approval work removed.
  */
 
-/** The request parameter each workflow endpoint expects to name the acting user. */
+/**
+ * The request parameter each workflow endpoint expects to name the acting user. Approve and reject
+ * take none: the server records whoever is signed in.
+ */
 const ACTOR_PARAM: Record<string, string> = {
   'submit-for-approval': 'submittedBy',
-  approve: 'approvedBy',
-  reject: 'rejectedBy',
   publish: 'publishedBy',
   unpublish: 'unpublishedBy',
   close: 'closedBy',
@@ -108,6 +110,7 @@ export default function JobPostingWorkflowPage() {
   const [notFound, setNotFound] = useState(false);
   const [acting, setActing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [sourcingRequests, setSourcingRequests] = useState<SourcingRequest[]>([]);
   const [sourcingModalOpen, setSourcingModalOpen] = useState(false);
@@ -178,10 +181,10 @@ export default function JobPostingWorkflowPage() {
     async (path: string, fields?: Record<string, string>) => {
       setActing(true);
       setProblem(null);
+      setNotice(null);
       try {
-        // The workflow endpoints read @RequestParam values, not a JSON body: each one requires
-        // the acting user under its own name (approvedBy, rejectedBy, ...) and refuses with a
-        // 400 when it is missing. Send them form-encoded, as the list page's bulk actions do.
+        // The workflow endpoints read @RequestParam values, not a JSON body. Send them
+        // form-encoded, as the list page's bulk actions do.
         const payload = new URLSearchParams(fields);
         const actorParam = ACTOR_PARAM[path];
         if (actorParam && user?.id != null) payload.set(actorParam, String(user.id));
@@ -192,7 +195,13 @@ export default function JobPostingWorkflowPage() {
         });
         if (!response.ok) {
           setProblem(await refusalMessage(response));
+          // An approval can stand even though publishing after it failed, so show where it got to.
+          if (path === 'approve') await load();
         } else {
+          const updated: Partial<JobPostingRecord> | null = await response.json().catch(() => null);
+          if (updated?.failedChannels?.length) {
+            setNotice(`Not posted to ${updated.failedChannels.join(', ')}. It is live on the other channels.`);
+          }
           await load();
         }
       } catch {
@@ -303,6 +312,12 @@ export default function JobPostingWorkflowPage() {
           </DecisionBar>
         )}
 
+        {notice && (
+          <DecisionBar ask="Published, but not everywhere." why={notice} tone="owed">
+            <SecondaryAction onClick={() => setNotice(null)}>Dismiss</SecondaryAction>
+          </DecisionBar>
+        )}
+
         {/*
           Every action is gated on the server's own flag. A posting the caller may not approve
           simply has no Approve button, rather than one that fails when pressed.
@@ -310,13 +325,13 @@ export default function JobPostingWorkflowPage() {
         {posting.canBeApproved && (
           <DecisionBar
             ask="This posting is waiting on your approval."
-            why={
+            why={`${
               posting.submittedForApprovalAt
                 ? `Submitted on ${shortDate(posting.submittedForApprovalAt)}, ${dwell(
                     posting.submittedForApprovalAt,
                   )} days in this step.`
                 : 'Submitted for approval.'
-            }
+            } ${approvalEffect(posting.requestedChannels)}`}
             tone="owed"
           >
             <PrimaryAction disabled={acting} onClick={() => void act('approve')}>
@@ -338,6 +353,22 @@ export default function JobPostingWorkflowPage() {
           </DecisionBar>
         )}
 
+        {status === 'PENDING_APPROVAL' && !posting.canBeApproved && (
+          <DecisionBar
+            ask="Waiting for approval — not advertised yet."
+            why={`${
+              user?.id && [posting.createdBy, posting.submittedBy].some((id) => id && String(id) === String(user.id))
+                ? 'You raised this, so another HR Manager or Administrator decides.'
+                : 'An HR Manager or Administrator decides.'
+            }${
+              posting.requestedChannels?.length
+                ? ` Once approved it is published to ${posting.requestedChannels.join(', ')}.`
+                : ''
+            }`}
+            tone="settled"
+          />
+        )}
+
         {posting.canBePublished && (
           <DecisionBar
             ask="Approved and ready to publish."
@@ -356,7 +387,10 @@ export default function JobPostingWorkflowPage() {
             why={
               posting.publishedAt
                 ? `Published on ${shortDate(posting.publishedAt)}${
-                    posting.publishedBy ? ` by ${posting.publishedBy}` : ''
+                    // A user id, with no lookup to a name here; the audit trail below has the name.
+                    posting.publishedBy && user?.id && String(posting.publishedBy) === String(user.id)
+                      ? ' by you'
+                      : ''
                   }.`
                 : 'Published.'
             }

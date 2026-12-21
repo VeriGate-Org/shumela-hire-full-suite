@@ -42,6 +42,41 @@ public class JobPostingController {
     }
 
     /**
+     * Who is acting: the signed-in user. The id the client sends is used only when the sign-in
+     * matches no user record, and such a caller can never approve or reject.
+     */
+    private String actor(Authentication authentication, String claimed) {
+        return actorResolver.userId(authentication).orElse(claimed);
+    }
+
+    /**
+     * Approve and Reject are offered only to someone who may use them: an HR Manager or
+     * Administrator who did not raise the posting. The entity knows only that it is pending.
+     */
+    private JobPostingResponse forViewer(JobPostingResponse posting, Authentication authentication) {
+        return forViewer(List.of(posting), authentication).get(0);
+    }
+
+    private List<JobPostingResponse> forViewer(List<JobPostingResponse> postings, Authentication authentication) {
+        boolean decides = authentication != null && authentication.getAuthorities().stream()
+                .map(org.springframework.security.core.GrantedAuthority::getAuthority)
+                .anyMatch(role -> role.equals("ROLE_ADMIN") || role.equals("ROLE_HR_MANAGER"));
+        String viewerId = actorResolver.userId(authentication).orElse(null);
+        for (JobPostingResponse posting : postings) {
+            boolean mayDecide = decides && viewerId != null
+                    && !viewerId.equals(posting.getCreatedBy()) && !viewerId.equals(posting.getSubmittedBy());
+            posting.setCanBeApproved(posting.isCanBeApproved() && mayDecide);
+            posting.setCanBeRejected(posting.isCanBeRejected() && mayDecide);
+        }
+        return postings;
+    }
+
+    private Page<JobPostingResponse> forViewer(Page<JobPostingResponse> postings, Authentication authentication) {
+        forViewer(postings.getContent(), authentication);
+        return postings;
+    }
+
+    /**
      * The posting an approved requisition would produce, for the read-only review screen, plus any
      * postings already raised from it.
      * GET /api/job-postings/from-requisition/{requisitionId}/preview
@@ -57,17 +92,16 @@ public class JobPostingController {
     }
 
     /**
-     * Create a posting from an approved requisition and publish it to the chosen channels.
+     * Create a posting from an approved requisition and submit it for approval.
      * POST /api/job-postings/from-requisition  {"requisitionId": "...", "boardTypes": ["INTERNAL_PORTAL", ...]}
      *
-     * <p>The requisition's approval stands in for the posting's own, so the roles that raise
-     * requisitions may publish here, unlike {@code /{id}/publish}. See
-     * {@code JobPostingService.publishFromRequisition}.</p>
+     * <p>Approving it publishes it to the chosen channels; see
+     * {@code RequisitionPublishingService.approve}.</p>
      */
     @PostMapping("/from-requisition")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
-    public ResponseEntity<?> publishFromRequisition(org.springframework.security.core.Authentication authentication,
-                                                    @RequestBody PublishFromRequisitionRequest request) {
+    public ResponseEntity<?> submitFromRequisition(org.springframework.security.core.Authentication authentication,
+                                                    @RequestBody FromRequisitionRequest request) {
         if (request == null || request.requisitionId() == null || request.requisitionId().isBlank()) {
             return ResponseEntity.badRequest().body(new ErrorResponse("Select a requisition."));
         }
@@ -77,15 +111,15 @@ public class JobPostingController {
                     ? List.of()
                     : request.boardTypes().stream().map(com.arthmatic.shumelahire.entity.JobBoardType::valueOf).toList();
             return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(requisitionPublishingService.publish(request.requisitionId(), boards, actor));
+                    .body(requisitionPublishingService.submit(request.requisitionId(), boards, actor));
         } catch (IllegalArgumentException | IllegalStateException e) {
-            logger.warn("Failed to publish from requisition {}: {}", request.requisitionId(), e.getMessage());
+            logger.warn("Failed to raise a posting from requisition {}: {}", request.requisitionId(), e.getMessage());
             return ResponseEntity.badRequest().body(new ErrorResponse(e.getMessage()));
         }
     }
 
-    /** Body of {@link #publishFromRequisition}. */
-    public record PublishFromRequisitionRequest(String requisitionId, List<String> boardTypes) {}
+    /** Body of {@link #submitFromRequisition}. */
+    public record FromRequisitionRequest(String requisitionId, List<String> boardTypes) {}
 
     /**
      * Create new job posting
@@ -94,7 +128,9 @@ public class JobPostingController {
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
     public ResponseEntity<?> createJobPosting(@Valid @RequestBody JobPostingCreateRequest request,
-                                              @RequestParam String createdBy) {
+                                              @RequestParam(required = false) String createdBy,
+                                               Authentication authentication) {
+        createdBy = actor(authentication, createdBy);
         try {
             logger.info("Creating job posting: {} by user {}", request.getTitle(), createdBy);
             JobPostingResponse response = jobPostingService.createJobPosting(request, createdBy);
@@ -117,7 +153,9 @@ public class JobPostingController {
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
     public ResponseEntity<?> updateJobPosting(@PathVariable String id,
                                               @Valid @RequestBody JobPostingCreateRequest request,
-                                              @RequestParam String updatedBy) {
+                                              @RequestParam(required = false) String updatedBy,
+                                               Authentication authentication) {
+        updatedBy = actor(authentication, updatedBy);
         try {
             logger.info("Updating job posting: {} by user {}", id, updatedBy);
             JobPostingResponse response = jobPostingService.updateJobPosting(id, request, updatedBy);
@@ -138,10 +176,10 @@ public class JobPostingController {
      */
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
-    public ResponseEntity<?> getJobPosting(@PathVariable String id) {
+    public ResponseEntity<?> getJobPosting(@PathVariable String id, Authentication authentication) {
         try {
             JobPostingResponse response = jobPostingService.getJobPosting(id);
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(forViewer(response, authentication));
         } catch (IllegalArgumentException e) {
             logger.warn("Job posting not found: {}", id);
             return ResponseEntity.notFound().build();
@@ -158,10 +196,10 @@ public class JobPostingController {
      */
     @GetMapping("/slug/{slug}")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
-    public ResponseEntity<?> getJobPostingBySlug(@PathVariable String slug) {
+    public ResponseEntity<?> getJobPostingBySlug(@PathVariable String slug, Authentication authentication) {
         try {
             JobPostingResponse response = jobPostingService.getJobPostingBySlug(slug);
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(forViewer(response, authentication));
         } catch (IllegalArgumentException e) {
             logger.warn("Job posting not found with slug: {}", slug);
             return ResponseEntity.notFound().build();
@@ -183,13 +221,14 @@ public class JobPostingController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "createdAt") String sort,
-            @RequestParam(defaultValue = "desc") String direction) {
+            @RequestParam(defaultValue = "desc") String direction,
+            Authentication authentication) {
         try {
             Sort.Direction sortDirection = Sort.Direction.fromString(direction);
             Pageable pageable = PageRequest.of(page, size, Sort.by(sortDirection, sort));
 
             Page<JobPostingResponse> results = jobPostingService.searchJobPostings(search, pageable);
-            return ResponseEntity.ok(results);
+            return ResponseEntity.ok(forViewer(results, authentication));
         } catch (Exception e) {
             logger.error("Error searching job postings", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -214,7 +253,8 @@ public class JobPostingController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "publishedAt") String sort,
-            @RequestParam(defaultValue = "desc") String direction) {
+            @RequestParam(defaultValue = "desc") String direction,
+            Authentication authentication) {
         try {
             Sort.Direction sortDirection = Sort.Direction.fromString(direction);
             Pageable pageable = PageRequest.of(page, size, Sort.by(sortDirection, sort));
@@ -222,7 +262,7 @@ public class JobPostingController {
             Page<JobPostingResponse> results = jobPostingService.searchJobPostingsWithFilters(
                     search, department, employmentType, experienceLevel,
                     location, remoteWork, status, pageable);
-            return ResponseEntity.ok(results);
+            return ResponseEntity.ok(forViewer(results, authentication));
         } catch (Exception e) {
             logger.error("Error searching job postings with filters", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -266,7 +306,7 @@ public class JobPostingController {
         if (hiringManagerId == null) {
             return ResponseEntity.ok(List.of());
         }
-        return ResponseEntity.ok(jobPostingService.getMyJobPostings(hiringManagerId));
+        return ResponseEntity.ok(forViewer(jobPostingService.getMyJobPostings(hiringManagerId), authentication));
     }
 
     /**
@@ -275,10 +315,11 @@ public class JobPostingController {
      */
     @GetMapping("/status/{status}")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
-    public ResponseEntity<?> getJobPostingsByStatus(@PathVariable JobPostingStatus status) {
+    public ResponseEntity<?> getJobPostingsByStatus(@PathVariable JobPostingStatus status,
+                                                    Authentication authentication) {
         try {
             List<JobPostingResponse> results = jobPostingService.getJobPostingsByStatus(status);
-            return ResponseEntity.ok(results);
+            return ResponseEntity.ok(forViewer(results, authentication));
         } catch (Exception e) {
             logger.error("Error getting job postings by status {}", status, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -297,13 +338,14 @@ public class JobPostingController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "createdAt") String sort,
-            @RequestParam(defaultValue = "desc") String direction) {
+            @RequestParam(defaultValue = "desc") String direction,
+            Authentication authentication) {
         try {
             Sort.Direction sortDirection = Sort.Direction.fromString(direction);
             Pageable pageable = PageRequest.of(page, size, Sort.by(sortDirection, sort));
 
             Page<JobPostingResponse> results = jobPostingService.getJobPostingsByCreator(createdBy, pageable);
-            return ResponseEntity.ok(results);
+            return ResponseEntity.ok(forViewer(results, authentication));
         } catch (Exception e) {
             logger.error("Error getting job postings by creator {}", createdBy, e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -318,10 +360,12 @@ public class JobPostingController {
     @PostMapping("/{id}/submit-for-approval")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
     public ResponseEntity<?> submitForApproval(@PathVariable String id,
-                                               @RequestParam String submittedBy) {
+                                               @RequestParam(required = false) String submittedBy,
+                                               Authentication authentication) {
+        submittedBy = actor(authentication, submittedBy);
         try {
             JobPostingResponse response = jobPostingService.submitForApproval(id, submittedBy);
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(forViewer(response, authentication));
         } catch (IllegalArgumentException | IllegalStateException e) {
             logger.warn("Failed to submit job posting {} for approval: {}", id, e.getMessage());
             return ResponseEntity.badRequest().body(new ErrorResponse(e.getMessage()));
@@ -339,11 +383,15 @@ public class JobPostingController {
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<?> approveJobPosting(@PathVariable String id,
-                                               @RequestParam String approvedBy,
-                                               @RequestParam(required = false) String approvalNotes) {
+                                               @RequestParam(required = false) String approvalNotes,
+                                               Authentication authentication) {
+        // The approver is whoever is signed in. An id sent by the client is not read: it would let
+        // the person who raised a posting approve it under somebody else's name.
+        String approvedBy = actorResolver.userId(authentication).orElse(null);
         try {
-            JobPostingResponse response = jobPostingService.approveJobPosting(id, approvedBy, approvalNotes);
-            return ResponseEntity.ok(response);
+            JobPostingResponse response = requisitionPublishingService.approve(
+                    id, approvedBy, actorResolver.userName(authentication), approvalNotes);
+            return ResponseEntity.ok(forViewer(response, authentication));
         } catch (IllegalArgumentException | IllegalStateException e) {
             logger.warn("Failed to approve job posting {}: {}", id, e.getMessage());
             return ResponseEntity.badRequest().body(new ErrorResponse(e.getMessage()));
@@ -361,11 +409,12 @@ public class JobPostingController {
     @PostMapping("/{id}/reject")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<?> rejectJobPosting(@PathVariable String id,
-                                              @RequestParam String rejectedBy,
-                                              @RequestParam String rejectionReason) {
+                                              @RequestParam String rejectionReason,
+                                              Authentication authentication) {
+        String rejectedBy = actorResolver.userId(authentication).orElse(null);
         try {
             JobPostingResponse response = jobPostingService.rejectJobPosting(id, rejectedBy, rejectionReason);
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(forViewer(response, authentication));
         } catch (IllegalArgumentException | IllegalStateException e) {
             logger.warn("Failed to reject job posting {}: {}", id, e.getMessage());
             return ResponseEntity.badRequest().body(new ErrorResponse(e.getMessage()));
@@ -387,12 +436,14 @@ public class JobPostingController {
     // and a requisition-linked posting still needs that requisition APPROVED.
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER')")
     public ResponseEntity<?> publishJobPosting(@PathVariable String id,
-                                               @RequestParam String publishedBy,
+                                               @RequestParam(required = false) String publishedBy,
                                                @RequestParam(required = false) Boolean channelInternal,
-                                               @RequestParam(required = false) Boolean channelExternal) {
+                                               @RequestParam(required = false) Boolean channelExternal,
+                                               Authentication authentication) {
+        publishedBy = actor(authentication, publishedBy);
         try {
-            JobPostingResponse response = jobPostingService.publishJobPosting(id, publishedBy, channelInternal, channelExternal);
-            return ResponseEntity.ok(response);
+            JobPostingResponse response = requisitionPublishingService.publish(id, publishedBy, channelInternal, channelExternal);
+            return ResponseEntity.ok(forViewer(response, authentication));
         } catch (IllegalArgumentException | IllegalStateException e) {
             logger.warn("Failed to publish job posting {}: {}", id, e.getMessage());
             return ResponseEntity.badRequest().body(new ErrorResponse(e.getMessage()));
@@ -411,10 +462,12 @@ public class JobPostingController {
     // Paired with publish above — whoever may advertise a vacancy may also withdraw it.
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER')")
     public ResponseEntity<?> unpublishJobPosting(@PathVariable String id,
-                                                 @RequestParam String unpublishedBy) {
+                                                 @RequestParam(required = false) String unpublishedBy,
+                                               Authentication authentication) {
+        unpublishedBy = actor(authentication, unpublishedBy);
         try {
             JobPostingResponse response = jobPostingService.unpublishJobPosting(id, unpublishedBy);
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(forViewer(response, authentication));
         } catch (IllegalArgumentException | IllegalStateException e) {
             logger.warn("Failed to unpublish job posting {}: {}", id, e.getMessage());
             return ResponseEntity.badRequest().body(new ErrorResponse(e.getMessage()));
@@ -432,10 +485,12 @@ public class JobPostingController {
     @PostMapping("/{id}/close")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<?> closeJobPosting(@PathVariable String id,
-                                             @RequestParam String closedBy) {
+                                             @RequestParam(required = false) String closedBy,
+                                               Authentication authentication) {
+        closedBy = actor(authentication, closedBy);
         try {
             JobPostingResponse response = jobPostingService.closeJobPosting(id, closedBy);
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(forViewer(response, authentication));
         } catch (IllegalArgumentException | IllegalStateException e) {
             logger.warn("Failed to close job posting {}: {}", id, e.getMessage());
             return ResponseEntity.badRequest().body(new ErrorResponse(e.getMessage()));

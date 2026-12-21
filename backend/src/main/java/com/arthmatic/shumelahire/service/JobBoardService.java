@@ -3,8 +3,10 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.config.tenant.TenantContext;
 import com.arthmatic.shumelahire.entity.JobBoardPosting;
 import com.arthmatic.shumelahire.entity.JobBoardType;
+import com.arthmatic.shumelahire.entity.JobPostingStatus;
 import com.arthmatic.shumelahire.entity.Tenant;
 import com.arthmatic.shumelahire.repository.JobBoardPostingDataRepository;
+import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
 import com.arthmatic.shumelahire.repository.TenantDataRepository;
 import com.arthmatic.shumelahire.service.jobboard.JobBoardConnector;
 import com.arthmatic.shumelahire.service.jobboard.JobBoardConnectorRegistry;
@@ -47,9 +49,13 @@ public class JobBoardService {
     @Autowired
     private TenantDataRepository tenantRepository;
 
+    @Autowired
+    private JobPostingDataRepository jobPostingRepository;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public JobBoardPosting postToBoard(String jobPostingId, JobBoardType boardType, String boardConfig) {
+        assertPublished(jobPostingId);
         logger.info("Posting job {} to {}", jobPostingId, boardType.getDisplayName());
         JobBoardConnector connector = connectorRegistry.getConnector(boardType);
         if (connector != null) {
@@ -57,6 +63,16 @@ public class JobBoardService {
         }
         logger.info("No API connector for {}; creating manual posting", boardType.getDisplayName());
         return manualConnector.post(jobPostingId, boardType, boardConfig);
+    }
+
+    /** A board only ever carries a posting that is live, which means one that has been approved. */
+    private void assertPublished(String jobPostingId) {
+        boolean published = jobPostingRepository.findById(jobPostingId)
+                .map(posting -> posting.getStatus() == JobPostingStatus.PUBLISHED)
+                .orElse(false);
+        if (!published) {
+            throw new IllegalStateException("Only an approved and published job posting can go to a job board.");
+        }
     }
 
     public JobBoardPosting removePosting(String postingId) {
@@ -80,6 +96,7 @@ public class JobBoardService {
     }
 
     public List<Map<String, Object>> postToMultipleBoards(String jobPostingId, List<BatchPostRequest.BoardSelection> boards) {
+        assertPublished(jobPostingId);
         logger.info("Batch posting job {} to {} boards", jobPostingId, boards.size());
         List<Map<String, Object>> results = new ArrayList<>();
 

@@ -3,6 +3,7 @@ import path from 'path';
 import {
   JobPostingRecord,
   RAIL,
+  approvalEffect,
   buildStages,
   auditNote,
   checkTypes,
@@ -271,5 +272,18 @@ describe('auditNote', () => {
   it('leaves free text alone', () => {
     expect(auditNote('Closed early: role filled internally')).toBe('Closed early: role filled internally');
     expect(auditNote(undefined)).toBeUndefined();
+  });
+});
+
+describe('approvalEffect', () => {
+  it('names the channels approving publishes to', () => {
+    expect(approvalEffect(['Internal Portal', 'LinkedIn'])).toBe(
+      'Approving publishes it to Internal Portal, LinkedIn straight away.',
+    );
+  });
+
+  it('says so when approving publishes nothing', () => {
+    expect(approvalEffect([])).toMatch(/does not publish/);
+    expect(approvalEffect(undefined)).toMatch(/does not publish/);
   });
 });

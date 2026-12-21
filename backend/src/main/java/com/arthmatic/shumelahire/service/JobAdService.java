@@ -4,8 +4,10 @@ import com.arthmatic.shumelahire.dto.*;
 import com.arthmatic.shumelahire.entity.JobAd;
 import com.arthmatic.shumelahire.entity.JobAdHistory;
 import com.arthmatic.shumelahire.entity.JobAdStatus;
+import com.arthmatic.shumelahire.entity.JobPostingStatus;
 import com.arthmatic.shumelahire.repository.JobAdHistoryDataRepository;
 import com.arthmatic.shumelahire.repository.JobAdDataRepository;
+import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
 import com.arthmatic.shumelahire.config.CacheConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,12 +44,33 @@ public class JobAdService {
     
     @Autowired
     private SlugGeneratorService slugGeneratorService;
+
+    @Autowired
+    private JobPostingDataRepository jobPostingRepository;
+
+    /**
+     * An ad goes live by approving and publishing its job posting, never on its own: publishing one
+     * directly would put a vacancy on the careers site that nobody approved.
+     */
+    private void assertPostingPublished(String jobPostingId) {
+        boolean published = jobPostingId != null && jobPostingRepository.findById(jobPostingId)
+                .map(posting -> posting.getStatus() == JobPostingStatus.PUBLISHED)
+                .orElse(false);
+        if (!published) {
+            throw new IllegalArgumentException(
+                    "A job ad is published by approving its job posting, not on its own.");
+        }
+    }
     
     /**
      * Create a new job ad (draft or published)
      */
     public JobAdResponse createJobAd(JobAdCreateRequest request) {
         logger.info("Creating job ad with title: {}", request.getTitle());
+
+        if (Boolean.TRUE.equals(request.getPublishImmediately())) {
+            assertPostingPublished(null); // an ad created here is not linked to a posting
+        }
         
         // Validate channels
         validateChannels(request.getChannelInternal(), request.getChannelExternal());
@@ -163,6 +186,8 @@ public class JobAdService {
         if (jobAd.getStatus() == JobAdStatus.EXPIRED) {
             throw new IllegalStateException("Cannot publish expired job ad");
         }
+
+        assertPostingPublished(jobAd.getJobPostingId());
         
         // Validate channels
         validateChannels(request.getChannelInternal(), request.getChannelExternal());

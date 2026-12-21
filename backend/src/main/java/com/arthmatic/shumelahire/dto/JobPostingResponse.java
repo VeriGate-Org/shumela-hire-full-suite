@@ -46,6 +46,11 @@ public class JobPostingResponse {
     private String statusIcon;
     private String requisitionId;
     private String createdBy;
+    private String submittedBy;
+    /** Display names of the channels it goes to once approved. */
+    private java.util.List<String> requestedChannels = java.util.List.of();
+    /** Set only on the response to an approve or publish: channels that refused the advert. */
+    private java.util.List<String> failedChannels = java.util.List.of();
     private String approvedBy;
     private String publishedBy;
     private String approvalNotes;
@@ -117,6 +122,9 @@ public class JobPostingResponse {
         this.statusIcon = jobPosting.getStatus().getIcon();
         this.requisitionId = jobPosting.getRequisitionId();
         this.createdBy = jobPosting.getCreatedBy();
+        this.submittedBy = jobPosting.getSubmittedBy();
+        this.requestedChannels = jobPosting.requestedChannelTypes().stream()
+                .map(com.arthmatic.shumelahire.entity.JobBoardType::getDisplayName).toList();
         this.approvedBy = jobPosting.getApprovedBy();
         this.publishedBy = jobPosting.getPublishedBy();
         this.approvalNotes = jobPosting.getApprovalNotes();
@@ -173,6 +181,9 @@ public class JobPostingResponse {
         this.requiredCheckTypes = null;
         this.enforceCheckCompletion = null;
         this.createdBy = null;
+        this.submittedBy = null;
+        this.requestedChannels = java.util.List.of();
+        this.failedChannels = java.util.List.of();
         this.approvedBy = null;
         this.publishedBy = null;
         this.canBeEdited = false;
@@ -394,6 +405,15 @@ public class JobPostingResponse {
         this.createdBy = createdBy;
     }
     
+    public String getSubmittedBy() { return submittedBy; }
+    public void setSubmittedBy(String submittedBy) { this.submittedBy = submittedBy; }
+
+    public java.util.List<String> getRequestedChannels() { return requestedChannels; }
+    public void setRequestedChannels(java.util.List<String> requestedChannels) { this.requestedChannels = requestedChannels; }
+
+    public java.util.List<String> getFailedChannels() { return failedChannels; }
+    public void setFailedChannels(java.util.List<String> failedChannels) { this.failedChannels = failedChannels; }
+
     public String getApprovedBy() {
         return approvedBy;
     }

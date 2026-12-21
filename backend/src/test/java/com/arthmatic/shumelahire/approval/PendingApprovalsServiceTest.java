@@ -391,6 +391,28 @@ class PendingApprovalsServiceTest {
     }
 
     @Test
+    @DisplayName("An HR Manager's own job advert waits on somebody else, not on them")
+    void ownAdvertIsNotInYourQueue() {
+        JobPosting own = new JobPosting();
+        own.setId("j-own");
+        own.setTitle("Own advert");
+        own.setCreatedBy("hr-1");
+        JobPosting resubmitted = new JobPosting();
+        resubmitted.setId("j-resubmitted");
+        resubmitted.setTitle("Resubmitted advert");
+        resubmitted.setCreatedBy("rec-1");
+        resubmitted.setSubmittedBy("hr-1");
+        when(jobPostingRepository.findByStatusOrderByCreatedAtDesc(JobPostingStatus.PENDING_APPROVAL))
+                .thenReturn(List.of(own, resubmitted));
+
+        PendingApprovalsResult raiser = service.pendingFor(signedInAs("hr-1", "ROLE_HR_MANAGER"));
+        assertEquals(0, raiser.getTotal());
+        assertEquals(2, raiser.getRaisedByYou().size());
+
+        assertEquals(2, service.pendingFor(signedInAs("hr-2", "ROLE_HR_MANAGER")).getTotal());
+    }
+
+    @Test
     @DisplayName("A Recruiter decides none of these, so their queue holds none of them")
     void recruiterSeesNothing() {
         everySourceHasOne();

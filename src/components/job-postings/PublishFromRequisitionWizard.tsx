@@ -13,7 +13,7 @@ import { sanitizeHtmlForRender } from '@/lib/richText';
 import { channelNote, initialChannelSelection, orderChannels } from './publishChannels';
 
 /**
- * Raising a vacancy from an approved requisition and publishing it.
+ * Raising a vacancy from an approved requisition and sending it for approval.
  *
  * <p>Every job detail comes from the requisition and is shown read-only: the requisition is what
  * was approved, so the advert says exactly that. The only choice made here is where it is
@@ -21,14 +21,15 @@ import { channelNote, initialChannelSelection, orderChannels } from './publishCh
  * (`/api/job-postings/from-requisition`), so the read-only screen and what gets published cannot
  * drift apart.
  *
- * <p>Publishing makes it live at once: the requisition's approval stands in for the posting's own.
+ * <p>Nothing goes live here. An HR Manager or Administrator other than the person raising it
+ * approves the posting, and approving it publishes it to the channels chosen in this wizard.
  */
 
 const STEPS: WizardStep[] = [
   { id: 'requisition', label: 'Requisition', description: 'Approved requisition' },
   { id: 'details', label: 'Details', description: 'From the requisition' },
   { id: 'channels', label: 'Channels', description: 'Where it is advertised' },
-  { id: 'review', label: 'Review', description: 'Review and publish' },
+  { id: 'review', label: 'Review', description: 'Review and submit' },
 ];
 
 interface PreviewPosting {
@@ -52,9 +53,8 @@ interface Preview {
   existingPostings: { id: string; title?: string; status?: string }[];
 }
 
-interface PublishResult {
+interface SubmitResult {
   posting: { id: string };
-  boardResults: { boardDisplayName: string; success: boolean; error?: string }[];
 }
 
 type Board = AvailableBoard & { status?: string };
@@ -62,7 +62,7 @@ type Board = AvailableBoard & { status?: string };
 interface Props {
   /** Pre-selects a requisition, e.g. when arriving from a requisition's "Create Job Posting". */
   initialRequisitionId?: string;
-  onPublished: (postingId: string) => void;
+  onSubmitted: (postingId: string) => void;
   onCancel: () => void;
 }
 
@@ -73,7 +73,7 @@ const humanise = (value?: string) =>
 const money = (value?: number | null, currency = 'ZAR') =>
   value == null ? null : `${currency} ${Number(value).toLocaleString('en-ZA')}`;
 
-export default function PublishFromRequisitionWizard({ initialRequisitionId, onPublished, onCancel }: Props) {
+export default function PublishFromRequisitionWizard({ initialRequisitionId, onSubmitted, onCancel }: Props) {
   const { toast } = useToast();
   const { employmentTypes } = useEmploymentTypes();
   const { experienceLevels } = useExperienceLevels();
@@ -91,7 +91,7 @@ export default function PublishFromRequisitionWizard({ initialRequisitionId, onP
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loadingBoards, setLoadingBoards] = useState(true);
 
-  const [publishing, setPublishing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
@@ -163,8 +163,8 @@ export default function PublishFromRequisitionWizard({ initialRequisitionId, onP
       return next;
     });
 
-  const publish = async () => {
-    setPublishing(true);
+  const submit = async () => {
+    setSubmitting(true);
     setProblem(null);
     try {
       const response = await apiFetch('/api/job-postings/from-requisition', {
@@ -175,18 +175,13 @@ export default function PublishFromRequisitionWizard({ initialRequisitionId, onP
         setProblem(await refusalMessage(response));
         return;
       }
-      const result: PublishResult = await response.json();
-      const failed = result.boardResults.filter((b) => !b.success);
-      if (failed.length > 0) {
-        toast(`Published. Not posted to: ${failed.map((b) => b.boardDisplayName).join(', ')}`, 'info');
-      } else {
-        toast('Job posting published', 'success');
-      }
-      onPublished(result.posting.id);
+      const result: SubmitResult = await response.json();
+      toast('Job posting sent for approval', 'success');
+      onSubmitted(result.posting.id);
     } catch {
-      setProblem('The job posting could not be published. Nothing was published.');
+      setProblem('The job posting could not be sent for approval. Nothing was saved.');
     } finally {
-      setPublishing(false);
+      setSubmitting(false);
     }
   };
 
@@ -258,7 +253,7 @@ export default function PublishFromRequisitionWizard({ initialRequisitionId, onP
       {preview && preview.existingPostings.length > 0 && (
         <p role="status" className="text-sm text-amber-700 dark:text-amber-400">
           This requisition already has {preview.existingPostings.length} job posting
-          {preview.existingPostings.length === 1 ? '' : 's'}. Publishing creates another.
+          {preview.existingPostings.length === 1 ? '' : 's'}. Submitting creates another.
         </p>
       )}
     </div>
@@ -345,10 +340,10 @@ export default function PublishFromRequisitionWizard({ initialRequisitionId, onP
       <section>
         <h3 className="text-sm font-semibold text-foreground mb-2">Job</h3>
         <p className="text-sm text-foreground">{p?.title} · {p?.department}{p?.location ? ` · ${p.location}` : ''}</p>
-        <p className="text-xs text-muted-foreground">The requisition is already approved, so this goes live as soon as you publish.</p>
+        <p className="text-xs text-muted-foreground">Nothing is advertised yet. An HR Manager or Administrator other than you must approve it first.</p>
       </section>
       <section>
-        <h3 className="text-sm font-semibold text-foreground mb-2">Will be published to</h3>
+        <h3 className="text-sm font-semibold text-foreground mb-2">Published to these channels on approval</h3>
         {renderChannels(true)}
       </section>
       {problem && <p role="alert" className="text-sm text-red-600">{problem}</p>}
@@ -359,22 +354,22 @@ export default function PublishFromRequisitionWizard({ initialRequisitionId, onP
     <div className="flex items-center justify-between px-6 py-4 border-t border-border">
       <button
         onClick={() => setStep((s) => s - 1)}
-        disabled={publishing}
+        disabled={submitting}
         className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-muted-foreground border border-border rounded-full hover:bg-muted transition-colors"
       >
         <ArrowLeftIcon className="w-3.5 h-3.5" />
         Back
       </button>
       <div className="flex items-center gap-2">
-        <button onClick={onCancel} disabled={publishing} className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground">
+        <button onClick={onCancel} disabled={submitting} className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground">
           Cancel
         </button>
         <button
-          onClick={() => { void publish(); }}
-          disabled={publishing || selected.size === 0 || !preview}
+          onClick={() => { void submit(); }}
+          disabled={submitting || selected.size === 0 || !preview}
           className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold bg-cta text-cta-foreground rounded-full hover:bg-cta/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          {publishing ? 'Publishing…' : 'Publish'}
+          {submitting ? 'Submitting…' : 'Submit for approval'}
         </button>
       </div>
     </div>
@@ -387,7 +382,7 @@ export default function PublishFromRequisitionWizard({ initialRequisitionId, onP
       onNext={() => setStep((s) => Math.min(s + 1, STEPS.length - 1))}
       onBack={() => setStep((s) => Math.max(s - 1, 0))}
       canProceed={canProceed}
-      title="Publish Job Posting"
+      title="New Job Posting"
       subtitle="Choose an approved requisition, then where to advertise it"
       footer={footer}
       maxWidth="4xl"

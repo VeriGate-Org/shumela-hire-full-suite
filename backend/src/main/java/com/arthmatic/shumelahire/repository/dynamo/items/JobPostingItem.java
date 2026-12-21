@@ -74,6 +74,8 @@ public class JobPostingItem {
     private String status;
     private String requisitionId;
     private String createdBy;
+    private String submittedBy;
+    private String requestedChannels;
     private String approvedBy;
     private String publishedBy;
     private String approvalNotes;
@@ -234,6 +236,12 @@ public class JobPostingItem {
 
     public String getCreatedBy() { return createdBy; }
     public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+
+    public String getSubmittedBy() { return submittedBy; }
+    public void setSubmittedBy(String submittedBy) { this.submittedBy = submittedBy; }
+
+    public String getRequestedChannels() { return requestedChannels; }
+    public void setRequestedChannels(String requestedChannels) { this.requestedChannels = requestedChannels; }
 
     public String getApprovedBy() { return approvedBy; }
     public void setApprovedBy(String approvedBy) { this.approvedBy = approvedBy; }
