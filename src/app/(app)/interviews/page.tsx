@@ -33,6 +33,7 @@ import {
 } from './queue';
 import InterviewCalendar, { type Interview as CalendarInterview } from '@/components/InterviewCalendar';
 import InterviewFeedbackForm from '@/components/InterviewFeedbackForm';
+import InterviewScoreCapture from '@/components/InterviewScoreCapture';
 import ErrorState from '@/components/ErrorState';
 import { useToast } from '@/components/Toast';
 import { CardSkeleton } from '@/components/LoadingComponents';
@@ -64,6 +65,7 @@ interface Interview extends CalendarInterview {
   instructions?: string;
   agenda?: string;
   additionalInterviewers?: string;
+  questionSetId?: string;
   feedback?: string;
   rating?: number;
   communicationSkills?: number;
@@ -505,14 +507,27 @@ export default function InterviewsPage() {
               Back to Calendar
             </button>
 
-            <InterviewFeedbackForm
-              interview={selectedInterview}
-              onSuccess={handleFeedbackSubmitted}
-              onCancel={() => {
-                setView('calendar');
-                setSelectedInterview(null);
-              }}
-            />
+            {/* Register #90: an interview scored against a structured question set uses the
+                per-question score capture instead of the four generic star sliders. */}
+            {selectedInterview.questionSetId ? (
+              <InterviewScoreCapture
+                interview={selectedInterview}
+                onSuccess={handleFeedbackSubmitted}
+                onCancel={() => {
+                  setView('calendar');
+                  setSelectedInterview(null);
+                }}
+              />
+            ) : (
+              <InterviewFeedbackForm
+                interview={selectedInterview}
+                onSuccess={handleFeedbackSubmitted}
+                onCancel={() => {
+                  setView('calendar');
+                  setSelectedInterview(null);
+                }}
+              />
+            )}
           </section>
         )}
 

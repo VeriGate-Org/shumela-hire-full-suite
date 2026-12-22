@@ -61,6 +61,7 @@ public class InterviewItem {
     private String interviewerEmail;
     private String additionalInterviewers;
     private String interviewGuideDocumentId;
+    private String questionSetId;
     private String feedback;
     private Integer rating;
     private String technicalAssessment;
@@ -219,6 +220,9 @@ public class InterviewItem {
 
     public String getInterviewGuideDocumentId() { return interviewGuideDocumentId; }
     public void setInterviewGuideDocumentId(String interviewGuideDocumentId) { this.interviewGuideDocumentId = interviewGuideDocumentId; }
+
+    public String getQuestionSetId() { return questionSetId; }
+    public void setQuestionSetId(String questionSetId) { this.questionSetId = questionSetId; }
 
     public String getFeedback() { return feedback; }
     public void setFeedback(String feedback) { this.feedback = feedback; }

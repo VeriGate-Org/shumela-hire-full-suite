@@ -9,12 +9,14 @@ import org.springframework.stereotype.Service;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ApplicationStatus;
 import com.arthmatic.shumelahire.entity.Interview;
+import com.arthmatic.shumelahire.entity.InterviewFeedback;
 import com.arthmatic.shumelahire.entity.InterviewStatus;
 import com.arthmatic.shumelahire.entity.InterviewType;
 import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.entity.PipelineTransition;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
+import com.arthmatic.shumelahire.repository.InterviewFeedbackDataRepository;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -30,6 +32,9 @@ public class PerformanceAnalyticsService {
 
     @Autowired
     private InterviewDataRepository interviewRepository;
+
+    @Autowired
+    private InterviewFeedbackDataRepository interviewFeedbackRepository;
 
     @Autowired(required = false)
     private AthenaQueryService athenaQueryService;
@@ -345,12 +350,13 @@ public class PerformanceAnalyticsService {
             stat.put("totalInterviews", (long) interviews.size());
             stat.put("averageRating", interviews.stream()
                 .filter(i -> i.getRating() != null).mapToInt(Interview::getRating).average().orElse(0));
-            stat.put("averageTechnicalScore", interviews.stream()
-                .filter(i -> i.getTechnicalScore() != null).mapToInt(Interview::getTechnicalScore).average().orElse(0));
-            stat.put("averageCommunicationScore", interviews.stream()
-                .filter(i -> i.getCommunicationScore() != null).mapToInt(Interview::getCommunicationScore).average().orElse(0));
-            stat.put("averageCulturalScore", interviews.stream()
-                .filter(i -> i.getCulturalFitScore() != null).mapToInt(Interview::getCulturalFitScore).average().orElse(0));
+            // Interview.technicalScore/communicationScore/culturalFitScore are never populated by
+            // any live code path — these were always 0 for every interviewer, indistinguishable
+            // from a real zero score. Averaged from the real, populated per-panelist
+            // InterviewFeedback rows instead; null (not 0) when nobody has scored this field yet.
+            stat.put("averageTechnicalScore", averageFeedbackScore(interviews, InterviewFeedback::getTechnicalSkills));
+            stat.put("averageCommunicationScore", averageFeedbackScore(interviews, InterviewFeedback::getCommunicationSkills));
+            stat.put("averageCulturalScore", averageFeedbackScore(interviews, InterviewFeedback::getCulturalFit));
             stats.add(stat);
         }
 
@@ -364,17 +370,18 @@ public class PerformanceAnalyticsService {
 
         double avgRating = allInterviews.stream()
             .filter(i -> i.getRating() != null).mapToInt(Interview::getRating).average().orElse(0);
-        double avgTechnical = allInterviews.stream()
-            .filter(i -> i.getTechnicalScore() != null).mapToInt(Interview::getTechnicalScore).average().orElse(0);
-        double avgCommunication = allInterviews.stream()
-            .filter(i -> i.getCommunicationScore() != null).mapToInt(Interview::getCommunicationScore).average().orElse(0);
-        double avgCultural = allInterviews.stream()
-            .filter(i -> i.getCulturalFitScore() != null).mapToInt(Interview::getCulturalFitScore).average().orElse(0);
+        // Interview.technicalScore/communicationScore/culturalFitScore are never populated by any
+        // live code path (see calculateInterviewerEffectiveness's own note) — averaged from the
+        // real, populated per-panelist InterviewFeedback rows instead; null when nobody has scored
+        // this field yet, rather than a fabricated 0.0 indistinguishable from a real zero.
+        Double avgTechnical = averageFeedbackScore(allInterviews, InterviewFeedback::getTechnicalSkills);
+        Double avgCommunication = averageFeedbackScore(allInterviews, InterviewFeedback::getCommunicationSkills);
+        Double avgCultural = averageFeedbackScore(allInterviews, InterviewFeedback::getCulturalFit);
 
         trends.put("averageOverallRating", Math.round(avgRating * 100.0) / 100.0);
-        trends.put("averageTechnicalScore", Math.round(avgTechnical * 100.0) / 100.0);
-        trends.put("averageCommunicationScore", Math.round(avgCommunication * 100.0) / 100.0);
-        trends.put("averageCulturalScore", Math.round(avgCultural * 100.0) / 100.0);
+        trends.put("averageTechnicalScore", avgTechnical != null ? Math.round(avgTechnical * 100.0) / 100.0 : null);
+        trends.put("averageCommunicationScore", avgCommunication != null ? Math.round(avgCommunication * 100.0) / 100.0 : null);
+        trends.put("averageCulturalScore", avgCultural != null ? Math.round(avgCultural * 100.0) / 100.0 : null);
 
         return trends;
     }
@@ -515,5 +522,19 @@ public class PerformanceAnalyticsService {
                     return row;
                 })
                 .collect(Collectors.toList());
+    }
+
+    /** Averages one numeric field of {@code InterviewFeedback} across every panelist's submission
+     *  for every given interview, excluding any row that never answered it (never defaulting a
+     *  missing value to zero). {@code null} when none of the given interviews has a feedback row
+     *  answering this field yet. */
+    private Double averageFeedbackScore(List<Interview> interviews, java.util.function.Function<InterviewFeedback, Integer> field) {
+        List<Integer> values = interviews.stream()
+                .flatMap(i -> interviewFeedbackRepository.findByInterviewIdOrderBySubmittedAtDesc(i.getId()).stream())
+                .map(field)
+                .filter(Objects::nonNull)
+                .toList();
+        if (values.isEmpty()) return null;
+        return values.stream().mapToInt(Integer::intValue).average().orElse(0);
     }
 }

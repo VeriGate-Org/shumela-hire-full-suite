@@ -60,6 +60,13 @@ public class Interview extends TenantAwareEntity {
      *  version uploaded against this id is picked up on next view. */
     private String interviewGuideDocumentId;
 
+    /** The structured question set (register #90) panelists score this interview against — null
+     *  means no question set is assigned, and scoring falls back to InterviewFeedback's generic
+     *  numeric fields. Explicitly copied in InterviewService.updateInterview's field-by-field
+     *  update — interviewGuideDocumentId above is not, and is silently dropped on update as a
+     *  result; this field is deliberately not following that precedent. */
+    private String questionSetId;
+
     private String feedback;
 
     private Integer rating;
@@ -330,6 +337,9 @@ public class Interview extends TenantAwareEntity {
 
     public String getInterviewGuideDocumentId() { return interviewGuideDocumentId; }
     public void setInterviewGuideDocumentId(String interviewGuideDocumentId) { this.interviewGuideDocumentId = interviewGuideDocumentId; }
+
+    public String getQuestionSetId() { return questionSetId; }
+    public void setQuestionSetId(String questionSetId) { this.questionSetId = questionSetId; }
 
     public String getFeedback() { return feedback; }
     public void setFeedback(String feedback) { this.feedback = feedback; }

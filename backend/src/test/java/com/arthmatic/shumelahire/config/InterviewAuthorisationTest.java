@@ -106,9 +106,12 @@ class InterviewAuthorisationTest {
         // Register #90 adds two more: assignPanelMember/removePanelMember (ADMIN, HR_MANAGER,
         // RECRUITER) — panel management is a scheduling-adjacent action, the same role set that
         // already schedules/edits interviews elsewhere on this controller, and HR_ADMINISTRATOR is
-        // excluded for the same reason as the five above.
+        // excluded for the same reason as the five above. assignQuestionSet mirrors that same
+        // scheduling-adjacent role set. submitQuestionScores adds HIRING_MANAGER and INTERVIEWER —
+        // the people who actually sit on the panel and score the candidate — and excludes
+        // HR_ADMINISTRATOR for the same reason as the rest of this group.
         long methodLevel = source.lines().filter(l -> l.startsWith("    @PreAuthorize")).count();
-        assertEquals(9, methodLevel,
+        assertEquals(11, methodLevel,
                 "a new method-level @PreAuthorize silently drops the class-level restriction — "
                         + "review it the same way the existing ones were, then bump this count");
 

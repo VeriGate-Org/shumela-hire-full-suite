@@ -129,6 +129,9 @@ public class InterviewService {
         existingInterview.setAgenda(updatedInterview.getAgenda());
         existingInterview.setInterviewerId(updatedInterview.getInterviewerId());
         existingInterview.setAdditionalInterviewers(updatedInterview.getAdditionalInterviewers());
+        if (updatedInterview.getQuestionSetId() != null) {
+            existingInterview.setQuestionSetId(updatedInterview.getQuestionSetId());
+        }
         existingInterview.setUpdatedAt(LocalDateTime.now());
 
         // Validate if schedule changed
@@ -325,7 +328,7 @@ public class InterviewService {
                                            InterviewRecommendation recommendation, String nextSteps,
                                            String technicalAssessment, String candidateQuestions,
                                            String interviewerNotes, String submittedBy,
-                                           String interviewerName) {
+                                           String interviewerName, String declarationNote) {
         Interview interview = getInterviewById(interviewId);
 
         if (interview.getStatus() != InterviewStatus.COMPLETED) {
@@ -353,6 +356,7 @@ public class InterviewService {
         feedbackEntity.setTechnicalAssessment(technicalAssessment);
         feedbackEntity.setCandidateQuestions(candidateQuestions);
         feedbackEntity.setInterviewerNotes(interviewerNotes);
+        feedbackEntity.setDeclarationNote(declarationNote);
 
         InterviewFeedback saved = interviewFeedbackRepository.save(feedbackEntity);
 
