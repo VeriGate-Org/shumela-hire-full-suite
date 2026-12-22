@@ -23,6 +23,7 @@ export interface ReferenceCheck {
   requestedAt?: string;
   sentAt?: string;
   completedAt?: string;
+  lastReminderSentAt?: string;
   responses?: ReferenceCheckResponse[];
 }
 

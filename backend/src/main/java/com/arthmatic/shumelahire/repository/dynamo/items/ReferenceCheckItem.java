@@ -43,6 +43,7 @@ public class ReferenceCheckItem {
     private String requestedAt;
     private String sentAt;
     private String completedAt;
+    private String lastReminderSentAt;
     private String responsesJson;
 
     private String createdAt;
@@ -125,6 +126,9 @@ public class ReferenceCheckItem {
 
     public String getCompletedAt() { return completedAt; }
     public void setCompletedAt(String completedAt) { this.completedAt = completedAt; }
+
+    public String getLastReminderSentAt() { return lastReminderSentAt; }
+    public void setLastReminderSentAt(String lastReminderSentAt) { this.lastReminderSentAt = lastReminderSentAt; }
 
     public String getResponsesJson() { return responsesJson; }
     public void setResponsesJson(String responsesJson) { this.responsesJson = responsesJson; }

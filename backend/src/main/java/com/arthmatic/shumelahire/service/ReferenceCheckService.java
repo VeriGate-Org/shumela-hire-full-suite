@@ -3,6 +3,8 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.entity.Applicant;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.JobPosting;
+import com.arthmatic.shumelahire.entity.NotificationPriority;
+import com.arthmatic.shumelahire.entity.NotificationType;
 import com.arthmatic.shumelahire.entity.ReferenceCheck;
 import com.arthmatic.shumelahire.entity.ReferenceCheckCompletionMethod;
 import com.arthmatic.shumelahire.entity.ReferenceCheckResponse;
@@ -89,8 +91,14 @@ public class ReferenceCheckService {
     @Autowired
     private TenantDataRepository tenantRepository;
 
+    @Autowired
+    private NotificationService notificationService;
+
     @Value("${APP_URL:}")
     private String appUrl;
+
+    @Value("${shumelahire.reference-check.reminder-window-days:5}")
+    private int reminderWindowDays;
 
     /**
      * Creates a reference check and emails the referee's self-service link in one action — the
@@ -176,17 +184,30 @@ public class ReferenceCheckService {
         String jobTitle = application != null && application.getJobTitle() != null
                 ? application.getJobTitle() : "";
 
-        String applicantId = application != null && application.getApplicant() != null
-                ? application.getApplicant().getId() : null;
-        Applicant applicant = applicantId != null
-                ? applicantRepository.findById(applicantId).orElse(null) : null;
-        String candidateName = applicant != null && applicant.getFullName() != null
-                ? applicant.getFullName() : "the candidate";
-
-        return new ReferenceCheckDisplayInfo(candidateName, jobTitle);
+        return new ReferenceCheckDisplayInfo(resolveCandidateName(application), jobTitle);
     }
 
     public record ReferenceCheckDisplayInfo(String candidateName, String jobTitle) {
+    }
+
+    /**
+     * The real candidate name for a given {@code Application} — {@code Application.getApplicant()}
+     * only ever carries an {@code id} ({@code DynamoApplicationRepository} never hydrates it), so
+     * this fetches the real {@code Applicant} explicitly rather than calling
+     * {@code getApplicant().getFullName()} straight off the shallow object, which is blank for
+     * every applicant regardless of what their real record says. Used both for the display the
+     * referee sees and for every outbound email naming the candidate.
+     */
+    private String resolveCandidateName(Application application) {
+        String applicantId = application != null && application.getApplicant() != null
+                ? application.getApplicant().getId() : null;
+        if (applicantId == null) {
+            return "the candidate";
+        }
+        return applicantRepository.findById(applicantId)
+                .map(Applicant::getFullName)
+                .filter(name -> name != null && !name.isBlank())
+                .orElse("the candidate");
     }
 
     /** The questions to render for a usable token — the tenant's current template, not whatever
@@ -253,6 +274,109 @@ public class ReferenceCheckService {
     @Transactional(readOnly = true)
     public List<ReferenceCheck> needsFollowUp(int reminderWindowDays) {
         return referenceCheckRepository.findSentBefore(LocalDateTime.now().minusDays(reminderWindowDays));
+    }
+
+    /**
+     * Resends the self-service link, once, to referees who have not responded within
+     * {@code reminderWindowDays} (default 5) of the original send, and tells the recruiter who
+     * requested it either way. Before this, a referee who never clicked the link produced no
+     * signal at all — {@link #needsFollowUp} existed as a query but nothing ever called it.
+     * <p>
+     * Fires once per check via {@code lastReminderSentAt}, the same single-fire shape as
+     * {@code RequisitionKpiWarningService}'s warning flag — not a recurring nag, since the referee
+     * is a third party outside the organisation, not staff who can be expected to act on repeats.
+     * The recruiter notification does fire every sweep the check stays outstanding, since staff
+     * chasing by phone (the only remaining path once a reminder has gone out) is exactly the kind
+     * of thing a one-time notice is not enough for.
+     */
+    public void sendOverdueReminders() {
+        List<ReferenceCheck> overdue = needsFollowUp(reminderWindowDays);
+
+        int reminded = 0;
+        for (ReferenceCheck referenceCheck : overdue) {
+            if (referenceCheck.getLastReminderSentAt() == null) {
+                remind(referenceCheck);
+                reminded++;
+            } else {
+                notifyRecruiterStillOutstanding(referenceCheck);
+            }
+        }
+        logger.info("Reference-check reminder sweep: {} new reminder(s) sent, {} already-reminded check(s) "
+                + "still outstanding, {} total overdue", reminded, overdue.size() - reminded, overdue.size());
+    }
+
+    /** First time a check crosses the reminder window: email the referee and notify the recruiter. */
+    private void remind(ReferenceCheck referenceCheck) {
+        Application application = referenceCheck.getApplication() != null
+                ? applicationRepository.findById(referenceCheck.getApplication().getId()).orElse(null)
+                : null;
+        String candidateName = resolveCandidateName(application);
+
+        boolean sent = sendReminderEmail(referenceCheck, application, candidateName);
+        if (sent) {
+            referenceCheck.setLastReminderSentAt(LocalDateTime.now());
+            referenceCheck.onUpdate();
+            referenceCheckRepository.save(referenceCheck);
+        }
+
+        auditLogService.saveLog("SYSTEM",
+                sent ? "REFERENCE_CHECK_REMINDER_SENT" : "REFERENCE_CHECK_REMINDER_SEND_FAILED",
+                ENTITY_TYPE, referenceCheck.getId(),
+                String.format("Referee %s has not completed the reference check for %s requested on %s",
+                        referenceCheck.getRefereeName(), candidateName, referenceCheck.getSentAt()));
+
+        if (referenceCheck.getRequestedBy() != null) {
+            notificationService.sendInternalNotification(referenceCheck.getRequestedBy(),
+                    "Reference check awaiting response",
+                    String.format("%s hasn't completed the reference check you requested for %s. %s",
+                            referenceCheck.getRefereeName(), candidateName,
+                            sent ? "A reminder email has been sent."
+                                    : "The reminder email failed to send — consider calling them."),
+                    NotificationType.REFERENCE_CHECK_NO_RESPONSE, NotificationPriority.MEDIUM);
+        }
+    }
+
+    /** Still outstanding after its one reminder — staff get told again every sweep, since a repeat
+     *  notice to an external referee would not help but a recruiter who still needs to chase does. */
+    private void notifyRecruiterStillOutstanding(ReferenceCheck referenceCheck) {
+        if (referenceCheck.getRequestedBy() == null) {
+            return;
+        }
+        Application application = referenceCheck.getApplication() != null
+                ? applicationRepository.findById(referenceCheck.getApplication().getId()).orElse(null)
+                : null;
+        notificationService.sendInternalNotification(referenceCheck.getRequestedBy(),
+                "Reference check still awaiting response",
+                String.format("%s still hasn't completed the reference check for %s. Consider calling them.",
+                        referenceCheck.getRefereeName(), resolveCandidateName(application)),
+                NotificationType.REFERENCE_CHECK_NO_RESPONSE, NotificationPriority.MEDIUM);
+    }
+
+    private boolean sendReminderEmail(ReferenceCheck referenceCheck, Application application, String candidateName) {
+        try {
+            String link = referenceCheckPublicLink(referenceCheck.getAccessToken());
+            if (link == null) {
+                logger.error("Cannot build reference-check reminder link for request {} — APP_URL unset/"
+                        + "unparseable or tenant subdomain unresolved; reminder not sent.", referenceCheck.getId());
+                return false;
+            }
+            String jobTitle = application != null && application.getJobTitle() != null
+                    ? application.getJobTitle() : null;
+            String subject = "Reminder: reference request for " + candidateName;
+            String body = "<p>Dear " + escape(referenceCheck.getRefereeName()) + ",</p>"
+                    + "<p>This is a reminder that " + escape(candidateName) + " has listed you as a reference"
+                    + " for their application" + (jobTitle != null ? " for the role of " + escape(jobTitle) : "")
+                    + ", and we have not yet received your response.</p>"
+                    + "<p>Please complete the short reference form using the link below:</p>"
+                    + "<p><a href=\"" + link + "\">" + link + "</a></p>"
+                    + "<p>This link is for your use only.</p>"
+                    + "<p>Kind regards</p>";
+            return emailService.sendEmail(referenceCheck.getRefereeEmail(), subject, body);
+        } catch (RuntimeException e) {
+            logger.error("Error sending reference-check reminder for request {}: {}",
+                    referenceCheck.getId(), e.getMessage(), e);
+            return false;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -325,8 +449,7 @@ public class ReferenceCheckService {
                         + "or tenant subdomain unresolved; email not sent.", referenceCheck.getId());
                 return false;
             }
-            String candidateName = application.getApplicant() != null
-                    ? application.getApplicant().getFullName() : "the candidate";
+            String candidateName = resolveCandidateName(application);
             String subject = "Reference request for " + candidateName;
             String body = "<p>Dear " + escape(referenceCheck.getRefereeName()) + ",</p>"
                     + "<p>" + escape(candidateName) + " has listed you as a reference for their application"

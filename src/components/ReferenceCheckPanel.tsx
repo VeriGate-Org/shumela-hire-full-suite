@@ -209,6 +209,8 @@ export default function ReferenceCheckPanel({
                       <p className="text-xs text-gray-500">
                         {check.refereeEmail}
                         {check.completionMethod === 'PHONE' && ' · completed by phone'}
+                        {check.status !== 'COMPLETED' && check.lastReminderSentAt &&
+                          ' · reminder sent, still no response'}
                       </p>
                     </span>
                   </button>
