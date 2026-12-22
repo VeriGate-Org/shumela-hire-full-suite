@@ -51,4 +51,30 @@ export const interviewQuestionBankService = {
     });
     return response.ok;
   },
+
+  async addQuestion(
+    setId: string,
+    question: {
+      text: string;
+      category: InterviewQuestionCategory;
+      competencyName?: string | null;
+      essential: boolean;
+    },
+  ): Promise<InterviewQuestionSet | null> {
+    const response = await apiFetch(`/api/interview-question-sets/${setId}/questions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(question),
+    });
+    if (!response.ok) return null;
+    return await response.json();
+  },
+
+  async removeQuestion(setId: string, questionId: string): Promise<InterviewQuestionSet | null> {
+    const response = await apiFetch(`/api/interview-question-sets/${setId}/questions/${questionId}`, {
+      method: 'DELETE',
+    });
+    if (!response.ok) return null;
+    return await response.json();
+  },
 };
