@@ -2,6 +2,7 @@ package com.arthmatic.shumelahire.repository.dynamo;
 
 import com.arthmatic.shumelahire.dto.CursorPage;
 import com.arthmatic.shumelahire.entity.Applicant;
+import com.arthmatic.shumelahire.entity.RightToWorkStatus;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.dynamo.items.ApplicantItem;
 import com.arthmatic.shumelahire.service.DataEncryptionService;
@@ -153,6 +154,13 @@ public class DynamoApplicantRepository extends DynamoRepository<ApplicantItem, A
         applicant.setHomePhone(encryptionService.decryptPII(item.getHomePhone()));
         applicant.setNationality(item.getNationality());
         applicant.setWorkPermitStatus(item.getWorkPermitStatus());
+        if (item.getRightToWorkStatus() != null) {
+            try {
+                applicant.setRightToWorkStatus(RightToWorkStatus.valueOf(item.getRightToWorkStatus()));
+            } catch (IllegalArgumentException ignored) {
+                // Stale/unrecognised value on an older record; leave it unset rather than fail the read.
+            }
+        }
         applicant.setDisabilityDetails(item.getDisabilityDetails());
         applicant.setHighestQualification(item.getHighestQualification());
         applicant.setQualificationName(item.getQualificationName());
@@ -247,6 +255,9 @@ public class DynamoApplicantRepository extends DynamoRepository<ApplicantItem, A
         item.setHomePhone(encryptionService.encryptPII(entity.getHomePhone()));
         item.setNationality(entity.getNationality());
         item.setWorkPermitStatus(entity.getWorkPermitStatus());
+        if (entity.getRightToWorkStatus() != null) {
+            item.setRightToWorkStatus(entity.getRightToWorkStatus().name());
+        }
         item.setDisabilityDetails(entity.getDisabilityDetails());
         item.setHighestQualification(entity.getHighestQualification());
         item.setQualificationName(entity.getQualificationName());

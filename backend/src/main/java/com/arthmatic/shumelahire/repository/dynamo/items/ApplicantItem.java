@@ -60,6 +60,7 @@ public class ApplicantItem {
     private String homePhone;
     private String nationality;
     private String workPermitStatus;
+    private String rightToWorkStatus;
     private String disabilityDetails;
     private String highestQualification;
     private String qualificationName;
@@ -193,6 +194,9 @@ public class ApplicantItem {
     public void setNationality(String nationality) { this.nationality = nationality; }
     public String getWorkPermitStatus() { return workPermitStatus; }
     public void setWorkPermitStatus(String workPermitStatus) { this.workPermitStatus = workPermitStatus; }
+
+    public String getRightToWorkStatus() { return rightToWorkStatus; }
+    public void setRightToWorkStatus(String rightToWorkStatus) { this.rightToWorkStatus = rightToWorkStatus; }
     public String getDisabilityDetails() { return disabilityDetails; }
     public void setDisabilityDetails(String disabilityDetails) { this.disabilityDetails = disabilityDetails; }
     public String getHighestQualification() { return highestQualification; }

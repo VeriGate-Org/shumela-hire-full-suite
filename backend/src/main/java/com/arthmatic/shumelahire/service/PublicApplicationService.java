@@ -9,6 +9,7 @@ import com.arthmatic.shumelahire.entity.DocumentType;
 import com.arthmatic.shumelahire.entity.JobAd;
 import com.arthmatic.shumelahire.entity.JobAdStatus;
 import com.arthmatic.shumelahire.entity.JobPosting;
+import com.arthmatic.shumelahire.entity.RightToWorkStatus;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.DocumentDataRepository;
@@ -121,15 +122,22 @@ public class PublicApplicationService {
     public record Result(String applicationId, String referenceNumber, String jobTitle, boolean hasAccount) {}
 
     public Result apply(PublicApplicationRequest request, MultipartFile cv) throws IOException {
-        return apply(request, cv, List.of());
+        return apply(request, cv, List.of(), null);
     }
 
     public Result apply(PublicApplicationRequest request, MultipartFile cv,
                         List<MultipartFile> qualifications) throws IOException {
+        return apply(request, cv, qualifications, null);
+    }
+
+    public Result apply(PublicApplicationRequest request, MultipartFile cv,
+                        List<MultipartFile> qualifications, MultipartFile rightToWorkProof) throws IOException {
         validateCv(cv);
         List<MultipartFile> qualificationFiles = qualifications == null ? List.of()
                 : qualifications.stream().filter(f -> f != null && !f.isEmpty()).toList();
         validateQualifications(qualificationFiles, cv.getSize());
+        RightToWorkStatus rightToWorkStatus = parseRightToWorkStatus(request.getRightToWorkStatus());
+        validateRightToWorkProof(rightToWorkStatus, rightToWorkProof);
         OpenJob job = resolveOpenJob(request.getJobId());
 
         String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
@@ -145,7 +153,7 @@ public class PublicApplicationService {
         Applicant applicant = existing
                 .map(a -> fillBlanks(a, request))
                 .orElseGet(() -> newApplicant(email, request));
-        return file(applicant, job, request, cv, qualificationFiles, "PUBLIC_APPLICATION_SUBMITTED",
+        return file(applicant, job, request, cv, qualificationFiles, rightToWorkProof, "PUBLIC_APPLICATION_SUBMITTED",
                 "Applied without signing in; " + (existing.isPresent() ? "existing" : "new") + " applicant");
     }
 
@@ -157,10 +165,17 @@ public class PublicApplicationService {
      */
     public Result applyAsApplicant(String applicantId, PublicApplicationRequest request, MultipartFile cv,
                                    List<MultipartFile> qualifications) throws IOException {
+        return applyAsApplicant(applicantId, request, cv, qualifications, null);
+    }
+
+    public Result applyAsApplicant(String applicantId, PublicApplicationRequest request, MultipartFile cv,
+                                   List<MultipartFile> qualifications, MultipartFile rightToWorkProof) throws IOException {
         validateCv(cv);
         List<MultipartFile> qualificationFiles = qualifications == null ? List.of()
                 : qualifications.stream().filter(f -> f != null && !f.isEmpty()).toList();
         validateQualifications(qualificationFiles, cv.getSize());
+        RightToWorkStatus rightToWorkStatus = parseRightToWorkStatus(request.getRightToWorkStatus());
+        validateRightToWorkProof(rightToWorkStatus, rightToWorkProof);
         OpenJob job = resolveOpenJob(request.getJobId());
 
         Applicant applicant = applicantRepository.findById(applicantId)
@@ -170,13 +185,14 @@ public class PublicApplicationService {
         }
 
         overwrite(applicant, request);
-        return file(applicant, job, request, cv, qualificationFiles, "APPLICATION_SUBMITTED",
+        return file(applicant, job, request, cv, qualificationFiles, rightToWorkProof, "APPLICATION_SUBMITTED",
                 "Applied through the application form while signed in");
     }
 
     /** Everything after the applicant is settled: save them, store files, file the application. */
     private Result file(Applicant applicant, OpenJob job, PublicApplicationRequest request, MultipartFile cv,
-                        List<MultipartFile> qualificationFiles, String auditAction, String auditNote)
+                        List<MultipartFile> qualificationFiles, MultipartFile rightToWorkProof,
+                        String auditAction, String auditNote)
             throws IOException {
         applicant = applicantRepository.save(applicant);
 
@@ -195,6 +211,9 @@ public class PublicApplicationService {
         saveCvDocument(applicant, application.getId(), cv, key);
         for (MultipartFile qualification : qualificationFiles) {
             saveQualificationDocument(applicant, application.getId(), qualification);
+        }
+        if (rightToWorkProof != null && !rightToWorkProof.isEmpty()) {
+            saveRightToWorkProofDocument(applicant, application.getId(), rightToWorkProof);
         }
 
         auditLogService.logUserAction(applicant.getId(), auditAction, "APPLICATION", application.getId(),
@@ -293,6 +312,65 @@ public class PublicApplicationService {
         return dot >= 0 ? name.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
     }
 
+    // ── Right to work (register #55) ─────────────────────────────────────────
+
+    /** Null-safe: a missing or unrecognised value fails closed, into "a document is required",
+     *  the same side bean validation (@NotBlank/@Pattern on the DTO) should already have caught
+     *  before this is ever reached from a real request. */
+    static RightToWorkStatus parseRightToWorkStatus(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            return RightToWorkStatus.valueOf(raw);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** Every status except birthright SA citizenship needs a document — permanent residency
+     *  permit, work visa, naturalisation certificate, or asylum permit — before the application
+     *  may be filed. Mirrors {@link #validateQualifications}'s shape and accepted file types. */
+    static void validateRightToWorkProof(RightToWorkStatus status, MultipartFile proof) {
+        if (status == RightToWorkStatus.SOUTH_AFRICAN_CITIZEN) return;
+        if (proof == null || proof.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "A supporting document (work permit, permanent residency permit, naturalisation "
+                            + "certificate, or asylum permit) is required for your declared citizenship / "
+                            + "right-to-work status.");
+        }
+        String name = proof.getOriginalFilename() == null ? "file" : proof.getOriginalFilename();
+        String type = proof.getContentType();
+        boolean typeOk = type == null || type.isBlank() || ACCEPTED_QUALIFICATION_TYPES.contains(type)
+                || "application/octet-stream".equals(type);
+        if (!ACCEPTED_QUALIFICATION_EXTENSIONS.contains(extensionOf(name)) || !typeOk) {
+            throw new IllegalArgumentException(
+                    name + ": upload your right-to-work document as a PDF, Word document or image (jpg, png).");
+        }
+        if (proof.getSize() > MAX_CV_BYTES) {
+            throw new IllegalArgumentException(name + " is larger than the 10 MB limit.");
+        }
+    }
+
+    /** Stored as RIGHT_TO_WORK_PROOF (register #55), the one document type covering every
+     *  non-citizen status — see {@link DocumentType#RIGHT_TO_WORK_PROOF}. */
+    private void saveRightToWorkProofDocument(Applicant applicant, String applicationId, MultipartFile file)
+            throws IOException {
+        String key = storageService.store(file, "right-to-work/" + applicant.getId());
+
+        Applicant ref = new Applicant();
+        ref.setId(applicant.getId());
+
+        Document document = new Document();
+        document.setApplicant(ref);
+        document.setApplicationId(applicationId);
+        document.setType(DocumentType.RIGHT_TO_WORK_PROOF);
+        document.setFilename(file.getOriginalFilename());
+        document.setUrl(key);
+        document.setFileSize(file.getSize());
+        document.setContentType(file.getContentType());
+        document.setUploadedAt(LocalDateTime.now());
+        documentRepository.save(document);
+    }
+
     /** Stored as QUALIFICATION (register #54), the same type a signed-in candidate's upload gets. */
     private void saveQualificationDocument(Applicant applicant, String applicationId, MultipartFile file)
             throws IOException {
@@ -360,6 +438,9 @@ public class PublicApplicationService {
         a.setIdPassportNumber(keep(a.getIdPassportNumber(), r.getIdPassportNumber()));
         a.setCitizenshipStatus(keep(a.getCitizenshipStatus(), citizenshipStatus(r)));
         a.setWorkPermitStatus(keep(a.getWorkPermitStatus(), r.getWorkPermit()));
+        if (a.getRightToWorkStatus() == null) {
+            a.setRightToWorkStatus(parseRightToWorkStatus(r.getRightToWorkStatus()));
+        }
         a.setRace(keep(a.getRace(), r.getEthnicity()));
         a.setGender(keep(a.getGender(), r.getGender()));
         a.setDisabilityStatus(keep(a.getDisabilityStatus(), r.getDisability()));
@@ -394,6 +475,7 @@ public class PublicApplicationService {
         a.setIdPassportNumber(r.getIdPassportNumber().trim());
         a.setCitizenshipStatus(citizenshipStatus(r));
         a.setWorkPermitStatus(blankToNull(r.getWorkPermit()));
+        a.setRightToWorkStatus(parseRightToWorkStatus(r.getRightToWorkStatus()));
         a.setRace(r.getEthnicity());
         a.setGender(r.getGender());
         a.setDisabilityStatus(r.getDisability());

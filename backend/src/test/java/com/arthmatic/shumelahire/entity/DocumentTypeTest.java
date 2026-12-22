@@ -53,4 +53,16 @@ class DocumentTypeTest {
         assertFalse(document(DocumentType.ID_DOCUMENT).isQualification());
         assertFalse(document(DocumentType.QUALIFICATION).isSupporting());
     }
+
+    @Test
+    @DisplayName("Register #55: isRightToWorkProof is true only for RIGHT_TO_WORK_PROOF, and is distinct from every other type")
+    void isRightToWorkProofOnlyForRightToWorkProofType() {
+        assertTrue(document(DocumentType.RIGHT_TO_WORK_PROOF).isRightToWorkProof());
+        assertFalse(document(DocumentType.CV).isRightToWorkProof());
+        assertFalse(document(DocumentType.SUPPORT).isRightToWorkProof());
+        assertFalse(document(DocumentType.ID_DOCUMENT).isRightToWorkProof());
+        assertFalse(document(DocumentType.QUALIFICATION).isRightToWorkProof());
+        assertFalse(document(DocumentType.RIGHT_TO_WORK_PROOF).isSupporting());
+        assertFalse(document(DocumentType.RIGHT_TO_WORK_PROOF).isQualification());
+    }
 }

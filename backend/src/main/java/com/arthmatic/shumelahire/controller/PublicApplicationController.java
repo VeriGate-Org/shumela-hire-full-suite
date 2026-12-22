@@ -29,9 +29,12 @@ import java.util.Set;
  * Apply for an advertised role without an account — the TalentLink-style public application form.
  *
  * <p>POST /api/public/applications, multipart: an {@code application} part holding
- * {@link PublicApplicationRequest} as JSON, a {@code cv} file part, and optionally up to five
- * {@code qualifications} file parts (certificates or transcripts). Public like the rest of
- * /api/public/**, tenant-resolved like candidate registration, and rate limited per client.</p>
+ * {@link PublicApplicationRequest} as JSON, a {@code cv} file part, optionally up to five
+ * {@code qualifications} file parts (certificates or transcripts), and optionally a
+ * {@code rightToWorkProof} file part — required by the service layer whenever the declared
+ * {@code rightToWorkStatus} is not {@code SOUTH_AFRICAN_CITIZEN} (register #55). Public like the
+ * rest of /api/public/**, tenant-resolved like candidate registration, and rate limited per
+ * client.</p>
  */
 @RestController
 @RequestMapping("/api/public/applications")
@@ -51,12 +54,14 @@ public class PublicApplicationController {
     public ResponseEntity<?> apply(@RequestPart("application") PublicApplicationRequest request,
                                    @RequestPart(value = "cv", required = false) MultipartFile cv,
                                    @RequestPart(value = "qualifications", required = false)
-                                   List<MultipartFile> qualifications) {
+                                   List<MultipartFile> qualifications,
+                                   @RequestPart(value = "rightToWorkProof", required = false)
+                                   MultipartFile rightToWorkProof) {
         ResponseEntity<?> invalid = validationProblem(validator, request);
         if (invalid != null) return invalid;
 
         try {
-            return created(publicApplicationService.apply(request, cv, qualifications));
+            return created(publicApplicationService.apply(request, cv, qualifications, rightToWorkProof));
         } catch (DuplicateApplicationException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(e.getMessage()));
         } catch (JobNotOpenException e) {
