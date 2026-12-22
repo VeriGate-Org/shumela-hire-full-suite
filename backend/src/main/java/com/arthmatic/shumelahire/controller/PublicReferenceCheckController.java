@@ -1,6 +1,5 @@
 package com.arthmatic.shumelahire.controller;
 
-import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ReferenceCheck;
 import com.arthmatic.shumelahire.service.ReferenceCheckService;
 
@@ -39,19 +38,15 @@ public class PublicReferenceCheckController {
     public ResponseEntity<?> getByToken(@PathVariable String token) {
         return referenceCheckService.findUsableByToken(token)
                 .map(referenceCheck -> {
-                    Application application = referenceCheck.getApplication();
-                    String candidateName = application != null && application.getApplicant() != null
-                            && application.getApplicant().getFullName() != null
-                            ? application.getApplicant().getFullName() : "the candidate";
-                    String jobTitle = application != null && application.getJobTitle() != null
-                            ? application.getJobTitle() : "";
+                    ReferenceCheckService.ReferenceCheckDisplayInfo display =
+                            referenceCheckService.resolveDisplayInfo(referenceCheck);
                     // HashMap, not Map.of() — this is a public, unauthenticated endpoint over
                     // real tenant data, and Map.of() throws NPE on any single null argument,
                     // which 500s the whole response and gets misread by the referee as an
                     // expired/used link rather than a server error.
                     Map<String, Object> body = new HashMap<>();
-                    body.put("candidateName", candidateName);
-                    body.put("jobTitle", jobTitle);
+                    body.put("candidateName", display.candidateName());
+                    body.put("jobTitle", display.jobTitle());
                     body.put("refereeName", referenceCheck.getRefereeName());
                     body.put("questions", referenceCheckService.currentQuestions());
                     return ResponseEntity.ok(body);
