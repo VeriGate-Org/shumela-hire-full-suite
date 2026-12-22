@@ -34,6 +34,8 @@ interface WizardShellProps {
   variant?: 'page' | 'modal';
   maxWidth?: keyof typeof MAX_WIDTH_CLASSES;
   onClose?: () => void;
+  /** Shows a Cancel button in the default footer, on every step. A custom `footer` draws its own. */
+  onCancel?: () => void;
   statusIndicator?: React.ReactNode;
 }
 
@@ -51,6 +53,7 @@ export default function WizardShell({
   variant = 'page',
   maxWidth = '2xl',
   onClose,
+  onCancel,
   statusIndicator,
 }: WizardShellProps) {
   const isFirst = currentStep === 0;
@@ -191,6 +194,15 @@ export default function WizardShell({
         )}
       </div>
       <div className="flex items-center gap-2">
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="px-4 py-2 text-sm text-muted-foreground hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+          >
+            Cancel
+          </button>
+        )}
         {currentStepConfig?.skippable && onSkip && (
           <button
             onClick={onSkip}

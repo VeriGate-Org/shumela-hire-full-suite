@@ -10,6 +10,7 @@ import { useHiringManagers } from '@/hooks/useHiringManagers';
 import { useRecruiters } from '@/hooks/useRecruiters';
 import { useTeamCandidates } from '@/hooks/useTeamCandidates';
 import TeamPicker from '@/components/requisitions/TeamPicker';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import { useHrManagers } from '@/hooks/useHrManagers';
 import { departmentService } from '@/services/departmentService';
 import { requisitionService } from '@/services/requisitionService';
@@ -186,12 +187,19 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
 
   const isEditMode = !!requisitionId;
 
+  // What the form opened with, so Cancel only asks when there is something to lose.
+  const [openedWith, setOpenedWith] = useState(formData);
+  const descriptionTouched = React.useRef(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  // Stops autosave once the person has left, so a pending save cannot bring back a discarded draft.
+  const [leaving, setLeaving] = useState(false);
+
   const draft = useWizardDraft(formData, {
     wizardType: 'requisition',
     entityId: requisitionId,
     initialData: DEFAULT_REQUISITION_DATA,
     currentStep,
-    enabled: !isEditMode,
+    enabled: !isEditMode && !leaving,
     onDraftRestored: (data, step) => {
       setFormData(data);
       setCurrentStep(step);
@@ -235,6 +243,21 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft.draftRestored]);
+
+  const leave = () => {
+    setConfirmingCancel(false);
+    draft.clearDraft();
+    setLeaving(true);
+    onCancel?.();
+  };
+
+  const handleCancel = () => {
+    if (JSON.stringify(formData) === JSON.stringify(openedWith)) {
+      leave();
+    } else {
+      setConfirmingCancel(true);
+    }
+  };
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -864,17 +887,24 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
 
       <div>
         <label htmlFor="description" className={labelClass}>Job Description</label>
-        <RichTextEditor
-          id="description"
-          value={formData.description}
-          onChange={(html) => {
-            setFormData(prev => ({ ...prev, description: html }));
-            if (errors.description) setErrors(prev => ({ ...prev, description: undefined }));
-          }}
-          aria-invalid={!!errors.description}
-          hasError={!!errors.description}
-          placeholder="Describe the role, responsibilities, requirements, and qualifications..."
-        />
+        <div onFocusCapture={() => { descriptionTouched.current = true; }}>
+          <RichTextEditor
+            id="description"
+            value={formData.description}
+            onChange={(html) => {
+              // The editor tidies stored HTML as it opens. That is not the person's change, so it
+              // must not make Cancel ask about discarding one.
+              if (!descriptionTouched.current && formData.description === openedWith.description) {
+                setOpenedWith(prev => ({ ...prev, description: html }));
+              }
+              setFormData(prev => ({ ...prev, description: html }));
+              if (errors.description) setErrors(prev => ({ ...prev, description: undefined }));
+            }}
+            aria-invalid={!!errors.description}
+            hasError={!!errors.description}
+            placeholder="Describe the role, responsibilities, requirements, and qualifications..."
+          />
+        </div>
         {errors.description && (
           <p role="alert" className="mt-1 text-xs text-red-600">{errors.description}</p>
         )}
@@ -1108,6 +1138,16 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
         Back
       </button>
       <div className="flex items-center gap-2">
+        {onCancel && (
+          <button
+            type="button"
+            onClick={handleCancel}
+            disabled={isSubmitting || draft.isSavingToBackend}
+            className="px-4 py-2 text-sm text-muted-foreground hover:text-gray-600 dark:hover:text-gray-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Cancel
+          </button>
+        )}
         <button
           onClick={() => { if (isEditMode) { void handleSaveChanges(); } else { void draft.saveDraftToBackend(); } }}
           disabled={isSubmitting || draft.isSavingToBackend}
@@ -1142,10 +1182,23 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
       subtitle="Create a new job requisition for your department"
       footer={reviewFooter}
       variant={variant}
-      onClose={onCancel}
+      onClose={onCancel ? handleCancel : undefined}
+      onCancel={onCancel ? handleCancel : undefined}
       statusIndicator={draft.statusText || undefined}
     >
       {renderStepContent()}
+      <ConfirmDialog
+        open={confirmingCancel}
+        title={isEditMode ? 'Discard your changes?' : 'Discard this requisition?'}
+        message={isEditMode
+          ? 'The requisition will stay as it was last saved.'
+          : 'What you have entered will be lost. To keep it, go to the Review step and choose Save Draft.'}
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        variant="danger"
+        onConfirm={leave}
+        onCancel={() => setConfirmingCancel(false)}
+      />
     </WizardShell>
   );
 };

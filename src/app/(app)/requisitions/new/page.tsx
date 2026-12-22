@@ -80,6 +80,7 @@ function NewRequisitionPageInner() {
         requisitionId={editId}
         initialData={editData}
         onSuccess={() => router.push('/requisitions')}
+        onCancel={() => router.push(editId ? `/requisitions/${editId}` : '/requisitions')}
       />
     </PageWrapper>
   );
