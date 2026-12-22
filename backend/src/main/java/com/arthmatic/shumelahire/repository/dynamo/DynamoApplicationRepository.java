@@ -193,11 +193,18 @@ public class DynamoApplicationRepository extends DynamoRepository<ApplicationIte
         return queryGsiAll("GSI2", "APP_JOB_POSTING#" + jobPostingId).size();
     }
 
+    /**
+     * The only callers of this (the four vacancy report generators) pass the job posting's own id
+     * — but {@code Application.jobId} is a separate, vestigial field nothing in the real
+     * application-creation flow ever sets ({@code ApplicationService.createApplication} sets
+     * {@code jobPostingId}). Filtering on it meant every vacancy report returned zero applications
+     * for every real job posting, in every tenant — the branding in #88 rendered correctly, but
+     * atop data that was silently always empty. Same GSI2 lookup {@link #findByJobPostingIdAndStatus}
+     * already uses correctly.
+     */
     @Override
     public List<Application> findByJobId(String jobId) {
-        return findAll().stream()
-                .filter(a -> jobId.equals(a.getJobId()))
-                .collect(Collectors.toList());
+        return queryGsiAll("GSI2", "APP_JOB_POSTING#" + jobId);
     }
 
     // ── Applicant + job posting combination ─────────────────────────────────
