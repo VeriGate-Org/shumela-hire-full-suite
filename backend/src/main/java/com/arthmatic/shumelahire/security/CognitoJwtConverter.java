@@ -41,6 +41,7 @@ public class CognitoJwtConverter implements Converter<Jwt, AbstractAuthenticatio
             "LINE_MANAGER",
             "HIRING_MANAGER",
             "RECRUITER",
+            "HR_ADMINISTRATOR",
             "INTERVIEWER",
             "EMPLOYEE",
             "APPLICANT",

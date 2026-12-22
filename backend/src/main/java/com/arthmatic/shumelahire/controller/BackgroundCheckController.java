@@ -72,7 +72,7 @@ public class BackgroundCheckController {
      * candidate's {@code DOTS_BACKGROUND_CHECK} consent is already signed.
      */
     @PostMapping("/applications/{applicationId}/initiate")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<BackgroundCheck> initiateCheck(
             Authentication authentication,
             @PathVariable String applicationId,
@@ -112,7 +112,7 @@ public class BackgroundCheckController {
      * Get the status of a background check.
      */
     @GetMapping("/{referenceId}/status")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<BackgroundCheck> getStatus(@PathVariable String referenceId) {
         BackgroundCheck check = backgroundCheckService.getCheckStatus(referenceId);
         return ResponseEntity.ok(check);
@@ -122,7 +122,7 @@ public class BackgroundCheckController {
      * Get the results of a completed background check.
      */
     @GetMapping("/{referenceId}/results")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<BackgroundCheck> getResults(@PathVariable String referenceId) {
         BackgroundCheck check = backgroundCheckService.getCheckResults(referenceId);
         return ResponseEntity.ok(check);
@@ -142,7 +142,7 @@ public class BackgroundCheckController {
      * "Not recorded", not as a pass.
      */
     @GetMapping("/{referenceId}/report")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<byte[]> downloadReport(@PathVariable String referenceId) {
         BackgroundCheck check = backgroundCheckRepository.findByReferenceId(referenceId).orElse(null);
         if (check == null) {
@@ -194,7 +194,7 @@ public class BackgroundCheckController {
      * Cancel a background check.
      */
     @PostMapping("/{referenceId}/cancel")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<BackgroundCheck> cancelCheck(
             @PathVariable String referenceId,
             @RequestBody(required = false) Map<String, String> request) {
@@ -207,7 +207,7 @@ public class BackgroundCheckController {
      * Get available check types from the verification provider.
      */
     @GetMapping("/check-types")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<List<Map<String, Object>>> getCheckTypes() {
         return ResponseEntity.ok(backgroundCheckService.getAvailableCheckTypes());
     }
@@ -216,7 +216,7 @@ public class BackgroundCheckController {
      * Get required check types for an application's job posting.
      */
     @GetMapping("/applications/{applicationId}/required-check-types")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<Map<String, Object>> getRequiredCheckTypes(@PathVariable String applicationId) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
@@ -236,7 +236,7 @@ public class BackgroundCheckController {
      * Get verification summaries for multiple applications (batch).
      */
     @GetMapping("/summary")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<Map<String, VerificationSummaryDTO>> getVerificationSummaries(
             @RequestParam List<String> applicationIds) {
         Map<String, VerificationSummaryDTO> summaries = backgroundCheckService.getVerificationSummaries(applicationIds);
@@ -247,7 +247,7 @@ public class BackgroundCheckController {
      * Get all background checks for an application.
      */
     @GetMapping("/applications/{applicationId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<List<BackgroundCheck>> getByApplication(@PathVariable String applicationId) {
         List<BackgroundCheck> checks = backgroundCheckRepository.findByApplicationIdOrderByCreatedAtDesc(applicationId);
         return ResponseEntity.ok(checks);

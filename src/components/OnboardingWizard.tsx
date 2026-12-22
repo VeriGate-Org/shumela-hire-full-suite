@@ -148,6 +148,7 @@ const ROLE_HIGHLIGHTS: Record<string, string[]> = {
   HR_MANAGER: ['view_dashboard', 'manage_jobs', 'view_analytics', 'view_reports'],
   HIRING_MANAGER: ['view_dashboard', 'manage_jobs', 'manage_pipeline', 'view_interviews'],
   RECRUITER: ['view_dashboard', 'manage_jobs', 'manage_pipeline', 'view_applicants'],
+  HR_ADMINISTRATOR: ['manage_jobs', 'view_interviews', 'manage_offers', 'manage_onboarding'],
   INTERVIEWER: ['view_dashboard', 'view_interviews', 'view_internal_jobs'],
   EMPLOYEE: ['view_dashboard', 'view_internal_jobs', 'view_own_profile', 'view_training'],
   APPLICANT: ['browse_jobs', 'manage_own_applications', 'view_own_interviews', 'view_own_offers'],

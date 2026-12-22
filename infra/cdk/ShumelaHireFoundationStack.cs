@@ -198,7 +198,7 @@ public class ShumelaHireFoundationStack : Stack
             RemovalPolicy = config.IsProduction ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY
         });
 
-        var groups = new[] { "ADMIN", "EXECUTIVE", "HR_MANAGER", "HIRING_MANAGER", "RECRUITER", "INTERVIEWER", "EMPLOYEE", "APPLICANT" };
+        var groups = new[] { "ADMIN", "EXECUTIVE", "HR_MANAGER", "HIRING_MANAGER", "RECRUITER", "HR_ADMINISTRATOR", "INTERVIEWER", "EMPLOYEE", "APPLICANT" };
         foreach (var group in groups)
         {
             new CfnUserPoolGroup(this, $"Group{group}", new CfnUserPoolGroupProps

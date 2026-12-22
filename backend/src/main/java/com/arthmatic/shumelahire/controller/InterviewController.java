@@ -24,7 +24,7 @@ import java.util.Map;
 @Validated
 @RestController
 @RequestMapping("/api/interviews")
-@PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER')")
+@PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER', 'HR_ADMINISTRATOR')")
 public class InterviewController {
 
     @Autowired
@@ -114,6 +114,7 @@ public class InterviewController {
 
     // Delete interview
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER')")
     public ResponseEntity<Void> deleteInterview(@PathVariable String id,
                                               @RequestParam String deletedBy) {
         try {
@@ -154,7 +155,7 @@ public class InterviewController {
     // Get interviews by application (also accessible by applicants/employees for their own applications)
     @GetMapping("/application/{applicationId}")
     // The comment above said candidates may read their own; nothing implemented it.
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER') "
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER', 'HR_ADMINISTRATOR') "
             + "or @applicantAccess.ownsApplication(authentication, #applicationId)")
     public ResponseEntity<List<Interview>> getInterviewsByApplication(@PathVariable String applicationId) {
         List<Interview> interviews = interviewService.getInterviewsByApplication(applicationId);
@@ -220,6 +221,7 @@ public class InterviewController {
 
     // Start interview
     @PostMapping("/{id}/start")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER')")
     public ResponseEntity<Interview> startInterview(@PathVariable String id,
                                                   @RequestParam String startedBy) {
         try {
@@ -234,6 +236,7 @@ public class InterviewController {
 
     // Complete interview
     @PostMapping("/{id}/complete")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER')")
     public ResponseEntity<Interview> completeInterview(@PathVariable String id,
                                                      @RequestParam String completedBy) {
         try {
@@ -248,6 +251,7 @@ public class InterviewController {
 
     // Submit feedback (multi-feedback: one per interviewer)
     @PostMapping("/{id}/feedback")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER')")
     public ResponseEntity<InterviewFeedback> submitFeedback(@PathVariable String id,
                                                    @RequestParam @NotBlank(message = "Feedback text is required") String feedback,
                                                    @RequestParam(required = false) Integer rating,
@@ -294,6 +298,7 @@ public class InterviewController {
 
     // Delete own feedback
     @DeleteMapping("/feedback/{feedbackId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER')")
     public ResponseEntity<Void> deleteFeedback(@PathVariable String feedbackId,
                                                @RequestParam String deletedBy) {
         try {

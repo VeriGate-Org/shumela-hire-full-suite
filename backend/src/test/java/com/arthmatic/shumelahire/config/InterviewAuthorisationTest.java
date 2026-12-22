@@ -100,14 +100,16 @@ class InterviewAuthorisationTest {
         // this fails and somebody has to decide whether that endpoint should still be refusing
         // candidates — the tripwire this test exists for. getMyUpcomingInterviews ("mine", the
         // additive Hiring Manager dashboard view) is the second; reviewed here and confirmed to
-        // narrow access, never widen it, the same as the original by-application read.
+        // narrow access, never widen it, the same as the original by-application read. The other five
+        // (start, complete, submit and delete feedback, delete) leave out HR_ADMINISTRATOR, who
+        // schedules interviews but does not conduct or score them.
         long methodLevel = source.lines().filter(l -> l.startsWith("    @PreAuthorize")).count();
-        assertEquals(2, methodLevel,
+        assertEquals(7, methodLevel,
                 "a new method-level @PreAuthorize silently drops the class-level restriction — "
                         + "review it the same way the two existing ones were, then bump this count");
 
         assertTrue(source.contains("@PreAuthorize(\"hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', "
-                        + "'HIRING_MANAGER', 'INTERVIEWER')\")\npublic class InterviewController"),
+                        + "'HIRING_MANAGER', 'INTERVIEWER', 'HR_ADMINISTRATOR')\")\npublic class InterviewController"),
                 "the class-level rule is what keeps every other endpoint closed to candidates");
         assertTrue(source.contains("@applicantAccess.ownsApplication(authentication, #applicationId)"),
                 "the by-application read must check that the application is the caller's own");

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { isViewOnlyRole } from '@/config/permissions';
+import { isHrAdministrator, isViewOnlyRole } from '@/config/permissions';
 import PageWrapper from '@/components/PageWrapper';
 import WorkflowActions from '@/components/WorkflowActions';
 import AuditLogViewer from '@/components/AuditLogViewer';
@@ -241,7 +241,7 @@ export default function RequisitionDetailPage() {
 
   const canCreateJobPosting = canCreateJobPostingFromRequisition(requisition.status, user?.role);
   const canEditThisRequisition = canEditRequisition(requisition.status, user?.role);
-  const canMarkFilled = !isViewOnlyRole(user?.role) && requisition.status === RequisitionStatus.APPROVED && !requisition.filledAt;
+  const canMarkFilled = !isViewOnlyRole(user?.role) && !isHrAdministrator(user?.role) && requisition.status === RequisitionStatus.APPROVED && !requisition.filledAt;
 
   return (
     <PageWrapper>
@@ -486,16 +486,18 @@ export default function RequisitionDetailPage() {
             </ol>
           )}
 
-          <div className="border-t border-border bg-muted/40 px-5 py-2.5">
-            <button
-              type="button"
-              onClick={() => setShowAudit((open) => !open)}
-              aria-expanded={showAudit}
-              className="text-[0.6875rem] font-extrabold uppercase tracking-[0.08em] text-primary transition-colors hover:text-cta-hover"
-            >
-              {showAudit ? 'Hide full audit log' : 'Show full audit log'}
-            </button>
-          </div>
+          {!isHrAdministrator(user?.role) && (
+            <div className="border-t border-border bg-muted/40 px-5 py-2.5">
+              <button
+                type="button"
+                onClick={() => setShowAudit((open) => !open)}
+                aria-expanded={showAudit}
+                className="text-[0.6875rem] font-extrabold uppercase tracking-[0.08em] text-primary transition-colors hover:text-cta-hover"
+              >
+                {showAudit ? 'Hide full audit log' : 'Show full audit log'}
+              </button>
+            </div>
+          )}
           {showAudit && (
             <div className="border-t border-border px-5 py-4">
               <AuditLogViewer requisitionId={requisitionId} />

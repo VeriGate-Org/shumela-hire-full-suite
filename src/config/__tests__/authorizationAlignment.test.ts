@@ -51,14 +51,14 @@ describe('Authorization alignment', () => {
   it('keeps high-risk navigation routes aligned with backend role policies', () => {
     expectNavRoles('agencies', ['ADMIN', 'HR_MANAGER', 'RECRUITER']);
     expectNavRoles('talent-pools', ['ADMIN', 'HR_MANAGER', 'RECRUITER']);
-    expectNavRoles('offers', ['ADMIN', 'HIRING_MANAGER', 'HR_MANAGER', 'RECRUITER']);
+    expectNavRoles('offers', ['ADMIN', 'HIRING_MANAGER', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR']);
     expectNavRoles('workflow', ['ADMIN', 'HR_MANAGER']);
     // 'application-management' was retired: its bulk actions and export moved onto the
     // applications queue, so the queue is what now needs to stay aligned. It carries the wider
     // audience of the two, which is the point — a recruiter should not have to leave the list to
     // act on it.
-    expectNavRoles('applications', ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER']);
-    expectNavRoles('applicants', ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER']);
+    expectNavRoles('applications', ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR']);
+    expectNavRoles('applicants', ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR']);
     expectNavRoles('integrations', ['ADMIN', 'HR_MANAGER']);
     // ReportingController admits HIRING_MANAGER as of the same change that
     // granted the role view_reports — a hiring manager reads reports on their
@@ -68,6 +68,19 @@ describe('Authorization alignment', () => {
     expectNavRoles('permissions', ['ADMIN']);
     expectNavRoles('recruiter-dashboard', ['ADMIN', 'HR_MANAGER', 'RECRUITER']);
     expectNavRoles('analytics', ['ADMIN', 'EXECUTIVE', 'HIRING_MANAGER', 'HR_MANAGER', 'RECRUITER']);
+  });
+
+  it('offers an HR Administrator exactly the screens for coordinating recruitment and onboarding', () => {
+    const offered = navigationRegistry
+      .filter((entry) => entry.requiredPermissions.every((p) => rolePermissions.HR_ADMINISTRATOR.includes(p)))
+      .filter((entry) => !entry.allowedRoles || entry.allowedRoles.includes('HR_ADMINISTRATOR'))
+      .map((entry) => entry.id);
+
+    // No pipeline, talent pools, employee directory, analytics, AI tools or administration.
+    expect(offered.sort()).toEqual([
+      'dashboard', 'job-postings', 'job-templates', 'requisitions', 'internal-jobs', 'applications',
+      'applicants', 'interviews', 'offers', 'approvals', 'new-starter-onboarding', 'help',
+    ].sort());
   });
 
   it('restricts platform owner to platform administration permissions', () => {

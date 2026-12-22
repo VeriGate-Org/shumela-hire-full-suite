@@ -1,5 +1,6 @@
 'use client';
 
+import { isHrAdministrator } from '@/config/permissions';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import PageWrapper from '@/components/PageWrapper';
 import EmptyState from '@/components/EmptyState';
@@ -437,7 +438,7 @@ export default function ApplicationsPage() {
           }
         />
 
-        {summary && summary.unscreened > 0 && (
+        {summary && summary.unscreened > 0 && !isHrAdministrator(role) && (
           <DecisionBar
             ask={`${summary.unscreened} ${
               summary.unscreened === 1 ? 'application has' : 'applications have'

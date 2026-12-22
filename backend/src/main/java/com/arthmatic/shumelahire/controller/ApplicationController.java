@@ -188,7 +188,7 @@ public class ApplicationController {
      * check. That split is deliberate — "may open the record" is not "may see everything on it".
      */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getApplication(@PathVariable String id, Authentication authentication) {
         try {
             ApplicationResponse response = applicationService.getApplication(id);
@@ -219,7 +219,7 @@ public class ApplicationController {
      * GET /api/applications?search={term}&status={status}&department={department}&page={page}&size={size}&sort={field}
      */
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> searchApplications(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String status,
@@ -279,7 +279,7 @@ public class ApplicationController {
     @GetMapping("/applicant/{applicantId}")
     // Same fault as the applicant endpoints: the role list admitted any candidate and nothing
     // asked whose applications these were.
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER') "
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR') "
             + "or @applicantAccess.isSelf(authentication, #applicantId)")
     public ResponseEntity<?> getApplicationsByApplicant(@PathVariable String applicantId) {
         try {
@@ -297,7 +297,7 @@ public class ApplicationController {
      * GET /api/applications/job/{jobAdId}
      */
     @GetMapping("/job/{jobAdId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getApplicationsByJobAd(@PathVariable String jobAdId) {
         try {
             List<ApplicationResponse> applications = applicationService.getApplicationsByJobAd(jobAdId);
@@ -314,7 +314,7 @@ public class ApplicationController {
      * GET /api/applications/status/{status}
      */
     @GetMapping("/status/{status}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getApplicationsByStatus(@PathVariable ApplicationStatus status) {
         try {
             List<ApplicationResponse> applications = applicationService.getApplicationsByStatus(status);
@@ -421,7 +421,7 @@ public class ApplicationController {
      * download — any candidate's documents system-wide.
      */
     @GetMapping("/{id}/documents")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER') "
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR') "
             + "or @requisitionAccess.maySeeApplicationDocuments(authentication, #id)")
     public ResponseEntity<?> getApplicationDocuments(@PathVariable String id) {
         try {
@@ -445,7 +445,7 @@ public class ApplicationController {
      * was no endpoint anywhere that served the file itself for an application-linked document.
      */
     @GetMapping("/{id}/documents/{documentId}/download")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER') "
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR') "
             + "or @requisitionAccess.maySeeApplicationDocuments(authentication, #id)")
     public ResponseEntity<?> downloadApplicationDocument(@PathVariable String id, @PathVariable String documentId) {
         try {
@@ -473,7 +473,7 @@ public class ApplicationController {
      * before this, built for employee documents, never for CVs.
      */
     @PostMapping("/{id}/documents/bulk-download")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER') "
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR') "
             + "or @requisitionAccess.maySeeApplicationDocuments(authentication, #id)")
     public ResponseEntity<?> bulkDownloadApplicationDocuments(@PathVariable String id,
                                                                @RequestBody List<String> documentIds) {
@@ -514,7 +514,7 @@ public class ApplicationController {
      * GET /api/applications/requiring-action
      */
     @GetMapping("/requiring-action")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getApplicationsRequiringAction() {
         try {
             List<ApplicationResponse> applications = applicationService.getApplicationsRequiringAction();
@@ -531,7 +531,7 @@ public class ApplicationController {
      * GET /api/applications/recent?days={days}
      */
     @GetMapping("/recent")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getRecentApplications(@RequestParam(defaultValue = "7") int days) {
         try {
             List<ApplicationResponse> applications = applicationService.getRecentApplications(days);
@@ -573,7 +573,7 @@ public class ApplicationController {
      * twenty rows in hand and present the result as a total.
      */
     @GetMapping("/summary")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<ApplicationSummaryResponse> summary() {
         return ResponseEntity.ok(applicationService.summary());
     }
@@ -583,7 +583,7 @@ public class ApplicationController {
      * GET /api/applications/statistics
      */
     @GetMapping("/statistics")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getApplicationStatistics() {
         try {
             List<Object[]> statistics = applicationService.getApplicationStatusStatistics();

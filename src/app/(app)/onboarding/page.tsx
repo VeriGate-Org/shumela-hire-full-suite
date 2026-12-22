@@ -1,5 +1,7 @@
 'use client';
 
+import NewStartersPanel from '@/components/onboarding/NewStartersPanel';
+import { isHrAdministrator } from '@/config/permissions';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import PageWrapper from '@/components/PageWrapper';
@@ -8,6 +10,7 @@ import { FeatureGate } from '@/components/FeatureGate';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   onboardingService,
+  type NewStarter,
   OnboardingChecklist,
   OnboardingTemplate,
 } from '@/services/onboardingService';
@@ -26,7 +29,9 @@ import {
 } from '@heroicons/react/24/outline';
 import EmployeeOnboardingPage from '@/components/onboarding/EmployeeOnboardingPage';
 
-const ADMIN_ROLES = ['ADMIN', 'HR_MANAGER', 'LINE_MANAGER', 'PLATFORM_OWNER'];
+const ADMIN_ROLES = ['ADMIN', 'HR_MANAGER', 'LINE_MANAGER', 'PLATFORM_OWNER', 'HR_ADMINISTRATOR'];
+/** Who the new-starters endpoints admit. */
+const NEW_STARTER_ROLES = ['ADMIN', 'HR_MANAGER', 'HR_ADMINISTRATOR'];
 
 type TabFilter = 'all' | 'IN_PROGRESS' | 'COMPLETED' | 'OVERDUE';
 
@@ -55,6 +60,11 @@ export default function OnboardingChecklistsPage() {
   const { user } = useAuth();
   const isAdmin = user ? ADMIN_ROLES.includes(user.role) : false;
 
+  const seesNewStarters = user ? NEW_STARTER_ROLES.includes(user.role) : false;
+  // Has no employee directory to look an ID up in, so picks from the new starters instead.
+  const picksNewStarter = isHrAdministrator(user?.role);
+
+  const [starters, setStarters] = useState<NewStarter[] | null>([]);
   const [checklists, setChecklists] = useState<OnboardingChecklist[]>([]);
   const [templates, setTemplates] = useState<OnboardingTemplate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,6 +82,9 @@ export default function OnboardingChecklistsPage() {
   async function loadData() {
     if (!user) return;
     setLoading(true);
+    if (seesNewStarters) {
+      onboardingService.getNewStarters().then(setStarters).catch(() => setStarters(null));
+    }
     try {
       let checklistData: OnboardingChecklist[];
       let templateData: OnboardingTemplate[] = [];
@@ -254,6 +267,17 @@ export default function OnboardingChecklistsPage() {
         }
         />
         <div className="space-y-6">
+          {seesNewStarters && (
+            <NewStartersPanel
+              starters={starters}
+              onStartOnboarding={(employeeId) => {
+                setNewForm({ employeeId, templateId: '' });
+                setShowNewForm(true);
+              }}
+              onChanged={loadData}
+            />
+          )}
+
           {/* ====== STAT CARDS ====== */}
           {loading ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -400,7 +424,8 @@ export default function OnboardingChecklistsPage() {
                     const employeeLabel =
                       !isAdmin && user?.employeeId === cl.employeeId
                         ? user.name
-                        : `Employee #${cl.employeeId}`;
+                        : starters?.find((s) => s.employeeId === cl.employeeId)?.name
+                          ?? `Employee #${cl.employeeId}`;
                     const initials = getInitials(employeeLabel);
                     const templateName = getTemplateName(cl.templateId);
                     const isExpanded = expandedTasks[cl.id] || false;
@@ -593,18 +618,39 @@ export default function OnboardingChecklistsPage() {
                 {/* Modal Body */}
                 <div className="px-6 py-6 space-y-5">
                   <div>
-                    <label className="form-label">
-                      Employee <span className="text-error">*</span>
+                    <label className="form-label" htmlFor="onboarding-employee">
+                      {picksNewStarter ? 'New starter' : 'Employee'} <span className="text-error">*</span>
                     </label>
-                    <input
-                      type="text"
-                      value={newForm.employeeId}
-                      onChange={(e) =>
-                        setNewForm((f) => ({ ...f, employeeId: e.target.value }))
-                      }
-                      placeholder="Enter employee ID"
-                      className="form-input w-full"
-                    />
+                    {picksNewStarter ? (
+                      <select
+                        id="onboarding-employee"
+                        value={newForm.employeeId}
+                        onChange={(e) =>
+                          setNewForm((f) => ({ ...f, employeeId: e.target.value }))
+                        }
+                        className="form-input w-full"
+                      >
+                        <option value="">Select new starter...</option>
+                        {(starters ?? [])
+                          .filter((s) => s.employeeId && !s.checklistId)
+                          .map((s) => (
+                            <option key={s.employeeId} value={s.employeeId!}>
+                              {s.name}
+                            </option>
+                          ))}
+                      </select>
+                    ) : (
+                      <input
+                        id="onboarding-employee"
+                        type="text"
+                        value={newForm.employeeId}
+                        onChange={(e) =>
+                          setNewForm((f) => ({ ...f, employeeId: e.target.value }))
+                        }
+                        placeholder="Enter employee ID"
+                        className="form-input w-full"
+                      />
+                    )}
                   </div>
                   <div>
                     <label className="form-label">

@@ -288,6 +288,7 @@ export const ENUM_COLORS: Record<string, Record<string, string>> = {
     HR: 'blue',
     HIRING_MANAGER: 'teal',
     INTERVIEWER: 'orange',
+    HR_ADMINISTRATOR: 'blue',
     EXECUTIVE: 'indigo',
     APPLICANT: 'green',
     RECRUITER: 'gold',

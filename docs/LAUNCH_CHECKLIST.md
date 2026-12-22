@@ -23,7 +23,7 @@
 ## Authentication
 
 - [ ] Cognito User Pool created (`shumelahire-users-prod`)
-- [ ] 8 groups created (ADMIN, EXECUTIVE, HR_MANAGER, HIRING_MANAGER, RECRUITER, INTERVIEWER, EMPLOYEE, APPLICANT)
+- [ ] 9 groups created (ADMIN, EXECUTIVE, HR_MANAGER, HIRING_MANAGER, RECRUITER, HR_ADMINISTRATOR, INTERVIEWER, EMPLOYEE, APPLICANT)
 - [ ] App client configured (no client secret for SPA)
 - [ ] Admin user created and assigned to ADMIN group
 - [ ] Frontend login flow tested end-to-end

@@ -1,5 +1,6 @@
 'use client';
 
+import { isHrAdministrator } from '@/config/permissions';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import PageWrapper from '@/components/PageWrapper';
@@ -116,6 +117,8 @@ export default function JobPostingsPage() {
 
   const { setCurrentRole } = useTheme();
   const { user } = useAuth();
+  // Prepares and advertises postings; approving, publishing, closing and deleting are not theirs.
+  const preparesOnly = isHrAdministrator(user?.role);
   const { toast } = useToast();
 
   // String-based currentUserId (Issue #12)
@@ -815,7 +818,7 @@ export default function JobPostingsPage() {
                               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                             </button>
                           )}
-                          {jobPosting.status === 'PUBLISHED' && user?.role && ['ADMIN', 'HR_MANAGER', 'RECRUITER'].includes(user.role) && (
+                          {jobPosting.status === 'PUBLISHED' && user?.role && ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR'].includes(user.role) && (
                             <button
                               onClick={() => {
                                 setLinkedInJobPosting(jobPosting);
@@ -829,7 +832,7 @@ export default function JobPostingsPage() {
                               </svg>
                             </button>
                           )}
-                          {(jobPosting.status === 'DRAFT' || jobPosting.status === 'REJECTED') && currentUserId && (
+                          {(jobPosting.status === 'DRAFT' || jobPosting.status === 'REJECTED') && currentUserId && !preparesOnly && (
                             <button
                               onClick={() => { setDeletingJobPosting(jobPosting); }}
                               className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:bg-surface-pink hover:text-accent-pink transition-all"
@@ -898,10 +901,14 @@ export default function JobPostingsPage() {
                 >
                   <option value="">Change Status...</option>
                   <option value="submit-for-approval">Submit for Approval</option>
-                  <option value="approve">Approve</option>
-                  <option value="publish">Publish</option>
-                  <option value="unpublish">Unpublish</option>
-                  <option value="close">Close</option>
+                  {!preparesOnly && (
+                    <>
+                      <option value="approve">Approve</option>
+                      <option value="publish">Publish</option>
+                      <option value="unpublish">Unpublish</option>
+                      <option value="close">Close</option>
+                    </>
+                  )}
                 </select>
                 {bulkStatusAction && (
                   <button
@@ -920,14 +927,14 @@ export default function JobPostingsPage() {
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                   Export
                 </button>
-                <button
+                {!preparesOnly && <button
                   onClick={() => setShowBulkDeleteConfirm(true)}
                   disabled={bulkActionLoading}
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-accent-pink/60 text-surface-pink text-xs font-semibold uppercase tracking-wider transition-all hover:bg-accent-pink hover:border-accent-pink hover:text-primary-foreground disabled:opacity-50"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                   Delete
-                </button>
+                </button>}
                 <span className="w-px h-6 bg-primary-foreground/30" />
                 <button
                   onClick={() => setSelectedIds(new Set())}
@@ -997,7 +1004,7 @@ export default function JobPostingsPage() {
                 Applications can already exist against an approved vacancy — the Project
                 Manager posting carries 42 — so gating the panel on PUBLISHED hid the
                 shortlist from exactly the person who needs it before advertising closes. */}
-            {['APPROVED', 'PUBLISHED', 'UNPUBLISHED', 'CLOSED'].includes(selectedJobPosting.status) && (
+            {!preparesOnly && ['APPROVED', 'PUBLISHED', 'UNPUBLISHED', 'CLOSED'].includes(selectedJobPosting.status) && (
               <div id="shortlisting-panel" className="mt-6 enterprise-card p-6">
                 <ShortlistingPanel
                   jobPostingId={String(selectedJobPosting.id)}
@@ -1006,7 +1013,7 @@ export default function JobPostingsPage() {
               </div>
             )}
 
-            {(selectedJobPosting.status === 'PUBLISHED' || selectedJobPosting.status === 'CLOSED') && (
+            {!preparesOnly && (selectedJobPosting.status === 'PUBLISHED' || selectedJobPosting.status === 'CLOSED') && (
               <div className="mt-6 enterprise-card p-6">
                 <VacancyReportActions
                   jobId={String(selectedJobPosting.id)}

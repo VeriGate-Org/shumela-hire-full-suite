@@ -1,5 +1,7 @@
 'use client';
 
+import { useAuth } from '@/contexts/AuthContext';
+import { isHrAdministrator } from '@/config/permissions';
 import React, { useState, useEffect, useCallback } from 'react';
 import { consentRequestService, ConsentRequest, ConsentType } from '@/services/consentRequestService';
 import { eSignatureService } from '@/services/eSignatureService';
@@ -36,6 +38,7 @@ export default function ConsentRequestPanel({
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [eSignSimulated, setESignSimulated] = useState(false);
+  const { user } = useAuth();
 
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [newConsentType, setNewConsentType] = useState<ConsentType>('IDC_RECRUITMENT');
@@ -267,7 +270,7 @@ export default function ConsentRequestPanel({
                         {actionLoading === `send-${consent.id}` ? 'Sending...' : 'Send for Signature'}
                       </button>
                     )}
-                    {!readOnly && eSignSimulated && consent.status === 'SENT' && (
+                    {!readOnly && !isHrAdministrator(user?.role) && eSignSimulated && consent.status === 'SENT' && (
                       <button
                         onClick={() => handleSimulateSign(consent)}
                         disabled={actionLoading !== null}

@@ -269,6 +269,8 @@ public class User implements UserDetails {
         LINE_MANAGER("Line Manager", 75),
         HIRING_MANAGER("Hiring Manager", 70),
         RECRUITER("Recruiter", 60),
+        /** Supports talent acquisition with postings, interviews, checks, offer packs and onboarding. Not {@link #ADMIN}. */
+        HR_ADMINISTRATOR("HR Administrator", 55),
         INTERVIEWER("Interviewer", 50),
         EMPLOYEE("Employee", 30),
         APPLICANT("Applicant", 10);

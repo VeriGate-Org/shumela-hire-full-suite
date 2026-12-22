@@ -99,6 +99,17 @@ export const gettingStartedByRole: GettingStartedGuide[] = [
     ],
   },
   {
+    roleCategory: 'HR Administrator',
+    roles: ['HR_ADMINISTRATOR'],
+    steps: [
+      { step: 1, title: 'Prepare Job Postings', description: 'Start a posting from an approved requisition, choose where it is advertised, and submit it. An HR Manager approves it.', href: '/job-postings' },
+      { step: 2, title: 'Schedule Interviews', description: 'Book, move or cancel interviews and remind the panel to write up. The panel runs the interview and records the feedback.', href: '/interviews' },
+      { step: 3, title: 'Run Checks', description: 'Open a candidate\'s application to request consent, start background checks, and send reference requests.', href: '/applications' },
+      { step: 4, title: 'Prepare Offer Packs', description: 'Create the offer and submit it for approval. Once an HR Manager approves it, send it to the candidate for signature.', href: '/offers' },
+      { step: 5, title: 'Organise Day One', description: 'When a candidate accepts, create their employee record and start their onboarding checklist.', href: '/onboarding' },
+    ],
+  },
+  {
     roleCategory: 'Interviewer',
     roles: ['INTERVIEWER'],
     steps: [

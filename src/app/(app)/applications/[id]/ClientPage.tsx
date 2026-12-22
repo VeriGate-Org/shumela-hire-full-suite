@@ -1,5 +1,7 @@
 'use client';
 
+import BackgroundChecksPanel from '@/components/applications/BackgroundChecksPanel';
+import { isHrAdministrator } from '@/config/permissions';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -119,8 +121,10 @@ export default function ApplicationDetailPage() {
    * link. OfferSummaryPanel given a null offer says "no offer has been prepared", which would be a
    * false statement to someone simply not allowed to know. The section is withheld instead.
    */
-  const OFFER_ROLES = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER'];
+  const OFFER_ROLES = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR'];
   const maySeeOffers = user?.role != null && OFFER_ROLES.includes(user.role);
+  // Sees the candidate and runs the checks; stage, rating and notes belong to the recruiter.
+  const supportsOnly = isHrAdministrator(user?.role);
   const [timeline, setTimeline] = useState<Array<{
     fromStage?: string; toStage?: string; createdAt?: string; performedBy?: string; reason?: string;
     /** Register #63/#74 — only present for transitions recorded from 20 Dec 2026 onward; there is
@@ -299,7 +303,7 @@ export default function ApplicationDetailPage() {
 
   const position = stagePosition(application.status);
   const decision = decisionFor(application);
-  const actions = actionsFor(application);
+  const actions = supportsOnly ? [] : actionsFor(application);
   const entries = narrative(application);
   const filled = narrativeFilled(entries);
   const documents = application.applicationDocuments ?? [];
@@ -442,6 +446,7 @@ export default function ApplicationDetailPage() {
               <ScreeningNotesPanel
                 applicationId={application.id}
                 notes={application.screeningNotes}
+                readOnly={supportsOnly}
                 onSaved={(allNotes) =>
                   setApplication((prev) => (prev ? { ...prev, screeningNotes: allNotes } : prev))
                 }
@@ -484,6 +489,18 @@ export default function ApplicationDetailPage() {
                 readOnly={ended}
               />
             </div>
+
+            {/* Everyone else starts these from the pipeline, which this role does not have. */}
+            {supportsOnly && (
+              <div className="enterprise-card p-5">
+                <BackgroundChecksPanel
+                  applicationId={application.id}
+                  candidateName={application.applicantName}
+                  candidateEmail={application.applicantEmail}
+                  readOnly={ended}
+                />
+              </div>
+            )}
 
             <div className="enterprise-card p-5">
               <ReferenceCheckPanel applicationId={application.id} readOnly={ended} />
@@ -637,6 +654,7 @@ export default function ApplicationDetailPage() {
               </div>
               {/* Register #53: every time staff opened this record, not just pipeline stage
                   changes — collapsed by default, same convention as the requisition detail page. */}
+              {!supportsOnly && (
               <div className="border-t border-border bg-muted/40 px-5 py-2.5">
                 <button
                   type="button"
@@ -647,6 +665,7 @@ export default function ApplicationDetailPage() {
                   {showAudit ? 'Hide full audit log' : 'Show full audit log'}
                 </button>
               </div>
+              )}
               {showAudit && (
                 <div className="border-t border-border px-5 py-4">
                   <AuditLogViewer entityType="APPLICATION" entityId={applicationId} />

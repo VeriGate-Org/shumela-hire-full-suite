@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 
 const INVITABLE_ROLES: UserRole[] = [
   'ADMIN', 'EXECUTIVE', 'HR_MANAGER', 'HIRING_MANAGER',
-  'RECRUITER', 'INTERVIEWER', 'EMPLOYEE',
+  'RECRUITER', 'HR_ADMINISTRATOR', 'INTERVIEWER', 'EMPLOYEE',
 ];
 
 interface InviteUserModalProps {

@@ -4,13 +4,17 @@ import com.arthmatic.shumelahire.annotation.FeatureGate;
 import com.arthmatic.shumelahire.entity.onboarding.*;
 import com.arthmatic.shumelahire.repository.OnboardingTemplateDataRepository;
 import com.arthmatic.shumelahire.repository.OnboardingChecklistDataRepository;
+import com.arthmatic.shumelahire.dto.employee.ApplicantToEmployeeRequest;
 import com.arthmatic.shumelahire.service.AuditLogService;
+import com.arthmatic.shumelahire.service.NewStarterService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -34,16 +38,44 @@ public class OnboardingController {
     @Autowired
     private AuditLogService auditLogService;
 
+    @Autowired
+    private NewStarterService newStarterService;
+
+    // ---- New starters ----
+
+    /** People who accepted an offer, and how far their onboarding has got. */
+    @GetMapping("/new-starters")
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','HR_ADMINISTRATOR')")
+    public ResponseEntity<?> getNewStarters() {
+        return ResponseEntity.ok(newStarterService.list());
+    }
+
+    /** Create the employee record for somebody who accepted an offer. */
+    @PostMapping("/new-starters/{applicationId}/employee")
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','HR_ADMINISTRATOR')")
+    public ResponseEntity<?> createEmployee(@PathVariable String applicationId,
+                                            @RequestBody ApplicantToEmployeeRequest request) {
+        if (request.getHireDate() == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "A start date is required."));
+        }
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(newStarterService.createEmployee(applicationId, request));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     // ---- Templates ----
 
     @GetMapping("/templates")
-    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','HR_ADMINISTRATOR')")
     public ResponseEntity<?> getTemplates() {
         return ResponseEntity.ok(templateRepository.findAll());
     }
 
     @GetMapping("/templates/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','HR_ADMINISTRATOR')")
     public ResponseEntity<?> getTemplate(@PathVariable String id) {
         return templateRepository.findById(id)
                 .map(ResponseEntity::ok)
@@ -51,7 +83,7 @@ public class OnboardingController {
     }
 
     @PostMapping("/templates")
-    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','HR_ADMINISTRATOR')")
     public ResponseEntity<?> createTemplate(@RequestBody OnboardingTemplate template) {
         try {
             OnboardingTemplate saved = templateRepository.save(template);
@@ -63,7 +95,7 @@ public class OnboardingController {
     }
 
     @PutMapping("/templates/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','HR_ADMINISTRATOR')")
     public ResponseEntity<?> updateTemplate(@PathVariable String id,
                                             @RequestBody OnboardingTemplate request) {
         try {
@@ -82,7 +114,7 @@ public class OnboardingController {
     }
 
     @DeleteMapping("/templates/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','HR_ADMINISTRATOR')")
     public ResponseEntity<?> deleteTemplate(@PathVariable String id) {
         templateRepository.deleteById(id);
         return ResponseEntity.noContent().build();
@@ -91,7 +123,7 @@ public class OnboardingController {
     // ---- Checklists ----
 
     @GetMapping("/checklists")
-    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER','HR_ADMINISTRATOR')")
     public ResponseEntity<?> getChecklists(@RequestParam(required = false) String status) {
         if (status != null) {
             return ResponseEntity.ok(checklistRepository.findByStatus(status));
@@ -112,10 +144,15 @@ public class OnboardingController {
     }
 
     @PostMapping("/checklists")
-    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER')")
-    public ResponseEntity<?> createChecklist(@RequestBody Map<String, Object> request) {
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','HR_ADMINISTRATOR')")
+    public ResponseEntity<?> createChecklist(Authentication authentication,
+                                             @RequestBody Map<String, Object> request) {
         try {
             String employeeId = request.get("employeeId").toString();
+            if (!mayOnboardAnyone(authentication) && !newStarterService.isNewStarter(employeeId)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error",
+                        "You can only start onboarding for somebody who has just accepted an offer."));
+            }
             String templateId = request.get("templateId").toString();
 
             OnboardingTemplate template = templateRepository.findById(templateId)
@@ -158,6 +195,13 @@ public class OnboardingController {
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
+    }
+
+    /** ADMIN and HR_MANAGER may onboard an existing employee too, for a transfer or a return. */
+    private static boolean mayOnboardAnyone(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch(role -> role.equals("ROLE_ADMIN") || role.equals("ROLE_HR_MANAGER"));
     }
 
     @PutMapping("/checklists/{checklistId}/items/{itemId}")

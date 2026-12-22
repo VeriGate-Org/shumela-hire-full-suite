@@ -29,7 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class JobAdTemplateControllerAuthorisationTest {
 
-    private static final Set<String> EXPECTED = Set.of("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER");
+    private static final Set<String> EXPECTED =
+            Set.of("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "HR_ADMINISTRATOR");
 
     private static final List<Path> CONFIGS = List.of(
             Path.of("src/main/java/com/arthmatic/shumelahire/config/SecurityConfig.java"),
@@ -50,7 +51,7 @@ class JobAdTemplateControllerAuthorisationTest {
     }
 
     @Test
-    @DisplayName("The class-level annotation names exactly ADMIN, HR_MANAGER, RECRUITER, HIRING_MANAGER")
+    @DisplayName("The class-level annotation names exactly the roles that work with postings")
     void classLevelAnnotationMatchesExpectedRoles() {
         PreAuthorize classLevel = JobAdTemplateController.class.getAnnotation(PreAuthorize.class);
         assertNotNull(classLevel);

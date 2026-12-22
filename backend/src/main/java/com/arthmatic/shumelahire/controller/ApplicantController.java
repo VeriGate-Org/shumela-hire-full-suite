@@ -182,7 +182,7 @@ public class ApplicantController {
      * a partial answer that looks complete is worse than an error.
      */
     @GetMapping("/application-summaries")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getApplicationSummaries(@RequestParam List<String> applicantIds) {
         try {
             return ResponseEntity.ok(applicantService.getApplicationSummaries(applicantIds));
@@ -209,7 +209,7 @@ public class ApplicantController {
      * the one place where the narrower default costs nothing to choose.
      */
     @GetMapping("/summary")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> summary() {
         try {
             return ResponseEntity.ok(applicantService.summary());
@@ -225,7 +225,7 @@ public class ApplicantController {
      * GET /api/applicants?search={term}&page={page}&size={size}&sort={field}
      */
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> searchApplicants(
             Authentication authentication,
             @RequestParam(required = false) String search,

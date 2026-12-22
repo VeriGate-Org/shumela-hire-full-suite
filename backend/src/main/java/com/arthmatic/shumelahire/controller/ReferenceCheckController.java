@@ -34,7 +34,7 @@ public class ReferenceCheckController {
     private ActorResolver actorResolver;
 
     @PostMapping("/applications/{applicationId}/reference-checks")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> requestReferenceCheck(Authentication authentication,
                                                      @PathVariable String applicationId,
                                                      @RequestBody Map<String, String> request) {
@@ -56,7 +56,7 @@ public class ReferenceCheckController {
     }
 
     @GetMapping("/applications/{applicationId}/reference-checks")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<List<ReferenceCheck>> getReferenceChecks(@PathVariable String applicationId) {
         return ResponseEntity.ok(referenceCheckService.getReferenceChecksForApplication(applicationId));
     }
@@ -69,7 +69,7 @@ public class ReferenceCheckController {
      * so this is also the only staff-reachable way to get the question text at all.
      */
     @GetMapping("/reference-checks/template/questions")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<List<String>> getCurrentQuestions() {
         return ResponseEntity.ok(referenceCheckService.currentQuestions());
     }
@@ -77,7 +77,7 @@ public class ReferenceCheckController {
     /** The phone-fallback completion — same question set as the self-service form, filled in by
      *  staff live during a call instead of the referee filling it in remotely. */
     @PatchMapping("/reference-checks/{id}/phone-completion")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> completeByPhone(Authentication authentication,
                                               @PathVariable String id,
                                               @RequestBody Map<String, List<String>> request) {
@@ -97,7 +97,7 @@ public class ReferenceCheckController {
     /** Self-service links sitting in SENT past the reminder window — staff decide whether to
      *  chase by phone, not an automatic escalation. */
     @GetMapping("/reference-checks/needs-follow-up")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<List<ReferenceCheck>> needsFollowUp(
             @RequestParam(defaultValue = "" + DEFAULT_REMINDER_WINDOW_DAYS) int reminderWindowDays) {
         return ResponseEntity.ok(referenceCheckService.needsFollowUp(reminderWindowDays));
@@ -106,7 +106,7 @@ public class ReferenceCheckController {
     /** Batched, for the pipeline board's Checks-stage card/modal signal — register #84. Mirrors
      *  {@code GET /api/background-checks/summary?applicationIds=...}. */
     @GetMapping("/reference-checks/summary")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<Map<String, ReferenceCheckService.ReferenceCheckSummary>> getSummaries(
             @RequestParam List<String> applicationIds) {
         return ResponseEntity.ok(referenceCheckService.summaryFor(applicationIds));

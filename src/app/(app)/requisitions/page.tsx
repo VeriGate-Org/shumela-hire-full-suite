@@ -1,5 +1,6 @@
 'use client';
 
+import { isHrAdministrator } from '@/config/permissions';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useViewOnly } from '@/hooks/useViewOnly';
@@ -37,9 +38,13 @@ function formatDate(value: string | Date): string {
 }
 
 export default function RequisitionsPage() {
-  const viewOnly = useViewOnly();
   const { toast } = useToast();
   const { user } = useAuth();
+  // The server gives an HR Administrator approved requisitions only, so there is no queue to count
+  // or filter and nothing to raise.
+  const approvedOnly = isHrAdministrator(user?.role);
+  const signedIn = Boolean(user);
+  const viewOnly = useViewOnly() || approvedOnly;
   const [requisitions, setRequisitions] = useState<RequisitionData[]>([]);
   const [summary, setSummary] = useState<RequisitionSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -90,13 +95,15 @@ export default function RequisitionsPage() {
    * falling back to a count of the loaded rows — which is the defect this endpoint exists to fix.
    */
   const loadSummary = useCallback(async () => {
+    // Before the session loads the role is unknown, and the server refuses an HR Administrator.
+    if (!signedIn || approvedOnly) return;
     try {
       const response = await apiFetch('/api/requisitions/summary');
       setSummary(response.ok ? await response.json() : null);
     } catch {
       setSummary(null);
     }
-  }, []);
+  }, [signedIn, approvedOnly]);
 
   useEffect(() => {
     loadRequisitions(currentPage, filter.statuses);
@@ -147,12 +154,14 @@ export default function RequisitionsPage() {
             </Link>
           )
         }
-        eyebrow="Approval queue"
+        eyebrow={approvedOnly ? 'Approved requisitions' : 'Approval queue'}
         title="Requisitions"
         subtitle={
           summary
             ? `${summary.total} ${summary.total === 1 ? 'requisition' : 'requisitions'} across the organisation`
-            : 'Counts unavailable'
+            : approvedOnly
+              ? 'Cleared for advertising. Open one to prepare its job posting.'
+              : 'Counts unavailable'
         }
         figures={
           summary
@@ -213,17 +222,17 @@ export default function RequisitionsPage() {
             </>
           }
         />
-      ) : (
+      ) : approvedOnly ? null : (
         <p className="mt-3.5 rounded-card border border-dashed border-border bg-card px-5 py-4 text-[0.8125rem] text-muted-foreground">
           Queue totals are unavailable — the summary did not respond. The list below is still correct;
           the counts are simply not shown rather than being estimated from this page.
         </p>
       )}
 
-      <TimeToHireKpiDashboard />
+      {signedIn && !approvedOnly && <TimeToHireKpiDashboard />}
 
       <section className="mt-3.5 overflow-hidden rounded-card border border-border bg-card shadow-[var(--shadow-sm)]">
-        <FilterChips
+        {!approvedOnly && <FilterChips
           aria-label="Filter requisitions"
           chips={QUEUE_FILTERS.map((f) => ({
             key: f.key,
@@ -243,7 +252,7 @@ export default function RequisitionsPage() {
               )}
             </>
           }
-        />
+        />}
 
         {/*
           No search box.
@@ -274,7 +283,7 @@ export default function RequisitionsPage() {
               title="Nothing here"
               description={
                 activeFilter === 'all'
-                  ? 'No requisitions have been raised yet.'
+                  ? approvedOnly ? 'No requisitions have been approved yet.' : 'No requisitions have been raised yet.'
                   : 'No requisitions match this filter.'
               }
               action={activeFilter === 'all' && !viewOnly ? { label: 'New requisition', href: '/requisitions/new' } : undefined}

@@ -21,7 +21,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/linkedin/social")
 @ConditionalOnBean(LinkedInSocialService.class)
-@PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+@PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
 public class LinkedInSocialController {
 
     private static final Logger logger = LoggerFactory.getLogger(LinkedInSocialController.class);

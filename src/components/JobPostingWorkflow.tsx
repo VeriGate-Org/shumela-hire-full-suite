@@ -1,5 +1,7 @@
 'use client';
 
+import { useAuth } from '@/contexts/AuthContext';
+import { isHrAdministrator } from '@/config/permissions';
 import React, { useState } from 'react';
 import { serverTimeMs } from '@/lib/serverTime';
 import { approvalEffect, auditNote } from '@/components/job-postings/workflow';
@@ -149,6 +151,8 @@ const humaniseCheck = (code: string): string => {
 };
 
 export default function JobPostingWorkflow({ jobPosting, onStatusChange, currentUserId, verificationSlot }: JobPostingWorkflowProps) {
+  const { user } = useAuth();
+  const preparesOnly = isHrAdministrator(user?.role);
   const [showApprovalForm, setShowApprovalForm] = useState(false);
   const [showRejectionForm, setShowRejectionForm] = useState(false);
   const [showPublishForm, setShowPublishForm] = useState(false);
@@ -625,7 +629,7 @@ export default function JobPostingWorkflow({ jobPosting, onStatusChange, current
               Reject
             </button>
           )}
-          {jobPosting.canBePublished && !showPublishForm && (
+          {!preparesOnly && jobPosting.canBePublished && !showPublishForm && (
             <button
               type="button"
               onClick={() => setShowPublishForm(true)}
@@ -635,7 +639,7 @@ export default function JobPostingWorkflow({ jobPosting, onStatusChange, current
               Publish
             </button>
           )}
-          {jobPosting.canBeUnpublished && (
+          {!preparesOnly && jobPosting.canBeUnpublished && (
             <button
               type="button"
               onClick={() => setPendingAction('unpublish')}
@@ -645,7 +649,7 @@ export default function JobPostingWorkflow({ jobPosting, onStatusChange, current
               {loading === 'unpublish' ? 'Unpublishing…' : 'Unpublish'}
             </button>
           )}
-          {jobPosting.canBeClosed && (
+          {!preparesOnly && jobPosting.canBeClosed && (
             <button
               type="button"
               onClick={() => setPendingAction('close')}

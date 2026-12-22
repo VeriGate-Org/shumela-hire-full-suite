@@ -1,5 +1,7 @@
 'use client';
 
+import { useAuth } from '@/contexts/AuthContext';
+import { isHrAdministrator } from '@/config/permissions';
 import { useRouter } from 'next/navigation';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -93,6 +95,7 @@ type InterviewView = 'calendar' | 'feedback' | 'list';
 export default function InterviewsPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { user } = useAuth();
   // The queue leads. A calendar answers "what is on this week"; it cannot show a thing that
   // already happened and is stuck, which is what this screen mostly needs to surface.
   const [view, setView] = useState<InterviewView>('list');
@@ -437,7 +440,7 @@ export default function InterviewsPage() {
         )}
 
         {/* ====== FEEDBACK VIEW ====== */}
-        {view === 'feedback' && selectedInterview && (
+        {view === 'feedback' && selectedInterview && !isHrAdministrator(user?.role) && (
           <section
             role="tabpanel"
             id="interviews-panel-feedback"

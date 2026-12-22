@@ -375,6 +375,7 @@ export const ENUM_LABELS: Record<string, Record<string, string>> = {
     HR: 'HR',
     HIRING_MANAGER: 'Hiring Manager',
     INTERVIEWER: 'Interviewer',
+    HR_ADMINISTRATOR: 'HR Administrator',
     EXECUTIVE: 'Executive',
     APPLICANT: 'Applicant',
     RECRUITER: 'Recruiter',

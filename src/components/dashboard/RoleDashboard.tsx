@@ -7,6 +7,7 @@ import HRDashboard from './role-dashboards/HRDashboard';
 import HiringManagerDashboard from './role-dashboards/HiringManagerDashboard';
 import LineManagerDashboard from './role-dashboards/LineManagerDashboard';
 import RecruiterDashboard from './role-dashboards/RecruiterDashboard';
+import HrAdministratorDashboard from './role-dashboards/HrAdministratorDashboard';
 import InterviewerDashboard from './role-dashboards/InterviewerDashboard';
 import ApplicantDashboard from './role-dashboards/ApplicantDashboard';
 import EmployeeDashboard from './role-dashboards/EmployeeDashboard';
@@ -45,6 +46,8 @@ const RoleDashboard: React.FC<RoleDashboardProps> = ({
       return <HiringManagerDashboard {...dashboardProps} />;
     case 'RECRUITER':
       return <RecruiterDashboard {...dashboardProps} />;
+    case 'HR_ADMINISTRATOR':
+      return <HrAdministratorDashboard {...dashboardProps} />;
     case 'INTERVIEWER':
       return <InterviewerDashboard {...dashboardProps} />;
     case 'EMPLOYEE':

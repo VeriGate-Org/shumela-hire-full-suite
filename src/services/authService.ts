@@ -12,7 +12,7 @@ export interface AuthUser {
   email: string;
   firstName: string;
   lastName: string;
-  role: 'ADMIN' | 'EXECUTIVE' | 'HR_MANAGER' | 'HIRING_MANAGER' | 'RECRUITER' | 'INTERVIEWER' | 'EMPLOYEE' | 'APPLICANT';
+  role: 'ADMIN' | 'EXECUTIVE' | 'HR_MANAGER' | 'HIRING_MANAGER' | 'RECRUITER' | 'HR_ADMINISTRATOR' | 'INTERVIEWER' | 'EMPLOYEE' | 'APPLICANT';
   department: string;
   permissions: string[];
   avatar?: string;

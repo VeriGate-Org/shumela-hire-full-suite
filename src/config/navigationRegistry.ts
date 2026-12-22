@@ -133,6 +133,9 @@ export const navigationRegistry: NavigationEntry[] = [
   { id: 'employee-documents', label: 'Documents', href: '/employee/documents', icon: FolderIcon, section: 'hr_core', requiredPermissions: ['manage_documents'], requiredFeature: 'EMPLOYEE_DOCUMENTS' },
   { id: 'company-documents', label: 'Company Docs', href: '/employee/company-documents', icon: DocumentDuplicateIcon, section: 'hr_core', requiredPermissions: ['view_company_documents'], requiredFeature: 'COMPANY_DOCUMENTS' },
   { id: 'onboarding', label: 'Onboarding', href: '/onboarding', icon: RocketLaunchIcon, section: 'hr_core', requiredPermissions: ['manage_documents'], requiredFeature: 'EMPLOYEE_SELF_SERVICE' },
+  // Same page for an HR Administrator, who has manage_onboarding but not manage_documents: that one
+  // would also open the employee documents screen.
+  { id: 'new-starter-onboarding', label: 'Onboarding', href: '/onboarding', icon: RocketLaunchIcon, section: 'hr_core', requiredPermissions: ['manage_onboarding'], requiredFeature: 'EMPLOYEE_SELF_SERVICE', allowedRoles: ['HR_ADMINISTRATOR'] },
   { id: 'my-development', label: 'My Development', href: '/employee/development', icon: LightBulbIcon, section: 'hr_core', requiredPermissions: ['view_own_profile'], requiredFeature: 'EMPLOYEE_SELF_SERVICE' },
   { id: 'my-performance', label: 'My Performance', href: '/employee/performance', icon: PresentationChartBarIcon, section: 'hr_core', requiredPermissions: ['view_own_profile'], requiredFeature: 'EMPLOYEE_SELF_SERVICE' },
 
@@ -154,7 +157,7 @@ export const navigationRegistry: NavigationEntry[] = [
   { id: 'wellness', label: 'Wellness', href: '/engagement/wellness', icon: HeartIcon, section: 'engagement', requiredPermissions: ['view_own_profile'], requiredFeature: 'EMPLOYEE_ENGAGEMENT' },
 
   // AI Tools (single-link section)
-  { id: 'ai-tools', label: 'AI Tools', href: '/ai-tools', icon: CpuChipIcon, section: 'workflow', requiredPermissions: ['manage_jobs'], requiredFeature: 'AI_ENABLED' },
+  { id: 'ai-tools', label: 'AI Tools', href: '/ai-tools', icon: CpuChipIcon, section: 'workflow', requiredPermissions: ['manage_jobs'], requiredFeature: 'AI_ENABLED', allowedRoles: ['ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'RECRUITER'] },
 
   // Analytics
   // An analytics entry must be gated on the module that owns the DATA, not on

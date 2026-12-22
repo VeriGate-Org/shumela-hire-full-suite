@@ -40,7 +40,7 @@ public class ConsentRequestController {
     private ActorResolver actorResolver;
 
     @PostMapping("/applications/{applicationId}/consent-requests")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> requestConsent(Authentication authentication,
                                              @PathVariable String applicationId,
                                              @RequestBody Map<String, String> request) {
@@ -59,19 +59,19 @@ public class ConsentRequestController {
     }
 
     @GetMapping("/applications/{applicationId}/consent-requests")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<List<ConsentRequest>> getConsents(@PathVariable String applicationId) {
         return ResponseEntity.ok(consentRequestService.getConsentsForApplication(applicationId));
     }
 
     @GetMapping("/consent-requests/pending-manual")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<List<ConsentRequest>> getPendingManualCompletions() {
         return ResponseEntity.ok(consentRequestService.getPendingManualCompletions());
     }
 
     @PatchMapping("/consent-requests/{id}/manual-flag")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> flagForManualHandling(Authentication authentication,
                                                      @PathVariable String id,
                                                      @RequestBody Map<String, String> request) {
@@ -86,7 +86,7 @@ public class ConsentRequestController {
     }
 
     @PostMapping("/consent-requests/{id}/send")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> sendForSignature(Authentication authentication,
                                                @PathVariable String id,
                                                @RequestBody Map<String, String> request) {
@@ -106,7 +106,7 @@ public class ConsentRequestController {
     }
 
     @PatchMapping("/consent-requests/{id}/manual-completion")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> recordManualCompletion(Authentication authentication,
                                                       @PathVariable String id,
                                                       @RequestBody Map<String, String> request) {
@@ -121,7 +121,7 @@ public class ConsentRequestController {
     }
 
     @GetMapping("/consent-requests/{id}/status")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getStatus(@PathVariable String id) {
         return consentRequestService.findById(id)
                 .map(consent -> {
@@ -140,7 +140,7 @@ public class ConsentRequestController {
     }
 
     @GetMapping("/consent-requests/{id}/signed-document")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<byte[]> getSignedDocument(@PathVariable String id) {
         ConsentRequest consent = consentRequestService.findById(id)
                 .orElseThrow(() -> new RuntimeException("Consent request not found: " + id));

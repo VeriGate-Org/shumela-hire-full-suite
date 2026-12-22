@@ -134,7 +134,7 @@ describe('a permission cannot be granted where the server would refuse it', () =
   it('gates view_approvals on exactly the roles the endpoint admits', () => {
     const { ROLE_GATED_PERMISSIONS } = jest.requireActual('@/config/permissions');
 
-    expect(admittedByEndpoint()).toHaveLength(5);
+    expect(admittedByEndpoint()).toHaveLength(6);
     expect([...ROLE_GATED_PERMISSIONS.view_approvals].sort()).toEqual(admittedByEndpoint());
   });
 
