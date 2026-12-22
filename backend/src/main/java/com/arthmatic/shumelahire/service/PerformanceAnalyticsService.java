@@ -326,43 +326,18 @@ public class PerformanceAnalyticsService {
         return effectiveness;
     }
 
+    /**
+     * Register #66: this used to also return {@code costPerHire}/{@code totalCost}/
+     * {@code costByDepartment}, all derived from a flat hardcoded constant ("Average industry
+     * cost") rather than any tenant data. Removed rather than computed, because no cost/spend
+     * entity exists anywhere in ShumelaHire — no job-board posting cost, no verification-check
+     * cost, no advertising spend is tracked — so there is no real input to compute it from.
+     * {@code totalHires} is kept; it is a real count, not an estimate.
+     */
     private Map<String, Object> calculateCostMetrics() {
         Map<String, Object> cost = new HashMap<>();
-        
-        // Simulated cost data (in real scenario, this would come from financial system)
-        long totalHires = applicationRepository.countByStatus(ApplicationStatus.HIRED);
-        double estimatedCostPerHire = 3500.0; // Average industry cost
-        double totalRecruitmentCost = totalHires * estimatedCostPerHire;
-        
-        cost.put("totalHires", totalHires);
-        cost.put("costPerHire", estimatedCostPerHire);
-        cost.put("totalCost", totalRecruitmentCost);
-        cost.put("costByDepartment", calculateCostByDepartment());
-        
+        cost.put("totalHires", applicationRepository.countByStatus(ApplicationStatus.HIRED));
         return cost;
-    }
-
-    private Map<String, Double> calculateCostByDepartment() {
-        List<Object[]> deptHires = applicationRepository.findHiresByDepartment();
-        Map<String, Double> deptCosts = new HashMap<>();
-        double baseCostPerHire = 3500.0;
-        
-        for (Object[] hire : deptHires) {
-            String dept = (String) hire[0];
-            Long count = (Long) hire[1];
-            
-            // Different departments might have different costs
-            double multiplier = switch (dept.toLowerCase()) {
-                case "engineering", "technology" -> 1.2;
-                case "sales", "marketing" -> 0.9;
-                case "executive", "management" -> 2.0;
-                default -> 1.0;
-            };
-            
-            deptCosts.put(dept, count * baseCostPerHire * multiplier);
-        }
-        
-        return deptCosts;
     }
 
     private Map<String, Double> calculatePassRatesByStage() {

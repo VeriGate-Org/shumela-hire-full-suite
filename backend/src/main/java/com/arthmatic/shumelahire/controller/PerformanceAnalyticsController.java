@@ -130,7 +130,6 @@ public class PerformanceAnalyticsController {
 
             Map<String, Object> kpis = Map.of(
                 "timeToHire", ((Map<String, Object>) recruitmentMetrics.get("timeToHire")).get("averageDays"),
-                "costPerHire", ((Map<String, Object>) recruitmentMetrics.get("costMetrics")).get("costPerHire"),
                 "overallConversionRate", ((Map<String, Object>) recruitmentMetrics.get("conversionRates")).get("overallConversion"),
                 "interviewCompletionRate", ((Map<String, Object>) interviewAnalytics.get("schedulingMetrics")).get("completionRate"),
                 "averageInterviewRating", ((Map<String, Object>) interviewAnalytics.get("feedbackTrends")).get("averageOverallRating"),

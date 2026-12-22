@@ -54,7 +54,6 @@ const availableFields: ReportField[] = [
   { id: 'hires_count', label: 'Hire Count', type: 'metric', dataType: 'number' },
   { id: 'time_to_hire', label: 'Average Time to Hire', type: 'metric', dataType: 'number' },
   { id: 'conversion_rate', label: 'Conversion Rate', type: 'metric', dataType: 'number' },
-  { id: 'cost_per_hire', label: 'Cost per Hire', type: 'metric', dataType: 'number' },
 ];
 
 // TODO: Replace with actual report data from API

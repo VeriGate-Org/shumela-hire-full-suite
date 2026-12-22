@@ -148,12 +148,12 @@ public class ReportingService {
         
         Map<String, Object> timeToHire = (Map<String, Object>) analytics.get("timeToHire");
         Map<String, Object> conversionRates = (Map<String, Object>) analytics.get("conversionRates");
-        Map<String, Object> costMetrics = (Map<String, Object>) analytics.get("costMetrics");
         Map<String, Object> schedulingMetrics = (Map<String, Object>) interviewMetrics.get("schedulingMetrics");
-        
+
         csv.append("Average Time to Hire (days),").append(timeToHire.get("averageDays")).append("\n");
         csv.append("Overall Conversion Rate (%),").append(conversionRates.get("overallConversion")).append("\n");
-        csv.append("Cost Per Hire ($),").append(costMetrics.get("costPerHire")).append("\n");
+        // Register #66: Cost Per Hire removed — it was a flat hardcoded constant, not computed
+        // from any tenant data, and no cost/spend entity exists anywhere to compute a real one.
         csv.append("Total Interviews Conducted,").append(schedulingMetrics.get("totalInterviews")).append("\n");
         csv.append("Interview Completion Rate (%),").append(schedulingMetrics.get("completionRate")).append("\n");
         
@@ -255,19 +255,17 @@ public class ReportingService {
         
         Map<String, Object> timeToHire = (Map<String, Object>) recruitmentMetrics.get("timeToHire");
         Map<String, Object> conversionRates = (Map<String, Object>) recruitmentMetrics.get("conversionRates");
-        Map<String, Object> costMetrics = (Map<String, Object>) recruitmentMetrics.get("costMetrics");
-        
+
         double avgTimeToHire = (Double) timeToHire.get("averageDays");
         double overallConversion = (Double) conversionRates.get("overallConversion");
-        double costPerHire = (Double) costMetrics.get("costPerHire");
-        
+
         csv.append("Average Time to Hire (days),").append(avgTimeToHire).append(",30,")
            .append(avgTimeToHire <= 30 ? "On Target" : "Needs Improvement").append("\n");
         csv.append("Overall Conversion Rate (%),").append(overallConversion).append(",15,")
            .append(overallConversion >= 15 ? "Exceeding" : "Below Target").append("\n");
-        csv.append("Cost per Hire ($),").append(costPerHire).append(",4000,")
-           .append(costPerHire <= 4000 ? "Within Budget" : "Over Budget").append("\n");
-        
+        // Register #66: Cost per Hire row removed — it was a flat hardcoded constant, not
+        // computed from any tenant data, and no cost/spend entity exists to compute a real one.
+
         csv.append("\n");
         
         // Process Efficiency
@@ -295,11 +293,7 @@ public class ReportingService {
         if (overallConversion < 15) {
             csv.append("High,Conversion Rate,Improve candidate screening and job matching,Increase conversion by 25%\n");
         }
-        
-        if (costPerHire > 4000) {
-            csv.append("Medium,Cost Management,Optimize recruitment source allocation,Reduce cost per hire by 15%\n");
-        }
-        
+
         csv.append("Low,Process Automation,Implement additional automation tools,Improve efficiency by 30%\n");
         
         return csv.toString();
@@ -496,10 +490,6 @@ public class ReportingService {
                     Map<String, Object> conversionRates = (Map<String, Object>) analytics.get("conversionRates");
                     csv.append("Overall Conversion Rate,").append(conversionRates.get("overallConversion")).append("%\n");
                     break;
-                case "cost_per_hire":
-                    Map<String, Object> costMetrics = (Map<String, Object>) analytics.get("costMetrics");
-                    csv.append("Cost per Hire,$").append(costMetrics.get("costPerHire")).append("\n");
-                    break;
                 case "interview_completion":
                     Map<String, Object> schedulingMetrics = (Map<String, Object>) interviewAnalytics.get("schedulingMetrics");
                     csv.append("Interview Completion Rate,").append(schedulingMetrics.get("completionRate")).append("%\n");
@@ -573,7 +563,7 @@ public class ReportingService {
         reportTypes.put("performance", Map.of(
             "name", "Performance Analytics",
             "description", "KPIs and performance metrics summary",
-            "fields", Arrays.asList("time_to_hire", "conversion_rate", "cost_per_hire", "interview_completion")
+            "fields", Arrays.asList("time_to_hire", "conversion_rate", "interview_completion")
         ));
         
         reportTypes.put("executive", Map.of(

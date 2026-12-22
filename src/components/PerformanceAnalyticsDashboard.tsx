@@ -31,8 +31,6 @@ interface PerformanceMetrics {
     };
     costMetrics: {
       totalHires: number;
-      costPerHire: number;
-      totalCost: number;
     };
   };
   interviewPerformance: {
@@ -230,13 +228,6 @@ const PerformanceAnalyticsDashboard: React.FC = () => {
       icon: Clock,
       trend: -2.5,
       color: 'blue'
-    },
-    {
-      title: 'Cost per Hire',
-      value: formatCurrency(metrics.recruitmentMetrics.costMetrics.costPerHire),
-      icon: DollarSign,
-      trend: -8.2,
-      color: 'green'
     },
     {
       title: 'Conversion Rate',
@@ -482,18 +473,6 @@ const PerformanceAnalyticsDashboard: React.FC = () => {
           <div className="bg-white p-6 rounded-control shadow">
             <h3 className="text-lg font-semibold mb-4">Cost Analysis</h3>
             <div className="space-y-4">
-              <div className="flex justify-between items-center p-4 bg-gold-50 rounded">
-                <span className="font-medium text-violet-900">Total Recruitment Cost</span>
-                <span className="text-xl font-bold text-violet-900">
-                  {formatCurrency(metrics.recruitmentMetrics.costMetrics.totalCost)}
-                </span>
-              </div>
-              <div className="flex justify-between items-center p-4 bg-green-50 rounded">
-                <span className="font-medium text-green-900">Cost per Hire</span>
-                <span className="text-xl font-bold text-green-900">
-                  {formatCurrency(metrics.recruitmentMetrics.costMetrics.costPerHire)}
-                </span>
-              </div>
               <div className="flex justify-between items-center p-4 bg-purple-50 rounded">
                 <span className="font-medium text-purple-900">Total Hires</span>
                 <span className="text-xl font-bold text-purple-900">

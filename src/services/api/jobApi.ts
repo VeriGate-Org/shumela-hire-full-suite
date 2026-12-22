@@ -228,7 +228,6 @@ export interface RecruitmentMetrics {
   totalHires: number;
   averageTimeToHire: number;
   conversionRate: number;
-  costPerHire: number;
   sourcingEffectiveness: Array<{
     source: string;
     applications: number;

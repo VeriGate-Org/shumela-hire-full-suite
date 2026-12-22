@@ -43,7 +43,6 @@ interface HrOverview {
   };
   departmentDistribution?: Array<{ department: string; count: number; percentage: number }>;
   kpis?: {
-    costPerHire?: number;
     timeToFillDays?: number;
     offerAcceptanceRate?: number;
     employeeSatisfactionScore?: number;
@@ -126,13 +125,6 @@ function formatDate(value?: string): string {
   } catch {
     return value;
   }
-}
-
-function formatCurrencyZar(value?: number): string {
-  if (value == null || Number.isNaN(value)) return '—';
-  if (value >= 1_000_000) return `R${(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1_000) return `R${(value / 1_000).toFixed(0)}K`;
-  return `R${Math.round(value).toLocaleString()}`;
 }
 
 export default function ExecutiveDashboard({ selectedTimeframe: _selectedTimeframe, actions, roleLabel }: ExecutiveDashboardProps) {
@@ -378,7 +370,6 @@ export default function ExecutiveDashboard({ selectedTimeframe: _selectedTimefra
           icon={ChartBarIcon}
           tone="red"
           href="/reports"
-          hint={kpis?.costPerHire ? `${formatCurrencyZar(kpis.costPerHire)} / hire` : undefined}
         />
       </div>
 

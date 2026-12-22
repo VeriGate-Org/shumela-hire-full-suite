@@ -45,7 +45,6 @@ interface ExecutiveMetrics {
   totalHires: number;
   totalRequisitions: number;
   averageTimeToHire: number;
-  costPerHire: number;
   offerAcceptanceRate: number;
   candidateSatisfaction: number;
   diversityScore: number;
@@ -60,7 +59,6 @@ interface DepartmentMetrics {
   openRequisitions: number;
   filledPositions: number;
   averageTimeToFill: number;
-  costPerHire: number;
   offerAcceptanceRate: number;
   candidateQualityScore: number;
   urgentPositions: number;
@@ -162,7 +160,6 @@ export default function ExecutiveReportsPage() {
         totalHires: dashData.totalHires || kpiData.totalHires || 0,
         totalRequisitions: dashData.totalRequisitions || kpiData.totalRequisitions || 0,
         averageTimeToHire: dashData.averageTimeToHire || kpiData.averageTimeToHire || 0,
-        costPerHire: dashData.costPerHire || kpiData.costPerHire || 0,
         offerAcceptanceRate: dashData.offerAcceptanceRate || kpiData.offerAcceptanceRate || 0,
         candidateSatisfaction: dashData.candidateSatisfaction || kpiData.candidateSatisfaction || 0,
         diversityScore: dashData.diversityScore || kpiData.diversityScore || 0,
@@ -181,7 +178,6 @@ export default function ExecutiveReportsPage() {
           openRequisitions: stats.openPositions || stats.openRequisitions || 0,
           filledPositions: stats.hired || stats.filledPositions || 0,
           averageTimeToFill: stats.averageTimeToFill || 0,
-          costPerHire: stats.costPerHire || 0,
           offerAcceptanceRate: stats.offerAcceptanceRate || 0,
           candidateQualityScore: stats.candidateQualityScore || 0,
           urgentPositions: stats.urgentPositions || 0,
@@ -475,17 +471,6 @@ export default function ExecutiveReportsPage() {
 
               <div className="bg-card rounded-control shadow p-6">
                 <div className="flex items-center">
-                  <CurrencyDollarIcon className="w-8 h-8 text-green-500" />
-                  <div className="ml-4">
-                    <p className="text-sm font-medium text-muted-foreground">Cost per Hire</p>
-                    <p className="text-2xl font-semibold text-foreground">R{executiveMetrics.costPerHire.toLocaleString()}</p>
-                    <p className="text-xs text-green-600">-12% vs industry avg</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-card rounded-control shadow p-6">
-                <div className="flex items-center">
                   <TrophyIconSolid className="w-8 h-8 text-primary" />
                   <div className="ml-4">
                     <p className="text-sm font-medium text-muted-foreground">Offer Acceptance</p>
@@ -542,10 +527,6 @@ export default function ExecutiveReportsPage() {
                         <div>
                           <p className="text-muted-foreground">Avg Time to Fill</p>
                           <p className="font-semibold text-foreground">{dept.averageTimeToFill} days</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">Cost per Hire</p>
-                          <p className="font-semibold text-foreground">R{dept.costPerHire.toLocaleString()}</p>
                         </div>
                         <div>
                           <p className="text-muted-foreground">Acceptance Rate</p>
@@ -675,7 +656,6 @@ export default function ExecutiveReportsPage() {
                 reportData={executiveMetrics ? {
                   totalHires: executiveMetrics.totalHires,
                   averageTimeToHire: executiveMetrics.averageTimeToHire,
-                  costPerHire: executiveMetrics.costPerHire,
                   offerAcceptanceRate: executiveMetrics.offerAcceptanceRate,
                   retentionRate: executiveMetrics.retentionRate,
                 } : undefined}

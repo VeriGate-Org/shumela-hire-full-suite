@@ -268,18 +268,12 @@ public class AnalyticsService {
     private void calculateEfficiencyMetrics(LocalDate date, String department) {
         LocalDateTime startOfMonth = date.withDayOfMonth(1).atStartOfDay();
         LocalDateTime endOfDay = date.atTime(23, 59, 59);
-        
-        // Cost per hire (estimated)
-        Long hiresThisMonth = applicationRepository.countByStatusAndSubmittedAtBetween(
-            ApplicationStatus.HIRED, startOfMonth, endOfDay);
-        
-        if (hiresThisMonth > 0) {
-            // Estimated cost per hire based on time investment and average salary costs
-            BigDecimal estimatedCostPerHire = BigDecimal.valueOf(25000); // Placeholder calculation
-            saveMetric(date, "EFFICIENCY", "cost_per_hire", MetricType.COST,
-                      estimatedCostPerHire, department);
-        }
-        
+
+        // Register #66: this used to persist a "cost_per_hire" metric every month with a flat
+        // R25,000 regardless of tenant, feeding the live analytics dashboards (kpis read back
+        // whatever is in this table by metric name). Removed rather than computed — no cost/spend
+        // entity exists anywhere in ShumelaHire to compute a real figure from.
+
         // Time to fill
         List<Application> hiredApplications = applicationRepository.findByStatusAndSubmittedAtBetween(
             ApplicationStatus.HIRED, startOfMonth, endOfDay);

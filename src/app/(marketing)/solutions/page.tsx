@@ -153,7 +153,7 @@ export default function SolutionsPage() {
 
           <FeatureDetailBlock
             title="Measurable Outcomes"
-            description="Every metric that matters to institutional hiring — time-to-fill, quality-of-hire, diversity ratios, cost-per-hire — tracked and reported automatically."
+            description="Every metric that matters to institutional hiring — time-to-fill, quality-of-hire, diversity ratios — tracked and reported automatically."
             features={[
               "Automated KPI tracking",
               "Board-ready reporting",

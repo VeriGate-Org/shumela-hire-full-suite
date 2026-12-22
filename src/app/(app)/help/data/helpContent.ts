@@ -85,7 +85,7 @@ export const gettingStartedByRole: GettingStartedGuide[] = [
       { step: 2, title: 'Set Up Integrations', description: 'Connect third-party services such as calendar providers, background check APIs, and HRIS systems via the Integrations panel.', href: '/integrations' },
       { step: 3, title: 'Review Audit Logs', description: 'The Audit Logs section provides a full chronological record of every action taken across the platform — useful for compliance and troubleshooting.', href: '/admin/audit-logs' },
       { step: 4, title: 'Manage Workflows', description: 'Define and customise approval workflows for offers, requisitions, and other business processes in Workflow Management.', href: '/workflow' },
-      { step: 5, title: 'Monitor Analytics', description: 'Use the Analytics dashboard to track hiring velocity, diversity metrics, and cost-per-hire. Export reports for stakeholder reviews.', href: '/analytics' },
+      { step: 5, title: 'Monitor Analytics', description: 'Use the Analytics dashboard to track hiring velocity and diversity metrics. Export reports for stakeholder reviews.', href: '/analytics' },
     ],
   },
   {
@@ -141,7 +141,7 @@ export const featureGuides: FeatureGuide[] = [
   { name: 'Offers', description: 'Generate, approve, and track compensation offers through the approval workflow.', href: '/offers', requiredPermission: 'manage_offers' },
   { name: 'Salary Recommendations', description: 'AI-driven salary band recommendations based on market data and internal equity.', href: '/salary-recommendations', requiredPermission: 'view_salary_data' },
   { name: 'Workflow Management', description: 'Define and customise multi-step approval workflows for recruitment processes.', href: '/workflow', requiredPermission: 'manage_workflow' },
-  { name: 'Analytics', description: 'Interactive dashboards for hiring velocity, diversity, and cost-per-hire metrics.', href: '/analytics', requiredPermission: 'view_analytics' },
+  { name: 'Analytics', description: 'Interactive dashboards for hiring velocity and diversity metrics.', href: '/analytics', requiredPermission: 'view_analytics' },
   { name: 'Recruiter Analytics', description: 'Individual recruiter performance metrics and productivity tracking.', href: '/recruiter-dashboard', requiredPermission: 'view_recruiter_analytics' },
   { name: 'Reports', description: 'Generate and export structured reports for compliance and stakeholder reviews.', href: '/reports', requiredPermission: 'view_reports' },
   { name: 'Role Permissions', description: 'Configure granular role-based access controls across the platform.', href: '/admin/permissions', requiredPermission: 'manage_permissions' },
