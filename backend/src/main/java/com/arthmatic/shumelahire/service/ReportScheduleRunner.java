@@ -94,21 +94,36 @@ public class ReportScheduleRunner {
         int failed = 0;
 
         for (ReportScheduleResponse due : schedules.due()) {
-            try {
-                deliver(due, tenant);
-                // Only after delivery: the saved report's run count is a record of reports that
-                // reached someone, not of times a timer fired.
-                templates.incrementRunCount(due.getReportId());
-                schedules.recordRun(due.getId(), true, null);
+            if (runOne(due, tenant)) {
                 delivered++;
-            } catch (Exception e) {
-                String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-                schedules.recordRun(due.getId(), false, reason);
+            } else {
                 failed++;
             }
         }
 
         return new Summary(1, delivered, failed, 0);
+    }
+
+    /**
+     * Deliver one schedule right now, tenant-scoped, regardless of whether it is currently due.
+     * The single path both the cron sweep above and the Reports page's manual "Run now" button
+     * go through — register #65 found "Run now" recording success from an unrelated side effect
+     * ({@code incrementRunCount}) without ever reaching this method, so it always reported success
+     * even with no email channel configured. Returns whether delivery actually succeeded.
+     */
+    public boolean runOne(ReportScheduleResponse schedule, Tenant tenant) {
+        try {
+            deliver(schedule, tenant);
+            // Only after delivery: the saved report's run count is a record of reports that
+            // reached someone, not of times a timer (or a button) fired.
+            templates.incrementRunCount(schedule.getReportId());
+            schedules.recordRun(schedule.getId(), true, null);
+            return true;
+        } catch (Exception e) {
+            String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            schedules.recordRun(schedule.getId(), false, reason);
+            return false;
+        }
     }
 
     private void deliver(ReportScheduleResponse schedule, Tenant tenant) {

@@ -1,7 +1,11 @@
 package com.arthmatic.shumelahire.controller;
 
+import com.arthmatic.shumelahire.config.tenant.TenantContext;
 import com.arthmatic.shumelahire.dto.ReportScheduleResponse;
 import com.arthmatic.shumelahire.dto.ReportTemplateResponse;
+import com.arthmatic.shumelahire.entity.Tenant;
+import com.arthmatic.shumelahire.repository.TenantDataRepository;
+import com.arthmatic.shumelahire.service.ReportScheduleRunner;
 import com.arthmatic.shumelahire.service.ReportScheduleService;
 import com.arthmatic.shumelahire.service.ReportTemplateService;
 import com.arthmatic.shumelahire.service.ReportingService;
@@ -32,6 +36,12 @@ public class ReportingController {
 
     @Autowired
     private ReportScheduleService reportScheduleService;
+
+    @Autowired
+    private ReportScheduleRunner reportScheduleRunner;
+
+    @Autowired
+    private TenantDataRepository tenantRepository;
 
     // CSV Export Endpoints
 
@@ -388,23 +398,25 @@ public class ReportingController {
     }
 
     /**
-     * Run a schedule now and record the outcome.
+     * Run a schedule now and record the real outcome.
      *
-     * <p>A failure is recorded rather than thrown away: the stored status is what lets the Reports
-     * page say that somebody is waiting on a report that did not arrive.
+     * <p>Register #65: this used to record success from {@code incrementRunCount} succeeding —
+     * an unrelated side effect — without ever attempting delivery, so it reported success even
+     * with no email channel configured. It now goes through the same {@link ReportScheduleRunner}
+     * path the scheduled cron sweep uses: a failure is recorded with the real reason, which is what
+     * lets the Reports page say that somebody is waiting on a report that did not arrive.
      */
     @PostMapping("/schedule/{id}/run")
     public ResponseEntity<?> runScheduleNow(@PathVariable String id) {
         try {
             var schedule = reportScheduleService.findEntity(id)
                     .orElseThrow(() -> new IllegalArgumentException("Report schedule not found: " + id));
-            try {
-                reportTemplateService.incrementRunCount(schedule.getReportId());
-                return ResponseEntity.ok(reportScheduleService.recordRun(id, true, null));
-            } catch (Exception runFailure) {
-                return ResponseEntity.ok(
-                        reportScheduleService.recordRun(id, false, runFailure.getMessage()));
-            }
+            Tenant tenant = tenantRepository.findById(TenantContext.requireCurrentTenant()).orElse(null);
+
+            reportScheduleRunner.runOne(new ReportScheduleResponse(schedule), tenant);
+            return ResponseEntity.ok(reportScheduleService.findEntity(id)
+                    .map(ReportScheduleResponse::new)
+                    .orElseThrow(() -> new IllegalArgumentException("Report schedule not found: " + id)));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
