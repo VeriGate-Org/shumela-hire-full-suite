@@ -48,7 +48,6 @@ class PerformanceAnalyticsServiceTest {
         when(applicationRepository.count()).thenReturn(100L);
         when(applicationRepository.countByStatus(any(ApplicationStatus.class))).thenReturn(0L);
         when(applicationRepository.findApplicationsBySource()).thenReturn(Collections.emptyList());
-        when(applicationRepository.findHiresByDepartment()).thenReturn(Collections.emptyList());
 
         // When
         Map<String, Object> metrics = performanceAnalyticsService.getRecruitmentMetrics();
@@ -81,7 +80,6 @@ class PerformanceAnalyticsServiceTest {
         when(applicationRepository.count()).thenReturn(0L);
         when(applicationRepository.countByStatus(any(ApplicationStatus.class))).thenReturn(0L);
         when(applicationRepository.findApplicationsBySource()).thenReturn(Collections.emptyList());
-        when(applicationRepository.findHiresByDepartment()).thenReturn(Collections.emptyList());
 
         // When
         Map<String, Object> metrics = performanceAnalyticsService.getRecruitmentMetrics();
@@ -92,13 +90,30 @@ class PerformanceAnalyticsServiceTest {
     }
 
     @Test
+    void getRecruitmentMetrics_CostMetrics_NoLongerContainsFabricatedCostPerHire() {
+        // Register #66: costMetrics used to carry costPerHire/totalCost/costByDepartment, all
+        // derived from a flat hardcoded constant rather than any tenant data. Only the real count
+        // (totalHires) should remain.
+        when(applicationRepository.findHiredApplicationsWithDates()).thenReturn(Collections.emptyList());
+        when(applicationRepository.count()).thenReturn(10L);
+        when(applicationRepository.countByStatus(any(ApplicationStatus.class))).thenReturn(4L);
+        when(applicationRepository.findApplicationsBySource()).thenReturn(Collections.emptyList());
+
+        Map<String, Object> metrics = performanceAnalyticsService.getRecruitmentMetrics();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> costMetrics = (Map<String, Object>) metrics.get("costMetrics");
+
+        assertThat(costMetrics).containsKey("totalHires");
+        assertThat(costMetrics).doesNotContainKeys("costPerHire", "totalCost", "costByDepartment");
+    }
+
+    @Test
     void performanceMetrics_ExecutionTime_IsOptimal() {
         // Given
         when(applicationRepository.findHiredApplicationsWithDates()).thenReturn(Collections.emptyList());
         when(applicationRepository.count()).thenReturn(1000L);
         when(applicationRepository.countByStatus(any(ApplicationStatus.class))).thenReturn(0L);
         when(applicationRepository.findApplicationsBySource()).thenReturn(Collections.emptyList());
-        when(applicationRepository.findHiresByDepartment()).thenReturn(Collections.emptyList());
 
         // When
         long startTime = System.currentTimeMillis();

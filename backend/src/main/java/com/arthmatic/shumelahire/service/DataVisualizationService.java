@@ -304,8 +304,6 @@ public class DataVisualizationService {
         @SuppressWarnings("unchecked")
         Map<String, Object> conversionRates = (Map<String, Object>) recruitmentMetrics.get("conversionRates");
         @SuppressWarnings("unchecked")
-        Map<String, Object> costMetrics = (Map<String, Object>) recruitmentMetrics.get("costMetrics");
-        @SuppressWarnings("unchecked")
         Map<String, Object> schedulingMetrics = (Map<String, Object>) interviewMetrics.get("schedulingMetrics");
         
         // Build KPI widgets
@@ -327,15 +325,9 @@ public class DataVisualizationService {
             "color", "green"
         ));
         
-        kpis.put("costPerHire", Map.of(
-            "value", costMetrics.get("costPerHire"),
-            "unit", "$",
-            "title", "Cost per Hire",
-            "trend", "down",
-            "target", 4000.0,
-            "color", "purple"
-        ));
-        
+        // Register #66: "costPerHire" KPI widget removed — it read a flat hardcoded constant,
+        // not a real computation, and no cost/spend entity exists to compute one from.
+
         kpis.put("interviewCompletion", Map.of(
             "value", schedulingMetrics.get("completionRate"),
             "unit", "%",

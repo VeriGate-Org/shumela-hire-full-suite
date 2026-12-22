@@ -94,7 +94,6 @@ export const REPORT_SUBJECTS: ReportSubject[] = [
     columns: [
       { id: 'time_to_hire', label: 'Time to hire' },
       { id: 'conversion_rate', label: 'Conversion rate' },
-      { id: 'cost_per_hire', label: 'Cost per hire' },
       { id: 'interview_completion', label: 'Interview completion' },
       { id: 'applications', label: 'Applications' },
       { id: 'interviews', label: 'Interviews' },

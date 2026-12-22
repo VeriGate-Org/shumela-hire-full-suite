@@ -150,14 +150,8 @@ public class HROverviewAnalyticsService {
         // KPIs from recruitment metrics
         Map<String, Object> kpis = new LinkedHashMap<>();
         try {
-            List<Map<String, String>> costPerHire = athenaQueryService.executeQuery(
-                    AthenaQueryTemplates.METRIC_BY_DEPARTMENT,
-                    Map.of("tenantId", tenantId, "metricName", "COST_PER_HIRE", "startDate", yearStart.toString()));
-            double avgCost = costPerHire.stream()
-                    .mapToDouble(r -> parseDouble(r.get("avg_value")))
-                    .average().orElse(0);
-            kpis.put("costPerHire", Math.round(avgCost * 100) / 100.0);
-
+            // Register #66: "costPerHire" removed from this KPI set — there is no cost/spend
+            // entity anywhere in ShumelaHire to compute a real figure from, Athena or not.
             List<Map<String, String>> timeToFill = athenaQueryService.executeQuery(
                     AthenaQueryTemplates.METRIC_BY_DEPARTMENT,
                     Map.of("tenantId", tenantId, "metricName", "TIME_TO_FILL", "startDate", yearStart.toString()));
@@ -241,7 +235,7 @@ public class HROverviewAnalyticsService {
         ));
 
         Map<String, Object> kpis = new LinkedHashMap<>();
-        kpis.put("costPerHire", 4250.00);
+        // Register #66: "costPerHire" removed from this KPI set.
         kpis.put("timeToFillDays", 34);
         kpis.put("offerAcceptanceRate", 87.5);
         kpis.put("employeeSatisfactionScore", 7.8);

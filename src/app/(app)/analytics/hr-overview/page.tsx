@@ -36,7 +36,6 @@ interface DeptDistribution {
 }
 
 interface KPIs {
-  costPerHire: number;
   timeToFillDays: number;
   offerAcceptanceRate: number;
   employeeSatisfactionScore: number;
@@ -145,7 +144,6 @@ export default function HROverviewPage() {
             {/* KPI Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               {[
-                { label: 'Cost per Hire', value: kpis.costPerHire ? `R${kpis.costPerHire?.toLocaleString()}` : '-', color: '#f59e0b' },
                 { label: 'Time to Fill (days)', value: kpis.timeToFillDays ?? '-', color: '#8b5cf6' },
                 { label: 'Offer Acceptance Rate', value: kpis.offerAcceptanceRate ? `${kpis.offerAcceptanceRate}%` : '-', color: '#10b981' },
                 { label: 'Satisfaction Score', value: kpis.employeeSatisfactionScore ? `${kpis.employeeSatisfactionScore}/10` : '-', color: '#06b6d4' },
