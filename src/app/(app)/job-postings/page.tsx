@@ -1015,10 +1015,7 @@ export default function JobPostingsPage() {
 
             {!preparesOnly && (selectedJobPosting.status === 'PUBLISHED' || selectedJobPosting.status === 'CLOSED') && (
               <div className="mt-6 enterprise-card p-6">
-                <VacancyReportActions
-                  jobId={String(selectedJobPosting.id)}
-                  showDemographics={user?.role === 'ADMIN' || user?.role === 'HR_MANAGER'}
-                />
+                <VacancyReportActions jobId={String(selectedJobPosting.id)} />
               </div>
             )}
           </div>
