@@ -3,23 +3,24 @@ import path from 'path';
 
 const DIR = path.join(process.cwd(), 'src', 'components', 'dashboard', 'role-dashboards');
 
-/** Every role dashboard. All ten are refreshed as of batches 1–3. */
+/** Every role dashboard. */
 const REFRESHED = [
   'RecruiterDashboard', 'HiringManagerDashboard', 'HRDashboard',
   'ExecutiveDashboard', 'LineManagerDashboard', 'AdminDashboard',
   'ApplicantDashboard', 'EmployeeDashboard', 'InterviewerDashboard',
-  'PlatformOwnerDashboard',
+  'PlatformOwnerDashboard', 'HrAdministratorDashboard',
 ];
 
-/**
- * PlatformOwner carries no DecisionBar, and that is correct rather than an omission: it fetches
- * nothing, holds no state and is two links to other screens. A decision bar there would have to
- * invent something to decide about.
- */
-const NO_DECISION_BAR = ['PlatformOwnerDashboard'];
+/** Applicants and Employees share one body; their own files add only the band and one panel. */
+const SHARED_BODY: Record<string, string> = {
+  ApplicantDashboard: 'CandidateDesk',
+  EmployeeDashboard: 'CandidateDesk',
+};
 
 function source(name: string): string {
-  return fs.readFileSync(path.join(DIR, `${name}.tsx`), 'utf8');
+  const own = fs.readFileSync(path.join(DIR, `${name}.tsx`), 'utf8');
+  const shared = SHARED_BODY[name];
+  return shared ? own + fs.readFileSync(path.join(DIR, '..', `${shared}.tsx`), 'utf8') : own;
 }
 
 /**
@@ -49,25 +50,24 @@ describe('the refreshed dashboards use tokens, not hardcoded colour', () => {
     expect(source(name)).toContain('IdentityBand');
   });
 
-  it.each(REFRESHED.filter((name) => !NO_DECISION_BAR.includes(name)))(
+  it.each(REFRESHED)(
     '%s says what is waiting on this person',
     (name) => {
       // A dashboard's job is to answer "what do I do next". None of these had a DecisionBar.
       expect(source(name)).toContain('DecisionBar');
     },
   );
-
-  it.each(NO_DECISION_BAR)('%s is excluded from the decision bar rule on purpose', (name) => {
-    // An exclusion list nobody checks is how the next one slips through — the lesson from the AI
-    // registry. If this screen ever gains data, it should gain a bar and leave this list.
-    const text = source(name);
-
-    expect(text).not.toContain('apiFetch');
-    expect(text).not.toContain('useState');
-  });
 });
 
 describe('nothing on these screens is invented', () => {
+  it.each(REFRESHED)('%s draws no random or hardcoded health figures and no selector that does nothing', (name) => {
+    const text = source(name);
+
+    expect(text).not.toContain('Math.random');
+    expect(text).not.toMatch(/uptime.*99/i);
+    expect(text).not.toContain('selectedTimeframe');
+  });
+
   it('the recruiter dashboard no longer renders fabricated activity', () => {
     // "Recent Sourcing Activities" was four hardcoded strings with timestamps — "Contacted 5
     // developers on LinkedIn", "Sarah Chen responded to interview invitation" — presented as this

@@ -1,74 +1,64 @@
 'use client';
 
-import Link from 'next/link';
 import React from 'react';
 import IdentityBand from '@/components/record/IdentityBand';
+import DecisionBar from '@/components/record/DecisionBar';
+import { CardGrid, CountCard, ListCard, derive, listOf, plural, totalOf, useReading } from '../desk';
+import type { RoleDashboardViewProps } from '../desk';
 
-interface PlatformOwnerDashboardProps {
-  /** The role being viewed, as the switcher names it. */
-  roleLabel?: string;
-  /** Handed down by the page, because this component owns the band. */
-  actions?: React.ReactNode;
-  selectedTimeframe: string;
-  onTimeframeChange: (timeframe: string) => void;
-}
+interface Tenant { id: string; name?: string; subdomain?: string; status?: string; plan?: string }
 
-export default function PlatformOwnerDashboard({
-  selectedTimeframe,
-  onTimeframeChange, actions, roleLabel }: PlatformOwnerDashboardProps) {
+const isLive = (tenant: Tenant) => tenant.status === 'ACTIVE' || tenant.status === 'TRIAL';
+
+export default function PlatformOwnerDashboard({ actions, roleLabel }: RoleDashboardViewProps) {
+  const tenants = useReading('/api/platform/tenants?page=0&size=200', (b) => {
+    const rows = listOf<Tenant>(b);
+    return rows && { rows, total: totalOf(b) ?? rows.length };
+  });
+  const features = useReading('/api/platform/features', (b) => listOf<{ active?: boolean }>(b));
+  const stopped = tenants?.rows.filter((tenant) => !isLive(tenant)) ?? [];
+
   return (
     <div className="space-y-4">
-      {/* No figures: this screen fetches nothing and holds no state. A band with invented numbers
-          on it would be worse than a band without any. */}
       <IdentityBand
         eyebrow="Platform"
         title={roleLabel ?? 'Platform Owner'}
-        subtitle="Tenants, feature flags and the platform control centre"
-       actions={actions}
+        subtitle="Every tenant, and the features they can be given"
+        actions={actions}
       />
-      <div className="bg-card rounded-[10px] border border-border p-6">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <h3 className="text-lg font-semibold text-foreground">Platform Control Center</h3>
-            <p className="text-sm text-muted-foreground mt-1">
-              Manage tenants and platform features across environments.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <select
-              value={selectedTimeframe}
-              onChange={(e) => onTimeframeChange(e.target.value)}
-              className="px-3 py-2 text-sm border border-border rounded-full"
-            >
-              <option value="7days">Last 7 days</option>
-              <option value="30days">Last 30 days</option>
-              <option value="90days">Last 90 days</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Link
-          href="/platform/tenants"
-          className="bg-card rounded-[10px] border border-border p-5 hover:shadow-sm transition-shadow"
-        >
-          <h4 className="text-base font-semibold text-foreground">Tenant Management</h4>
-          <p className="text-sm text-muted-foreground mt-1">
-            Review tenants, domains, and feature entitlements.
-          </p>
-        </Link>
-
-        <Link
-          href="/platform/features"
-          className="bg-card rounded-[10px] border border-border p-5 hover:shadow-sm transition-shadow"
-        >
-          <h4 className="text-base font-semibold text-foreground">Feature Registry</h4>
-          <p className="text-sm text-muted-foreground mt-1">
-            Define platform features and control rollout.
-          </p>
-        </Link>
-      </div>
+      {tenants === null && <DecisionBar ask="The tenant list could not be loaded." tone="stopped" />}
+      {tenants && (
+        <DecisionBar
+          ask={stopped.length > 0
+            ? `${stopped.length} ${plural(stopped.length, 'tenant is', 'tenants are')} not active.`
+            : 'Every tenant is active or on trial.'}
+          why={stopped.length > 0 ? stopped.slice(0, 5).map((tenant) => tenant.name || tenant.subdomain || tenant.id).join(', ') : undefined}
+          tone={stopped.length > 0 ? 'owed' : 'settled'}
+        />
+      )}
+      <CardGrid>
+        <CountCard
+          title="Tenants" count={derive(tenants, (t) => t.total)} label="in total"
+          note={tenants ? `${tenants.rows.filter((tenant) => tenant.status === 'TRIAL').length} on trial` : null}
+          href="/platform/tenants" action="Manage tenants"
+        />
+        <CountCard
+          title="Features" count={derive(features, (f) => f.length)} label="in the registry"
+          note={features ? `${features.filter((feature) => feature.active === false).length} switched off` : null}
+          href="/platform/features" action="Open feature registry"
+        />
+      </CardGrid>
+      <ListCard
+        title="Tenants"
+        rows={derive(tenants, (t) => t.rows.map((tenant) => ({
+          id: String(tenant.id),
+          primary: tenant.name || tenant.subdomain || 'Unnamed tenant',
+          secondary: [tenant.subdomain, tenant.plan].filter(Boolean).join(' · '),
+          badge: tenant.status,
+          href: `/platform/tenants/${tenant.id}`,
+        })))}
+        empty="No tenants have been created." href="/platform/tenants" action="Manage tenants"
+      />
     </div>
   );
 }

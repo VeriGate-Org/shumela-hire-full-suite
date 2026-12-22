@@ -1,5 +1,6 @@
 package com.arthmatic.shumelahire.service;
 
+import com.arthmatic.shumelahire.dto.AssignedInterviewResponse;
 import com.arthmatic.shumelahire.dto.InterviewSummaryResponse;
 import com.arthmatic.shumelahire.entity.*;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
@@ -758,6 +759,33 @@ public class InterviewService {
      * would not be consistent with each other.
      */
     @Transactional(readOnly = true)
+    /**
+     * The interviews this person conducts, soonest first, as lead or on the panel.
+     *
+     * <p>Panel members are stored as names ({@code additionalInterviewers}, comma-separated), so the
+     * panel is matched on the exact name the interviewer picker offered; the lead is matched on id.
+     */
+    public List<AssignedInterviewResponse> getAssignedInterviews(String userId, String fullName) {
+        List<Interview> mine = interviewRepository.findAll().stream()
+                .filter(i -> userId.equals(i.getInterviewerId()) || isOnPanel(i, fullName))
+                .sorted(Comparator.comparing(Interview::getScheduledAt,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .collect(Collectors.toList());
+        hydrateInterviews(mine);
+        return mine.stream()
+                .map(i -> AssignedInterviewResponse.from(i,
+                        userId.equals(i.getInterviewerId()),
+                        i.getStatus() == InterviewStatus.COMPLETED && interviewFeedbackRepository
+                                .findByInterviewIdAndSubmittedBy(i.getId(), userId).isPresent()))
+                .toList();
+    }
+
+    private static boolean isOnPanel(Interview interview, String fullName) {
+        String panel = interview.getAdditionalInterviewers();
+        if (panel == null || fullName == null || fullName.isBlank()) return false;
+        return Arrays.stream(panel.split(",")).anyMatch(name -> name.trim().equalsIgnoreCase(fullName.trim()));
+    }
+
     public InterviewSummaryResponse summary() {
         return InterviewSummaryResponse.from(interviewRepository.findAll(), LocalDateTime.now());
     }

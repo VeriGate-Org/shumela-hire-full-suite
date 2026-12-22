@@ -16,8 +16,6 @@ import PlatformOwnerDashboard from './role-dashboards/PlatformOwnerDashboard';
 
 interface RoleDashboardProps {
   role: UserRole;
-  selectedTimeframe: string;
-  onTimeframeChange: (timeframe: string) => void;
   /**
    * The page's actions, handed to whichever role dashboard renders — that component owns the band,
    * and the band owns the actions. The page was drawing a second band purely to hold them.
@@ -27,13 +25,11 @@ interface RoleDashboardProps {
 
 const RoleDashboard: React.FC<RoleDashboardProps> = ({
   role,
-  selectedTimeframe,
-  onTimeframeChange,
   actions
 }) => {
-    // The band titles itself with the role being viewed, from the same source the switcher reads —
+  // The band titles itself with the role being viewed, from the same source the switcher reads —
   // it said "Hiring Manager" while the switcher said "Viewing as Talent Acquisition".
-  const dashboardProps = { selectedTimeframe, onTimeframeChange, actions, roleLabel: ROLE_DISPLAY_NAMES[role] };
+  const dashboardProps = { actions, roleLabel: ROLE_DISPLAY_NAMES[role] };
 
   switch (role) {
     case 'ADMIN':

@@ -38,16 +38,21 @@ public class ActorResolver {
      * named on the record.
      */
     public Optional<String> userId(Authentication authentication) {
+        return user(authentication).map(User::getId);
+    }
+
+    /** The acting user's own record, matched the same way as {@link #userId}. */
+    public Optional<User> user(Authentication authentication) {
         if (authentication == null) {
             return Optional.empty();
         }
         if (authentication.getPrincipal() instanceof Jwt jwt) {
             String email = jwt.getClaimAsString("email");
             if (email != null) {
-                return userRepository.findByEmail(email).map(User::getId);
+                return userRepository.findByEmail(email);
             }
         } else if (authentication.getPrincipal() instanceof User user) {
-            return Optional.of(user.getId());
+            return Optional.of(user);
         }
         return Optional.empty();
     }
