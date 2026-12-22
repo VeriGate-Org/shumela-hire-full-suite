@@ -39,6 +39,8 @@ import { CardSkeleton } from '@/components/LoadingComponents';
 import { getEnumLabel } from '@/utils/enumLabels';
 import AiAssistPanel from '@/components/ai/AiAssistPanel';
 import AiInterviewQuestionGenerator from '@/components/ai/AiInterviewQuestionGenerator';
+import { interviewQuestionBankService, InterviewQuestionSet } from '@/services/interviewQuestionBankService';
+import { GeneratedQuestion } from '@/types/ai';
 
 interface InterviewFeedbackEntry {
   id: number;
@@ -109,6 +111,45 @@ export default function InterviewsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('ALL');
 
+  // Register #90: a real destination for the AI question generator's output — it previously
+  // generated questions with nowhere to save them.
+  const [questionSets, setQuestionSets] = useState<InterviewQuestionSet[]>([]);
+  const [selectedQuestionSetId, setSelectedQuestionSetId] = useState('');
+  const [newQuestionSetTitle, setNewQuestionSetTitle] = useState('');
+
+  const loadQuestionSets = useCallback(async () => {
+    const sets = await interviewQuestionBankService.getGenericSets();
+    setQuestionSets(sets);
+    setSelectedQuestionSetId((prev) => prev || sets[0]?.id || '');
+  }, []);
+
+  const handleApplyAiQuestions = useCallback(async (questions: GeneratedQuestion[]) => {
+    let targetSetId = selectedQuestionSetId;
+    if (!targetSetId) {
+      if (!newQuestionSetTitle.trim()) {
+        toast('Name a question set (or pick an existing one) before applying', 'error');
+        return;
+      }
+      if (!user?.id) return;
+      const created = await interviewQuestionBankService.createSet(newQuestionSetTitle.trim(), user.id);
+      if (!created) {
+        toast('Could not create the question set', 'error');
+        return;
+      }
+      targetSetId = created.id;
+      setQuestionSets((prev) => [...prev, created]);
+      setSelectedQuestionSetId(created.id);
+      setNewQuestionSetTitle('');
+    }
+    const ok = await interviewQuestionBankService.importFromAi(targetSetId, questions);
+    if (ok) {
+      toast(`Added ${questions.length} question(s) to the question bank`, 'success');
+      loadQuestionSets();
+    } else {
+      toast('Could not add the generated questions to the question bank', 'error');
+    }
+  }, [selectedQuestionSetId, newQuestionSetTitle, user?.id, toast, loadQuestionSets]);
+
   const loadInterviews = useCallback(async () => {
     try {
       setLoading(true);
@@ -147,6 +188,12 @@ export default function InterviewsPage() {
       void loadInterviews();
     }
   }, [view, loadInterviews]);
+
+  useEffect(() => {
+    if (view === 'list') {
+      void loadQuestionSets();
+    }
+  }, [view, loadQuestionSets]);
 
   // Deep link into one interview's feedback form: /interviews?feedback={id}
   //
@@ -657,7 +704,37 @@ export default function InterviewsPage() {
             feature="AI_INTERVIEW_QUESTIONS"
             description="Generate role-specific interview questions from the vacancy's requirements"
           >
-            <AiInterviewQuestionGenerator />
+            {/* Register #90: generated questions need a question set to be applied into — this
+                generator has no concept of "the current requisition" (it sits on the list view,
+                not any one interview), so the destination is picked here rather than assumed. */}
+            <div className="mb-4 flex flex-wrap items-end gap-3">
+              <div>
+                <label htmlFor="question-set-select" className="block text-xs font-medium text-gray-600 uppercase tracking-wider mb-1">
+                  Add to question set
+                </label>
+                <select
+                  id="question-set-select"
+                  value={selectedQuestionSetId}
+                  onChange={(e) => setSelectedQuestionSetId(e.target.value)}
+                  className="text-sm p-2 border border-gray-300 rounded-control"
+                >
+                  <option value="">-- New set --</option>
+                  {questionSets.map((set) => (
+                    <option key={set.id} value={set.id}>{set.title}</option>
+                  ))}
+                </select>
+              </div>
+              {!selectedQuestionSetId && (
+                <input
+                  type="text"
+                  value={newQuestionSetTitle}
+                  onChange={(e) => setNewQuestionSetTitle(e.target.value)}
+                  placeholder="New question set name"
+                  className="text-sm p-2 border border-gray-300 rounded-control"
+                />
+              )}
+            </div>
+            <AiInterviewQuestionGenerator onApply={handleApplyAiQuestions} />
           </AiAssistPanel>
         )}
       </div>
