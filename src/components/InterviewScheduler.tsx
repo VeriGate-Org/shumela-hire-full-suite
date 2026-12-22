@@ -13,6 +13,7 @@ import { useWizardDraft } from '@/hooks/useWizardDraft';
 import { CardSkeleton } from '@/components/LoadingComponents';
 import ErrorState from '@/components/ErrorState';
 import DocumentLibraryPicker from '@/components/documents/DocumentLibraryPicker';
+import { interviewPanelService } from '@/services/interviewPanelService';
 
 interface InterviewSchedulerProps {
   interviewId?: number;
@@ -131,6 +132,22 @@ const DEFAULT_INTERVIEW_DATA: InterviewData = {
   interviewGuideDocumentId: null,
 };
 
+/**
+ * Register #90: which panelists to add/remove to turn the real roster into the picker's current
+ * selection. Pure so it's testable without rendering the whole wizard.
+ */
+export function reconcilePanelRoster(
+  currentPanel: { userId: string }[],
+  desiredUserIds: string[],
+): { toRemove: string[]; toAdd: string[] } {
+  const currentIds = new Set(currentPanel.map((m) => m.userId));
+  const desiredIds = new Set(desiredUserIds);
+  return {
+    toRemove: currentPanel.map((m) => m.userId).filter((id) => !desiredIds.has(id)),
+    toAdd: desiredUserIds.filter((id) => !currentIds.has(id)),
+  };
+}
+
 export default function InterviewScheduler({ interviewId, applicationId: prefilledApplicationId, onSuccess, onCancel, variant = 'page' }: InterviewSchedulerProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -248,16 +265,27 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
           ...data,
           scheduledAt: toLocalInputValue(data.scheduledAt),
           applicationId: data.application?.id ?? '',
-          // The backend has no interviewerIds array — it stores a single
-          // interviewerId plus additionalInterviewers as a comma-separated
-          // string of *names* (see handleSubmit below), which can't be
-          // reliably resolved back to ids. Without this, interviewerIds
-          // stays undefined after loading an existing interview (the
-          // DEFAULT_INTERVIEW_DATA's [] only applies before this spread
-          // overwrites it), and every .length read on it throughout this
-          // component throws. At minimum, preserve the primary interviewer.
+          // Register #90: additional panelists beyond the primary interviewer now come from the
+          // real, structured panel roster (merged in below), not the old comma-separated-name
+          // additionalInterviewers field. Seed with just the primary interviewer so .length reads
+          // never throw before that fetch resolves.
           interviewerIds: data.interviewerId != null ? [String(data.interviewerId)] : [],
         });
+
+        // Register #90: merge in the real panel roster — the primary interviewer stays first,
+        // every other assigned panelist (a real, resolvable userId, not a parsed name) follows.
+        try {
+          const panel = await interviewPanelService.getPanel(String(interviewId));
+          const additionalIds = panel.map((m) => m.userId).filter((id) => id !== String(data.interviewerId));
+          if (additionalIds.length > 0) {
+            setFormData((prev) => ({
+              ...prev,
+              interviewerIds: [...prev.interviewerIds, ...additionalIds],
+            }));
+          }
+        } catch (err) {
+          console.error('Error loading interview panel:', err);
+        }
 
         // loadApplications() only ever loads SCREENING-stage candidates for
         // the "create new interview" picker. By the time an interview
@@ -487,9 +515,6 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
         instructions: formData.instructions || null,
         agenda: formData.agenda || null,
         interviewerId: primaryInterviewerId,
-        additionalInterviewers: additionalIds.length > 0
-          ? additionalIds.map((id) => interviewerOptions.find((o) => o.value === id)?.label).filter(Boolean).join(', ')
-          : null,
         applicationId: formData.applicationId,
         interviewGuideDocumentId: formData.interviewGuideDocumentId || null,
       };
@@ -507,6 +532,23 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
 
       if (response.ok) {
         const result = await response.json() as InterviewSaveResponse;
+        const savedInterviewId = String(result.id);
+
+        // Register #90: reconcile the real panel roster against the picker's current selection —
+        // additionalInterviewers (a parsed name string) is retired; every non-primary interviewer
+        // is now assigned as a structured, resolvable InterviewPanelMember row instead.
+        try {
+          const currentPanel = await interviewPanelService.getPanel(savedInterviewId);
+          const { toRemove, toAdd } = reconcilePanelRoster(currentPanel, additionalIds);
+          await Promise.all([
+            ...toRemove.map((userId) => interviewPanelService.removePanelMember(savedInterviewId, userId)),
+            ...toAdd.map((userId) => interviewPanelService.assignPanelMember(savedInterviewId, userId)),
+          ]);
+        } catch (err) {
+          console.error('Error reconciling interview panel:', err);
+          toast('Interview saved, but the panel roster may not be up to date', 'error');
+        }
+
         draft.clearDraft();
         toast('Interview scheduled successfully', 'success');
         onSuccess?.(result);
