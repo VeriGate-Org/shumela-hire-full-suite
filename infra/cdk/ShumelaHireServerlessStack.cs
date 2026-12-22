@@ -257,7 +257,15 @@ public class ShumelaHireServerlessStack : Stack
                 // paying tenant a posting that claims to be live and is not, so
                 // every tenant not listed keeps the manual-posting behaviour.
                 ["JOB_BOARD_SIMULATED_TENANTS"] =
-                    ContextFlag(this, "jobBoardSimulatedTenants", "")
+                    ContextFlag(this, "jobBoardSimulatedTenants", ""),
+                // ShumelaHireAnalyticsStack provisions the real Glue database and Athena
+                // workgroup under these exact names (see its GLUE_DATABASE env var on the
+                // StreamProcessor Lambda, which writes to the same database this reads from).
+                // AthenaConfig's own property defaults don't match either name, so without
+                // these every Athena query fails at the database-resolution step and
+                // HROverviewAnalyticsService silently falls back to mock — reg #86.
+                ["ATHENA_DATABASE"] = $"shumelahire_{config.EnvironmentName}_analytics",
+                ["ATHENA_WORKGROUP"] = $"{prefix}-analytics"
             },
             CurrentVersionOptions = new VersionOptions
             {
