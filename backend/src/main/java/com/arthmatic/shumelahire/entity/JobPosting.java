@@ -107,6 +107,11 @@ public class JobPosting extends TenantAwareEntity {
     private String approvalNotes;
     
     private String rejectionReason;
+
+    /** Who last rejected the posting, and when. Kept through a resubmission. Null before these existed. */
+    private String rejectedBy;
+
+    private LocalDateTime rejectedAt;
     
     private String internalNotes;
     
@@ -210,6 +215,12 @@ public class JobPosting extends TenantAwareEntity {
         }
         return channels;
     }
+
+    public String getRejectedBy() { return rejectedBy; }
+    public void setRejectedBy(String rejectedBy) { this.rejectedBy = rejectedBy; }
+
+    public LocalDateTime getRejectedAt() { return rejectedAt; }
+    public void setRejectedAt(LocalDateTime rejectedAt) { this.rejectedAt = rejectedAt; }
 
     public String getSubmittedBy() { return submittedBy; }
     public void setSubmittedBy(String submittedBy) { this.submittedBy = submittedBy; }

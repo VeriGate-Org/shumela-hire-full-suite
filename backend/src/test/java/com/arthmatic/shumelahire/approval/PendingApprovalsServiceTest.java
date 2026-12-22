@@ -553,4 +553,54 @@ class PendingApprovalsServiceTest {
         assertEquals(1, result.getTotal());
         assertTrue(result.getUnavailableSources().containsKey("raisedByYou.requisitions"));
     }
+
+    // ── Who gets a queue at all ─────────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("A Recruiter is never an approver, even with a level, and is not told offers are missing")
+    void recruiterIsNotAnApprover() {
+        approvalLevel(2);
+
+        PendingApprovalsResult result = service.pendingFor(signedInAs("rec-1", "ROLE_RECRUITER"));
+
+        assertFalse(result.isApprover());
+        assertFalse(result.isPartial());
+        org.mockito.Mockito.verify(offerRepository, org.mockito.Mockito.never())
+                .findOffersRequiringApproval(org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
+    @DisplayName("HR Managers, Executives and Administrators are approvers; a Hiring Manager only with a level")
+    void approversByRole() {
+        for (String role : List.of("ROLE_ADMIN", "ROLE_HR_MANAGER", "ROLE_EXECUTIVE")) {
+            assertTrue(service.pendingFor(signedInAs("u", role)).isApprover(), role);
+        }
+        assertFalse(service.pendingFor(signedInAs("hm", "ROLE_HIRING_MANAGER")).isApprover());
+        approvalLevel(1);
+        assertTrue(service.pendingFor(signedInAs("hm", "ROLE_HIRING_MANAGER")).isApprover());
+    }
+
+    @Test
+    @DisplayName("Offers and salary recommendations a Recruiter raised are listed, whichever id they were stored under")
+    void raisedOffersAndSalaries() {
+        Authentication recruiter = new UsernamePasswordAuthenticationToken("sign-in-name", "x",
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_RECRUITER")));
+        when(actorResolver.userId(recruiter)).thenReturn(java.util.Optional.of("rec-1"));
+        Offer mine = new Offer();
+        mine.setId("o-mine");
+        mine.setCreatedBy("rec-1");
+        Offer other = new Offer();
+        other.setId("o-other");
+        other.setCreatedBy("rec-2");
+        when(offerRepository.findByStatus(com.arthmatic.shumelahire.entity.OfferStatus.PENDING_APPROVAL))
+                .thenReturn(List.of(mine, other));
+        SalaryRecommendation rec = salaryRec("s-mine", BigDecimal.TEN, LocalDateTime.now());
+        rec.setRequestedBy("sign-in-name");
+        when(salaryRecommendationService.getPendingApproval()).thenReturn(List.of(rec));
+
+        List<String> ids = service.pendingFor(recruiter).getRaisedByYou().stream()
+                .map(PendingApproval::getId).sorted().toList();
+
+        assertEquals(List.of("o-mine", "s-mine"), ids);
+    }
 }

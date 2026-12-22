@@ -3,6 +3,7 @@ package com.arthmatic.shumelahire.approval;
 import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.entity.JobPostingStatus;
 import com.arthmatic.shumelahire.entity.Offer;
+import com.arthmatic.shumelahire.entity.OfferStatus;
 import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.entity.Requisition.RequisitionStatus;
 import com.arthmatic.shumelahire.entity.SalaryRecommendation;
@@ -85,6 +86,8 @@ public class PendingApprovalsService {
         // so a caller who supplies it decides for themselves how much they may see.
         int userApprovalLevel = approvalAuthority.levelFor(viewer);
         PendingApprovalsResult result = new PendingApprovalsResult();
+        boolean approver = isApprover(viewer, userApprovalLevel);
+        result.setApprover(approver);
         List<PendingApproval> items = new ArrayList<>();
 
         // Each source is read only for a viewer who can decide its items, matching the
@@ -103,7 +106,10 @@ public class PendingApprovalsService {
             collect(result, "salaryRecommendations", items, this::salaryRecommendations);
         }
 
-        if (userApprovalLevel > 0) {
+        if (!approver) {
+            // Not a missing source: offers were never this viewer's to decide.
+            logger.debug("Pending approvals: viewer decides nothing, offers not read");
+        } else if (userApprovalLevel > 0) {
             collect(result, "offers", items, () -> offers(userApprovalLevel));
         } else {
             result.getUnavailableSources().put("offers",
@@ -158,7 +164,9 @@ public class PendingApprovalsService {
         List<PendingApproval> out = new ArrayList<>();
         collect(result, "raisedByYou.requisitions", out, () -> requisitionsRaisedBy(viewerId));
         collect(result, "raisedByYou.jobAdverts", out, () -> jobAdvertsRaisedBy(viewerId));
-        collect(result, "raisedByYou.salaryRecommendations", out, () -> salaryRecommendationsRaisedBy(viewerId));
+        collect(result, "raisedByYou.salaryRecommendations", out,
+                () -> salaryRecommendationsRaisedBy(viewerIds(viewerId, viewer)));
+        collect(result, "raisedByYou.offers", out, () -> offersRaisedBy(viewerId));
 
         out.removeIf(item -> inQueue.contains(item.getKind() + "#" + item.getId()));
         // The viewer raised all of these; saying so on every row adds nothing.
@@ -200,15 +208,48 @@ public class PendingApprovalsService {
         return out;
     }
 
-    private List<PendingApproval> salaryRecommendationsRaisedBy(String viewerId) {
+    /**
+     * Every id the viewer may be recorded under. Salary recommendations store the sign-in name
+     * ({@code Authentication.getName()}); every other source stores the user id.
+     */
+    static java.util.Set<String> viewerIds(String viewerId, Authentication viewer) {
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        ids.add(viewerId);
+        if (viewer.getName() != null && !viewer.getName().isBlank()) ids.add(viewer.getName());
+        return ids;
+    }
+
+    private List<PendingApproval> offersRaisedBy(String viewerId) {
+        List<PendingApproval> out = new ArrayList<>();
+        for (Offer offer : offerRepository.findByStatus(OfferStatus.PENDING_APPROVAL)) {
+            if (!viewerId.equals(offer.getCreatedBy())) continue;
+            PendingApproval item = offerPendingApproval(offer);
+            item.setAssignment(PendingApproval.Assignment.UNCONFIRMED);
+            item.setWaitingOn("offer approval");
+            out.add(item);
+        }
+        return out;
+    }
+
+    private List<PendingApproval> salaryRecommendationsRaisedBy(java.util.Set<String> viewerIds) {
         List<PendingApproval> out = new ArrayList<>();
         for (PendingApproval item : salaryRecommendations()) {
-            if (viewerId.equals(item.getRaisedBy())) {
+            if (item.getRaisedBy() != null && viewerIds.contains(item.getRaisedBy())) {
                 item.setWaitingOn("HR or executive approval");
                 out.add(item);
             }
         }
         return out;
+    }
+
+    /**
+     * Whether anything can land in this viewer's queue. Recruiters raise and never decide, whatever
+     * level their record carries: no approve endpoint admits them. A Hiring Manager decides only
+     * offers, and only once an administrator has given them an approval level.
+     */
+    private static boolean isApprover(Authentication viewer, int approvalLevel) {
+        return anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER", "ROLE_EXECUTIVE")
+                || (approvalLevel > 0 && hasRole(viewer, "ROLE_HIRING_MANAGER"));
     }
 
     /** HR Managers decide the HR stage, Executives the executive stage, Admins either. */
@@ -295,20 +336,7 @@ public class PendingApprovalsService {
     }
 
     private String displayName(String raiser) {
-        boolean looksLikeId = raiser.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
-        if (userRepository == null) return looksLikeId ? null : raiser;
-        try {
-            return userRepository.findById(raiser)
-                    .map(user -> {
-                        String full = ((user.getFirstName() == null ? "" : user.getFirstName()) + " "
-                                + (user.getLastName() == null ? "" : user.getLastName())).trim();
-                        return full.isEmpty() ? user.getEmail() : full;
-                    })
-                    .orElse(looksLikeId ? null : raiser);
-        } catch (RuntimeException e) {
-            logger.warn("Pending approvals: could not name raiser {}", raiser, e);
-            return looksLikeId ? null : raiser;
-        }
+        return new PersonNames(userRepository).of(raiser);
     }
 
     private static boolean hasRole(Authentication viewer, String authority) {
@@ -359,18 +387,7 @@ public class PendingApprovalsService {
     private List<PendingApproval> offers(int userApprovalLevel) {
         List<PendingApproval> out = new ArrayList<>();
         for (Offer offer : offerRepository.findOffersRequiringApproval(userApprovalLevel)) {
-            PendingApproval item = new PendingApproval();
-            item.setId(offer.getId());
-            item.setKind(PendingApproval.Kind.OFFER);
-            item.setTitle(offer.getJobTitle());
-            // The candidate's name lives on the linked application, not on the offer. Read it if
-            // the association is loaded and fall back to the offer number rather than fetching —
-            // this aggregate must not turn one query per source into one query per row.
-            item.setSubtitle(candidateNameOrReference(offer));
-            item.setWaitingSince(offer.getCreatedAt());
-            item.setStage("PENDING_APPROVAL");
-            item.setStakeAmount(offer.getTotalCompensation());
-            item.setStakeLabel("total compensation");
+            PendingApproval item = offerPendingApproval(offer);
             // The source filtered by this user's approval level, so this one really is theirs.
             item.setAssignment(PendingApproval.Assignment.YOURS);
             out.add(item);
@@ -378,12 +395,28 @@ public class PendingApprovalsService {
         return out;
     }
 
+    private PendingApproval offerPendingApproval(Offer offer) {
+        PendingApproval item = new PendingApproval();
+        item.setId(offer.getId());
+        item.setKind(PendingApproval.Kind.OFFER);
+        item.setTitle(offer.getJobTitle());
+        // The candidate's name lives on the linked application, not on the offer. Read it if
+        // the association is loaded and fall back to the offer number rather than fetching —
+        // this aggregate must not turn one query per source into one query per row.
+        item.setSubtitle(candidateNameOrReference(offer));
+        item.setWaitingSince(offer.getCreatedAt());
+        item.setStage("PENDING_APPROVAL");
+        item.setStakeAmount(offer.getTotalCompensation());
+        item.setStakeLabel("total compensation");
+        return item;
+    }
+
     /**
      * The candidate an offer is for, if the application is already loaded, otherwise the offer
      * number. Never triggers a fetch: an approval queue that costs one extra read per row is the
      * defect this endpoint exists to avoid.
      */
-    private String candidateNameOrReference(Offer offer) {
+    static String candidateNameOrReference(Offer offer) {
         try {
             if (offer.getApplication() != null && offer.getApplication().getCandidateName() != null) {
                 return offer.getApplication().getCandidateName();

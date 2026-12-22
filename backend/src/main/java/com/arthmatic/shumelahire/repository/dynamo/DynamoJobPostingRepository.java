@@ -466,6 +466,10 @@ public class DynamoJobPostingRepository extends DynamoRepository<JobPostingItem,
         jp.setSubmittedBy(item.getSubmittedBy());
         jp.setRequestedChannels(item.getRequestedChannels());
         jp.setRejectionReason(item.getRejectionReason());
+        jp.setRejectedBy(item.getRejectedBy());
+        if (item.getRejectedAt() != null) {
+            jp.setRejectedAt(TimestampUtils.parseTimestamp(item.getRejectedAt()));
+        }
         jp.setInternalNotes(item.getInternalNotes());
         jp.setExternalJobBoards(item.getExternalJobBoards());
         jp.setRequiredCheckTypes(item.getRequiredCheckTypes());
@@ -610,6 +614,10 @@ public class DynamoJobPostingRepository extends DynamoRepository<JobPostingItem,
         item.setSubmittedBy(entity.getSubmittedBy());
         item.setRequestedChannels(entity.getRequestedChannels());
         item.setRejectionReason(entity.getRejectionReason());
+        item.setRejectedBy(entity.getRejectedBy());
+        if (entity.getRejectedAt() != null) {
+            item.setRejectedAt(entity.getRejectedAt().format(ISO_FMT));
+        }
         item.setInternalNotes(entity.getInternalNotes());
         item.setExternalJobBoards(entity.getExternalJobBoards());
         item.setRequiredCheckTypes(entity.getRequiredCheckTypes());

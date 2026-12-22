@@ -1,5 +1,6 @@
 package com.arthmatic.shumelahire.controller;
 
+import com.arthmatic.shumelahire.approval.ApprovalHistoryService;
 import com.arthmatic.shumelahire.approval.PendingApprovalsResult;
 import com.arthmatic.shumelahire.approval.PendingApprovalsService;
 import com.arthmatic.shumelahire.dto.ErrorResponse;
@@ -27,9 +28,31 @@ public class PendingApprovalsController {
     private static final Logger logger = LoggerFactory.getLogger(PendingApprovalsController.class);
 
     private final PendingApprovalsService pendingApprovalsService;
+    private final ApprovalHistoryService approvalHistoryService;
 
-    public PendingApprovalsController(PendingApprovalsService pendingApprovalsService) {
+    public PendingApprovalsController(PendingApprovalsService pendingApprovalsService,
+                                      ApprovalHistoryService approvalHistoryService) {
         this.pendingApprovalsService = pendingApprovalsService;
+        this.approvalHistoryService = approvalHistoryService;
+    }
+
+    /**
+     * What the caller decided, and what they raised that others decided, newest first.
+     * GET /api/approvals/history
+     *
+     * <p>Only the caller's own: there is no parameter naming anybody else. Separate from
+     * {@code /pending} so a slow or failed history never holds up the queue.
+     */
+    @GetMapping("/history")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    public ResponseEntity<?> history(Authentication viewer) {
+        try {
+            return ResponseEntity.ok(approvalHistoryService.historyFor(viewer));
+        } catch (Exception e) {
+            logger.error("Error assembling approval history", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ErrorResponse("Internal server error"));
+        }
     }
 
     /**
