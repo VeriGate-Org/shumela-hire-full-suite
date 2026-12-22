@@ -4,6 +4,8 @@ import com.arthmatic.shumelahire.entity.Interview;
 import com.arthmatic.shumelahire.entity.InterviewStatus;
 import com.arthmatic.shumelahire.entity.InterviewType;
 import com.arthmatic.shumelahire.entity.ApplicationStatus;
+import com.arthmatic.shumelahire.entity.PipelineStage;
+import com.arthmatic.shumelahire.entity.PipelineTransition;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
@@ -89,6 +91,43 @@ class PerformanceAnalyticsServiceTest {
         // Then
         assertThat(metrics).isNotNull();
         assertThat(metrics).hasSize(4);
+    }
+
+    private PipelineTransition transition(PipelineStage fromStage, long hours) {
+        PipelineTransition t = new PipelineTransition();
+        t.setFromStage(fromStage);
+        t.setDurationInPreviousStageHours(hours);
+        return t;
+    }
+
+    @Test
+    void identifyProcessBottlenecks_WithNoTransitionData_ReturnsEmptyHonestly() {
+        // Register #67: no fabricated findings when there is nothing real to report.
+        when(applicationRepository.findTransitionsByDateRange(any(), any())).thenReturn(Collections.emptyList());
+
+        Map<String, Object> efficiency = performanceAnalyticsService.getRecruitmentEfficiencyMetrics();
+
+        assertThat((List<?>) efficiency.get("bottlenecks")).isEmpty();
+    }
+
+    @Test
+    void identifyProcessBottlenecks_RanksRealStagesByAverageDurationDescending() {
+        when(applicationRepository.findTransitionsByDateRange(any(), any())).thenReturn(List.of(
+                transition(PipelineStage.INITIAL_SCREENING, 24),   // 1 day
+                transition(PipelineStage.INITIAL_SCREENING, 48),   // 2 days -> avg 1.5 days
+                transition(PipelineStage.FIRST_INTERVIEW, 240)     // 10 days -> the real outlier
+        ));
+
+        Map<String, Object> efficiency = performanceAnalyticsService.getRecruitmentEfficiencyMetrics();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> bottlenecks = (List<Map<String, Object>>) efficiency.get("bottlenecks");
+
+        assertThat(bottlenecks).hasSize(2);
+        assertThat(bottlenecks.get(0).get("stage")).isEqualTo(PipelineStage.FIRST_INTERVIEW.getDisplayName());
+        assertThat(bottlenecks.get(0).get("averageDays")).isEqualTo(10.0);
+        assertThat(bottlenecks.get(0).get("impact")).isEqualTo("High");
+        assertThat(bottlenecks.get(1).get("stage")).isEqualTo(PipelineStage.INITIAL_SCREENING.getDisplayName());
+        assertThat(bottlenecks.get(1).get("averageDays")).isEqualTo(1.5);
     }
 
     @Test

@@ -11,6 +11,8 @@ import com.arthmatic.shumelahire.entity.ApplicationStatus;
 import com.arthmatic.shumelahire.entity.Interview;
 import com.arthmatic.shumelahire.entity.InterviewStatus;
 import com.arthmatic.shumelahire.entity.InterviewType;
+import com.arthmatic.shumelahire.entity.PipelineStage;
+import com.arthmatic.shumelahire.entity.PipelineTransition;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
@@ -585,32 +587,52 @@ public class PerformanceAnalyticsService {
         return trends;
     }
 
+    /**
+     * Register #67: this used to return three fixed records regardless of tenant data — every
+     * Executive Summary asserted the same "findings" no matter what was really happening in the
+     * pipeline. Now computed from real {@link PipelineTransition} rows: the average real time
+     * spent in each stage before moving on, ranked worst-first. A stage running more than 50%
+     * over the dataset's own mean is flagged "High" (a real statistical outlier, not an arbitrary
+     * threshold); everything else reported is "Medium". Capped at the five worst stages.
+     * <p>
+     * Returns an empty list honestly when there isn't yet real duration data to analyse — the
+     * pipeline-transition write path (register #63) only started recording durations from
+     * 20 Dec 2026, so a tenant with no history since then has nothing real to report, and should
+     * see that rather than a fabricated one.
+     */
     private List<Map<String, Object>> identifyProcessBottlenecks() {
-        List<Map<String, Object>> bottlenecks = new ArrayList<>();
-        
-        // Analyze stage durations to identify bottlenecks
-        Map<String, Object> screening = new HashMap<>();
-        screening.put("stage", "Application Screening");
-        screening.put("averageDays", 3.2);
-        screening.put("bottleneckScore", 7.5);
-        screening.put("impact", "High");
-        bottlenecks.add(screening);
-        
-        Map<String, Object> interview = new HashMap<>();
-        interview.put("stage", "Interview Scheduling");
-        interview.put("averageDays", 5.8);
-        interview.put("bottleneckScore", 8.2);
-        interview.put("impact", "High");
-        bottlenecks.add(interview);
-        
-        Map<String, Object> decision = new HashMap<>();
-        decision.put("stage", "Final Decision");
-        decision.put("averageDays", 2.1);
-        decision.put("bottleneckScore", 4.3);
-        decision.put("impact", "Medium");
-        bottlenecks.add(decision);
-        
-        return bottlenecks;
+        List<PipelineTransition> transitions = applicationRepository.findTransitionsByDateRange(
+                LocalDateTime.now().minusYears(5), LocalDateTime.now());
+
+        Map<PipelineStage, List<Long>> hoursByStage = transitions.stream()
+                .filter(t -> t.getFromStage() != null && t.getDurationInPreviousStageHours() != null)
+                .collect(Collectors.groupingBy(PipelineTransition::getFromStage,
+                        Collectors.mapping(PipelineTransition::getDurationInPreviousStageHours, Collectors.toList())));
+
+        if (hoursByStage.isEmpty()) {
+            return List.of();
+        }
+
+        Map<PipelineStage, Double> avgDaysByStage = hoursByStage.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey,
+                        e -> e.getValue().stream().mapToLong(Long::longValue).average().orElse(0) / 24.0));
+
+        double meanAcrossStages = avgDaysByStage.values().stream()
+                .mapToDouble(Double::doubleValue).average().orElse(0);
+
+        return avgDaysByStage.entrySet().stream()
+                .sorted(Map.Entry.<PipelineStage, Double>comparingByValue().reversed())
+                .limit(5)
+                .map(e -> {
+                    double avgDays = Math.round(e.getValue() * 10.0) / 10.0;
+                    Map<String, Object> row = new HashMap<>();
+                    row.put("stage", e.getKey().getDisplayName());
+                    row.put("averageDays", avgDays);
+                    row.put("bottleneckScore", avgDays);
+                    row.put("impact", avgDays > meanAcrossStages * 1.5 ? "High" : "Medium");
+                    return row;
+                })
+                .collect(Collectors.toList());
     }
 
     private Map<String, Object> calculateStageDurations() {
