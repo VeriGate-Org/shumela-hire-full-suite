@@ -125,7 +125,7 @@ public class ESignatureController {
     // ==================== Employee Document E-Signature ====================
 
     @PostMapping("/documents/{documentId}/send")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<?> sendDocumentForSignature(
             @PathVariable String documentId,
             @RequestBody Map<String, String> request) {
@@ -168,7 +168,7 @@ public class ESignatureController {
     }
 
     @GetMapping("/documents/{documentId}/status")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<?> getDocumentSignatureStatus(@PathVariable String documentId) {
         EmployeeDocument document = employeeDocumentRepository.findById(documentId)
             .orElseThrow(() -> new RuntimeException("Document not found: " + documentId));
@@ -186,7 +186,7 @@ public class ESignatureController {
     }
 
     @GetMapping("/documents/{documentId}/signed-document")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<?> getSignedEmployeeDocument(@PathVariable String documentId) {
         EmployeeDocument document = employeeDocumentRepository.findById(documentId)
             .orElseThrow(() -> new RuntimeException("Document not found: " + documentId));

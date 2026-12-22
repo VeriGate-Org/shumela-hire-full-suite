@@ -66,7 +66,7 @@ class HrAdministratorAuthorisationTest {
             // Onboarding, for new starters.
             "OnboardingController.createEmployee", "OnboardingController.createChecklist",
             "OnboardingController.createTemplate", "OnboardingController.updateTemplate",
-            "OnboardingController.deleteTemplate",
+            "OnboardingController.deleteTemplate", "OnboardingController.updateChecklistItem",
             // A POST only because it takes a list of ids; it changes nothing.
             "ApplicationController.bulkDownloadApplicationDocuments");
 

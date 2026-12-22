@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { navigationRegistry } from '@/config/navigationRegistry';
+import { getHiddenSectionsForRole, navigationRegistry } from '@/config/navigationRegistry';
 import { ADMIN_AREAS } from '@/components/admin/console';
 import { rolePermissions } from '@/config/permissions';
 import type { UserRole } from '@/contexts/AuthContext';
@@ -74,6 +74,19 @@ describe('Authorization alignment', () => {
     expectNavRoles('reference-check-questions', ['ADMIN', 'HR_MANAGER']);
   });
 
+  it('offers an Employee internal jobs, their own applications and nothing else', () => {
+    const hidden = getHiddenSectionsForRole('EMPLOYEE');
+    const offered = navigationRegistry
+      .filter((entry) => !hidden.includes(entry.section))
+      .filter((entry) => entry.requiredPermissions.every((p) => rolePermissions.EMPLOYEE.includes(p)))
+      .filter((entry) => !entry.allowedRoles || entry.allowedRoles.includes('EMPLOYEE'))
+      .map((entry) => entry.id);
+
+    expect(offered.sort()).toEqual([
+      'dashboard', 'employee-internal-jobs', 'my-applications', 'interview-schedule', 'my-offers', 'my-profile', 'help',
+    ].sort());
+  });
+
   it('offers an HR Administrator exactly the screens for coordinating recruitment and onboarding', () => {
     const offered = navigationRegistry
       .filter((entry) => entry.requiredPermissions.every((p) => rolePermissions.HR_ADMINISTRATOR.includes(p)))
@@ -97,8 +110,8 @@ describe('Authorization alignment', () => {
   });
 
   it('aligns new HR module nav entries with correct roles', () => {
-    expectNavRoles('leave', ['ADMIN', 'HR_MANAGER', 'LINE_MANAGER', 'EMPLOYEE']);
-    expectNavRoles('time-attendance', ['ADMIN', 'HR_MANAGER', 'LINE_MANAGER', 'EMPLOYEE']);
+    expectNavRoles('leave', ['ADMIN', 'HR_MANAGER', 'LINE_MANAGER']);
+    expectNavRoles('time-attendance', ['ADMIN', 'HR_MANAGER', 'LINE_MANAGER']);
     expectNavRoles('shift-scheduling', ['ADMIN', 'HR_MANAGER', 'LINE_MANAGER']);
     expectNavRoles('employee-self-service', ['ADMIN', 'HR_MANAGER', 'LINE_MANAGER', 'EMPLOYEE', 'APPLICANT']);
     expectNavRoles('training', ['ADMIN', 'HR_MANAGER', 'LINE_MANAGER', 'EXECUTIVE']);

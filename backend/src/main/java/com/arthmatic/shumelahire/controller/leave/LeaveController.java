@@ -21,7 +21,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/leave")
 @FeatureGate("LEAVE_MANAGEMENT")
-@PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER','EMPLOYEE')")
+@PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER')")
 public class LeaveController {
 
     private static final Logger logger = LoggerFactory.getLogger(LeaveController.class);

@@ -129,7 +129,6 @@ export default function PerformanceDashboard() {
         <div className="lg:col-span-2">
           <CycleManagement
             tenantId={tenantId}
-            userId={userId}
             onCycleSelect={handleCycleSelect}
             canManage={canManagePerformance}
           />

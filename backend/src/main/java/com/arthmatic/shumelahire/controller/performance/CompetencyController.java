@@ -15,7 +15,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/competencies")
 @FeatureGate("COMPETENCY_MAPPING")
-@PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','EMPLOYEE')")
+@PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER')")
 public class CompetencyController {
 
     @Autowired

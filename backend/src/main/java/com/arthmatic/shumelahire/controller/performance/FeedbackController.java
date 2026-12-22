@@ -15,7 +15,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/performance/feedback")
 @FeatureGate("PERFORMANCE_360_FEEDBACK")
-@PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','EMPLOYEE')")
+@PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER')")
 public class FeedbackController {
 
     @Autowired

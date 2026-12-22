@@ -105,14 +105,10 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'view_dashboard', 'view_interviews', 'view_internal_jobs',
   ],
   EMPLOYEE: [
+    // Views and applies for internal jobs, and follows those applications through. No HR
+    // self-service. Interviewing is the Interviewer role's job, not this one's.
     'view_dashboard', 'view_internal_jobs', 'view_own_profile',
-    // Self-service access (employees use /employee/* pages, not admin pages)
-    'manage_leave', 'view_attendance', 'manage_documents', 'view_company_documents',
-    'feed:view', 'feed:post',
-    // Same job-search self-service Applicants get — Browse Jobs, My
-    // Applications, Interview Schedule, My Offers — since an Employee can
-    // apply for internal or external roles just like an Applicant can.
-    'browse_jobs', 'manage_own_applications', 'view_own_interviews', 'view_own_offers',
+    'manage_own_applications', 'view_own_interviews', 'view_own_offers',
   ],
   APPLICANT: [
     'browse_jobs', 'manage_own_applications', 'view_own_profile',

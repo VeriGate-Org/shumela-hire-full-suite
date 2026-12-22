@@ -15,6 +15,7 @@ import com.arthmatic.shumelahire.repository.EmployeeSkillDataRepository;
 import com.arthmatic.shumelahire.repository.EmployeeEducationDataRepository;
 import com.arthmatic.shumelahire.service.AuditLogService;
 import com.arthmatic.shumelahire.service.EmployeeDocumentService;
+import com.arthmatic.shumelahire.security.EmployeeAccess;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -35,10 +37,14 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/employee")
 @FeatureGate("EMPLOYEE_SELF_SERVICE")
-@PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER','EMPLOYEE')")
+// Every inherited rule needs an employeeId parameter; an endpoint without one needs its own rule.
+@PreAuthorize("@employeeAccess.maySelfServe(authentication, #employeeId)")
 public class EmployeeSelfServiceController {
 
     private static final Logger logger = LoggerFactory.getLogger(EmployeeSelfServiceController.class);
+
+    @Autowired
+    private EmployeeAccess employeeAccess;
 
     @Autowired
     private EmployeeDataRepository employeeRepository;
@@ -208,6 +214,7 @@ public class EmployeeSelfServiceController {
                                          @RequestBody EmployeeSkill request) {
         try {
             EmployeeSkill skill = skillRepository.findById(id)
+                    .filter(found -> employeeId.equals(found.getEmployeeId()))
                     .orElseThrow(() -> new IllegalArgumentException("Skill not found: " + id));
             if (request.getSkillName() != null) skill.setSkillName(request.getSkillName());
             if (request.getProficiencyLevel() != null) skill.setProficiencyLevel(request.getProficiencyLevel());
@@ -221,7 +228,15 @@ public class EmployeeSelfServiceController {
     }
 
     @DeleteMapping("/skills/{id}")
-    public ResponseEntity<?> deleteSkill(@PathVariable String id) {
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER')")
+    public ResponseEntity<?> deleteSkill(@PathVariable String id, Authentication authentication) {
+        boolean allowed = skillRepository.findById(id)
+                .map(EmployeeSkill::getEmployeeId)
+                .filter(owner -> employeeAccess.maySelfServe(authentication, owner))
+                .isPresent();
+        if (!allowed) {
+            return ResponseEntity.notFound().build();
+        }
         skillRepository.deleteById(id);
         return ResponseEntity.noContent().build();
     }
@@ -254,6 +269,7 @@ public class EmployeeSelfServiceController {
                                              @RequestBody EmployeeEducation request) {
         try {
             EmployeeEducation education = educationRepository.findById(id)
+                    .filter(found -> employeeId.equals(found.getEmployeeId()))
                     .orElseThrow(() -> new IllegalArgumentException("Education not found: " + id));
             if (request.getInstitution() != null) education.setInstitution(request.getInstitution());
             if (request.getQualification() != null) education.setQualification(request.getQualification());
@@ -269,7 +285,15 @@ public class EmployeeSelfServiceController {
     }
 
     @DeleteMapping("/education/{id}")
-    public ResponseEntity<?> deleteEducation(@PathVariable String id) {
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER')")
+    public ResponseEntity<?> deleteEducation(@PathVariable String id, Authentication authentication) {
+        boolean allowed = educationRepository.findById(id)
+                .map(EmployeeEducation::getEmployeeId)
+                .filter(owner -> employeeAccess.maySelfServe(authentication, owner))
+                .isPresent();
+        if (!allowed) {
+            return ResponseEntity.notFound().build();
+        }
         educationRepository.deleteById(id);
         return ResponseEntity.noContent().build();
     }
@@ -320,6 +344,7 @@ public class EmployeeSelfServiceController {
     // ---- Document Type Configs ----
 
     @GetMapping("/document-types")
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER')")
     public ResponseEntity<List<EmployeeDocumentTypeConfig>> getDocumentTypes() {
         return ResponseEntity.ok(documentTypeConfigRepository.findActive());
     }

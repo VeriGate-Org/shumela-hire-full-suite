@@ -165,7 +165,7 @@ export const onboardingService = {
     return await response.json();
   },
 
-  async updateChecklistItem(checklistId: string, itemId: string, data: { status?: string; completedBy?: string; notes?: string }): Promise<OnboardingChecklist> {
+  async updateChecklistItem(checklistId: string, itemId: string, data: { status?: string; notes?: string }): Promise<OnboardingChecklist> {
     const response = await apiFetch(`/api/onboarding/checklists/${checklistId}/items/${itemId}`, {
       method: 'PUT',
       body: JSON.stringify(data),

@@ -7,12 +7,11 @@ import { apiFetch } from '@/lib/api-fetch';
 
 interface CycleManagementProps {
   tenantId: string;
-  userId: string;
   onCycleSelect?: (cycle: PerformanceCycle) => void;
   canManage?: boolean;
 }
 
-export default function CycleManagement({ tenantId, userId, onCycleSelect, canManage = false }: CycleManagementProps) {
+export default function CycleManagement({ tenantId, onCycleSelect, canManage = false }: CycleManagementProps) {
   const [cycles, setCycles] = useState<PerformanceCycle[]>([]);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -57,9 +56,6 @@ export default function CycleManagement({ tenantId, userId, onCycleSelect, canMa
     try {
       const response = await apiFetch('/api/performance/cycles', {
         method: 'POST',
-        headers: {
-          'X-User-Id': userId,
-        },
         body: JSON.stringify(newCycle)
       });
       

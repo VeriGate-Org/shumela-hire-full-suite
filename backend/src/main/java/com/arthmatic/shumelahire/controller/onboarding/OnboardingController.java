@@ -5,6 +5,7 @@ import com.arthmatic.shumelahire.entity.onboarding.*;
 import com.arthmatic.shumelahire.repository.OnboardingTemplateDataRepository;
 import com.arthmatic.shumelahire.repository.OnboardingChecklistDataRepository;
 import com.arthmatic.shumelahire.dto.employee.ApplicantToEmployeeRequest;
+import com.arthmatic.shumelahire.security.ActorResolver;
 import com.arthmatic.shumelahire.service.AuditLogService;
 import com.arthmatic.shumelahire.service.NewStarterService;
 import org.slf4j.Logger;
@@ -40,6 +41,9 @@ public class OnboardingController {
 
     @Autowired
     private NewStarterService newStarterService;
+
+    @Autowired
+    private ActorResolver actorResolver;
 
     // ---- New starters ----
 
@@ -132,11 +136,13 @@ public class OnboardingController {
     }
 
     @GetMapping("/checklists/employee/{employeeId}")
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER','HR_ADMINISTRATOR')")
     public ResponseEntity<?> getChecklistsByEmployee(@PathVariable String employeeId) {
         return ResponseEntity.ok(checklistRepository.findByEmployeeId(employeeId));
     }
 
     @GetMapping("/checklists/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER','HR_ADMINISTRATOR')")
     public ResponseEntity<?> getChecklist(@PathVariable String id) {
         return checklistRepository.findById(id)
                 .map(ResponseEntity::ok)
@@ -205,7 +211,9 @@ public class OnboardingController {
     }
 
     @PutMapping("/checklists/{checklistId}/items/{itemId}")
-    public ResponseEntity<?> updateChecklistItem(@PathVariable String checklistId,
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER','HR_ADMINISTRATOR')")
+    public ResponseEntity<?> updateChecklistItem(Authentication authentication,
+                                                  @PathVariable String checklistId,
                                                   @PathVariable String itemId,
                                                   @RequestBody Map<String, Object> request) {
         try {
@@ -220,7 +228,7 @@ public class OnboardingController {
                             item.setStatus(status);
                             if ("COMPLETED".equals(status)) {
                                 item.setCompletedAt(LocalDateTime.now());
-                                item.setCompletedBy((String) request.get("completedBy"));
+                                item.setCompletedBy(actorResolver.userName(authentication));
                             }
                         }
                         if (request.containsKey("notes")) {
@@ -246,6 +254,7 @@ public class OnboardingController {
     }
 
     @GetMapping("/checklists/{id}/progress")
+    @PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER','HR_ADMINISTRATOR')")
     public ResponseEntity<?> getProgress(@PathVariable String id) {
         return checklistRepository.findById(id)
                 .map(c -> ResponseEntity.ok(Map.of(

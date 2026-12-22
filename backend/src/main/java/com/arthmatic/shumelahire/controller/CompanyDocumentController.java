@@ -19,6 +19,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/company-documents")
+@PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER')")
 @FeatureGate("COMPANY_DOCUMENTS")
 public class CompanyDocumentController {
 
