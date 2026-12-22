@@ -1,5 +1,6 @@
 package com.arthmatic.shumelahire.controller;
 
+import com.arthmatic.shumelahire.dto.AssignedInterviewResponse;
 import com.arthmatic.shumelahire.dto.InterviewSummaryResponse;
 import com.arthmatic.shumelahire.entity.*;
 import com.arthmatic.shumelahire.service.InterviewService;
@@ -19,6 +20,7 @@ import jakarta.validation.constraints.NotBlank;
 import org.springframework.validation.annotation.Validated;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 
 @Validated
@@ -368,6 +370,20 @@ public class InterviewController {
             return ResponseEntity.ok(List.of());
         }
         return ResponseEntity.ok(interviewService.getMyUpcomingInterviews(hiringManagerId, days));
+    }
+
+    /**
+     * The interviews the signed-in person conducts, as lead or on the panel, and whether they still
+     * owe feedback. The caller is read from the token, so it cannot be pointed at anyone else. The
+     * URL rule for this path leaves out HR Administrators, who do not conduct interviews.
+     */
+    @GetMapping("/assigned")
+    public ResponseEntity<List<AssignedInterviewResponse>> getAssignedInterviews(Authentication authentication) {
+        return ResponseEntity.ok(actorResolver.user(authentication)
+                .map(user -> interviewService.getAssignedInterviews(user.getId(),
+                        (Objects.toString(user.getFirstName(), "") + " "
+                                + Objects.toString(user.getLastName(), "")).trim()))
+                .orElse(List.of()));
     }
 
     // Get overdue interviews

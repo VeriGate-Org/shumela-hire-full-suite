@@ -20,29 +20,10 @@ import type { ShortlistScore } from '@/types/shortlisting';
 import { shortlistingService } from '@/services/shortlistingService';
 import { useToast } from '@/components/Toast';
 import Modal from '@/components/Modal';
-
-interface HiringManagerDashboardProps {
-  /** The role being viewed, as the switcher names it. */
-  roleLabel?: string;
-  /** Handed down by the page, because this component owns the band. */
-  actions?: React.ReactNode;
-  selectedTimeframe: string;
-  onTimeframeChange: (timeframe: string) => void;
-}
-
-/**
- * The six "hiring performance indicators" that used to live here are gone, and so is the
- * MetricItem shape behind them.
- *
- * <p>They were hardcoded zeros — time to fill, offer acceptance, interview-to-hire, quality of
- * hire, pipeline velocity, interview satisfaction — each carrying an invented target (30 days,
- * 85%, 3, 80%, 15, 4.5) that PerformanceMetrics drew a progress bar against. They were meant to be
- * replaced by /api/analytics/dashboard, which cannot supply them: see hiringSignals.ts for why the
- * KPI feed is empty by construction. Two of the six have no backend measure under any name.
- *
- * <p>PerformanceMetrics and RealTimeMetrics are still used by the Admin and HR dashboards, so the
- * components stay; only this screen's use of them goes.
- */
+import { ListCard, candidateNameOf, whenLabel } from '../desk';
+import type { RoleDashboardViewProps } from '../desk';
+import { useApprovals } from '../useApprovals';
+import { getInterviewTypeLabel } from '@/utils/enumLabels';
 
 interface PipelineCandidate {
   id: string;
@@ -87,6 +68,8 @@ const stageMapping: Record<string, { name: string; color: string; order: number 
   OFFER_ACCEPTED: { name: 'Hired', color: 'var(--success)', order: 5 },
 };
 
+const CLOSED = new Set(['REJECTED', 'WITHDRAWN', 'OFFER_DECLINED']);
+
 function getInitials(name: string): string {
   return name
     .split(' ')
@@ -122,6 +105,7 @@ function transformApplicationsToPipeline(applications: any[]): PipelineStage[] {
   ['applied', 'screening', 'interview', 'checks', 'offer', 'hired'].forEach((id) => stageMap.set(id, []));
 
   applications.forEach((app: any) => {
+    const name = candidateNameOf(app);
     const status = (app.status || 'SUBMITTED').toUpperCase();
     const stageInfo = stageMapping[status];
     if (!stageInfo) {
@@ -135,10 +119,10 @@ function transformApplicationsToPipeline(applications: any[]): PipelineStage[] {
 
     stageMap.get(stageId)?.push({
       id: app.id?.toString() || '',
-      name: app.candidateName || app.name || '',
+      name,
       email: app.candidateEmail || app.email || '',
       position: app.jobTitle || app.position || '',
-      avatar: getInitials(app.candidateName || app.name || ''),
+      avatar: getInitials(name),
       score: app.score ?? 0,
       appliedDate: app.submittedAt || app.appliedDate || '',
       source: app.source || '',
@@ -156,10 +140,8 @@ function transformApplicationsToPipeline(applications: any[]): PipelineStage[] {
   ];
 }
 
-// selectedTimeframe is still in the props so RoleDashboard's call site is unchanged, but it is
-// deliberately unused: /api/analytics/dashboard accepts only department and date, so passing it
-// re-fetched identical data. Making it real is a backend change with its own gate.
-export default function HiringManagerDashboard({ actions, roleLabel }: HiringManagerDashboardProps) {
+export default function HiringManagerDashboard({ actions, roleLabel }: RoleDashboardViewProps) {
+  const { raised } = useApprovals();
   const router = useRouter();
   const { toast } = useToast();
   const [isMounted, setIsMounted] = useState(false);
@@ -215,10 +197,14 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
       try {
         const data = await applicationsResult.value.json();
         const items = Array.isArray(data) ? data : [];
-        const stages = transformApplicationsToPipeline(items);
+        // Rejected, withdrawn and declined candidates are no longer in play, so they are neither
+        // drawn nor counted.
+        const inPlay = items.filter((app) => !CLOSED.has(String(app.status ?? '').toUpperCase()));
+        const stages = transformApplicationsToPipeline(inPlay);
         setPipelineStages(stages);
-        setApplications(items);
-        setTotalApplications(items.length);
+        // The derived signals read applicantName, which this endpoint does not send.
+        setApplications(items.map((app) => ({ ...app, applicantName: candidateNameOf(app) })));
+        setTotalApplications(inPlay.length);
       } catch {
         // Keep empty pipeline on parse error
       }
@@ -241,6 +227,7 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
       try {
         const data = await interviewsResult.value.json();
         const items = Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [];
+        items.sort((a: any, b: any) => String(a.scheduledAt ?? '').localeCompare(String(b.scheduledAt ?? '')));
         setUpcomingInterviews(items);
       } catch {
         // Keep empty on parse error
@@ -272,29 +259,8 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
     fetchData();
   }, [fetchData]);
 
-  const handleCandidateMove = async (candidateId: string, _fromStage: string, toStage: string) => {
-    const stageToStatus: Record<string, string> = {
-      applied: 'SUBMITTED',
-      screening: 'SCREENING',
-      interview: 'INTERVIEW_SCHEDULED',
-      offer: 'OFFERED',
-      hired: 'HIRED',
-    };
-    const newStatus = stageToStatus[toStage];
-    if (!newStatus) return;
-    try {
-      await apiFetch(`/api/applications/${candidateId}/status`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus }),
-      });
-    } catch {
-      // Pipeline component already updates local state optimistically
-    }
-  };
-
   const handleCandidateClick = (candidate: any) => {
-    router.push(`/applications?search=${encodeURIComponent(candidate.name)}`);
+    router.push(`/applications/${candidate.id}`);
   };
 
   const handleApproveShortlist = async (score: ShortlistScore) => {
@@ -496,10 +462,9 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
       {/* Candidate Pipeline — Full Width */}
       <CandidatePipeline
         stages={pipelineStages}
-        onCandidateMove={handleCandidateMove}
         onCandidateClick={handleCandidateClick}
         title="Candidate Pipeline"
-        subtitle="Drag to move candidates between stages"
+        subtitle="Select a candidate to open their record. Move candidates on the Pipeline page."
         totalAvailable={totalApplications}
       />
 
@@ -625,20 +590,15 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
         />
       </Modal>
 
-      {/* Where six indicators used to be. Saying nothing would leave the reader assuming this
-          screen has no view on hiring performance; saying why is the difference between a gap and
-          a silence. */}
-      <div className="bg-card border border-dashed border-border rounded-card p-4">
-        <p className="text-[0.8125rem] font-bold text-muted-foreground">
-          Hiring performance indicators are not shown
-        </p>
-        <p className="mt-1 text-[0.8125rem] text-muted-foreground max-w-[76ch]">
-          The backend computes sixteen recruitment measures on every restart but files them under
-          categories the KPI reader does not match, so nothing reaches this page. Six indicators
-          used to be drawn here as zeros against targets nobody set. Rather than estimate them,
-          they are off until the feed is fixed.
-        </p>
-      </div>
+      {/* Requisitions, adverts and offers this person raised that somebody else must decide. */}
+      <ListCard
+        title="Raised by you"
+        note="Waiting on others"
+        rows={raised}
+        empty="Nothing you raised is waiting on someone else."
+        href="/approvals"
+        action="Open approvals"
+      />
 
       {/*
        * Three columns, and Quick actions is one of them.
@@ -735,7 +695,7 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
               icon={BriefcaseIcon}
               title="No open positions"
               description="Nothing is published, so nothing can be applied to."
-              action={{ label: 'Post a job', href: '/job-postings?action=create' }}
+              action={{ label: 'View requisitions', href: '/requisitions' }}
             />
           )}
         </section>
@@ -760,17 +720,15 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
                   <span className="w-1.5 h-1.5 rounded-full bg-cta mt-2 flex-none" />
                   <div className="min-w-0">
                     <p className="text-[0.8125rem] font-semibold text-foreground truncate">
-                      {interview.candidateName || interview.candidate}
+                      {candidateNameOf(interview.application) || 'Candidate name not recorded'}
                     </p>
                     <p className="text-xs text-muted-foreground truncate">
-                      {interview.jobTitle || interview.position}
+                      {interview.application?.jobTitle || interview.application?.jobPosting?.title || 'Role not recorded'}
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {interview.scheduledAt
-                        ? new Date(interview.scheduledAt).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })
-                        : interview.time}
+                      {whenLabel(interview.scheduledAt)}
                       {' · '}
-                      {interview.interviewType || interview.type || 'Interview'}
+                      {interview.type ? getInterviewTypeLabel(interview.type) : 'Interview'}
                     </p>
                   </div>
                 </div>
@@ -793,10 +751,10 @@ export default function HiringManagerDashboard({ actions, roleLabel }: HiringMan
             {/* One primary, three quiet. These were gold, gold, green and orange, and the colour
                 carried no meaning — green did not mean safe, orange did not mean caution. */}
             <button
-              onClick={() => router.push('/job-postings?action=create')}
+              onClick={() => router.push('/requisitions/new')}
               className="rounded-full bg-cta px-4 py-2 text-[0.8125rem] font-semibold text-cta-foreground transition-colors hover:bg-cta-hover"
             >
-              Post a job
+              New requisition
             </button>
             {[
               { label: 'Review applications', href: '/applications' },

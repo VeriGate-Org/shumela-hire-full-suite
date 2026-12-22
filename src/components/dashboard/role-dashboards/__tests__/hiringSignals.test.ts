@@ -163,8 +163,9 @@ describe('the dashboard shows nothing it cannot source', () => {
     expect(source).not.toContain('defaultMetrics');
   });
 
-  it('states the absence instead of leaving a silence', () => {
-    expect(source).toContain('Hiring performance indicators are not shown');
+  it('does not explain the backend to the person using the screen', () => {
+    expect(source).not.toContain('Hiring performance indicators are not shown');
+    expect(source).not.toContain('KPI reader');
   });
 
   it('reads the application count under the name the DTO uses', () => {

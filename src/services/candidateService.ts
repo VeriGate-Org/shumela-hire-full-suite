@@ -169,6 +169,15 @@ export async function getOffersForApplicant(applicantId: string) {
   return result.content || result.data || result || [];
 }
 
+export interface MyDashboardData {
+  /** Newest first. */
+  applications: any[];
+  /** Booked and still to come, soonest first. Null when they could not be read. */
+  upcomingInterviews: any[] | null;
+  /** Null when they could not be read. */
+  offers: any[] | null;
+}
+
 /**
  * Applicant- and Employee-dashboard summary: the caller's own applications
  * plus their scheduled interviews across all of them.
@@ -180,20 +189,24 @@ export async function getOffersForApplicant(applicantId: string) {
  * per-application interviews, via the endpoints actually opened up for
  * APPLICANT/EMPLOYEE.
  */
-export async function getMyDashboardData(email: string): Promise<{ applications: any[]; upcomingInterviews: any[] }> {
+export async function getMyDashboardData(email: string): Promise<MyDashboardData> {
   const applicantId = await getApplicantId(email);
-  if (!applicantId) return { applications: [], upcomingInterviews: [] };
+  if (!applicantId) return { applications: [], upcomingInterviews: [], offers: [] };
 
-  const applications = await getApplications(applicantId).catch(() => []);
+  const [applications, offers] = await Promise.all([
+    getApplications(applicantId) as Promise<any[]>,
+    (getOffersForApplicant(applicantId) as Promise<any[]>).catch(() => null),
+  ]);
+  applications.sort((a, b) => String(b.submittedAt ?? '').localeCompare(String(a.submittedAt ?? '')));
 
-  const interviewLists = await Promise.all(
-    applications.map((app: Record<string, unknown>) =>
-      getInterviewsForApplication(String(app.id)).catch(() => [])
-    )
-  );
-  const upcomingInterviews = interviewLists
-    .flat()
-    .filter((interview: Record<string, unknown>) => interview.status === 'SCHEDULED');
+  const interviews: any[] | null = await Promise.all(
+    applications.map((app) => getInterviewsForApplication(String(app.id)) as Promise<any[]>),
+  ).then((lists) => lists.flat(), () => null);
+  const now = Date.now();
+  const upcomingInterviews = interviews && interviews
+    .filter((i) => (i.status === 'SCHEDULED' || i.status === 'RESCHEDULED')
+      && i.scheduledAt && new Date(i.scheduledAt).getTime() >= now)
+    .sort((a, b) => String(a.scheduledAt).localeCompare(String(b.scheduledAt)));
 
-  return { applications, upcomingInterviews };
+  return { applications, upcomingInterviews, offers };
 }

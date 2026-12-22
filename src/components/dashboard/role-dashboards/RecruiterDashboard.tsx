@@ -3,18 +3,20 @@
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '@/lib/api-fetch';
 import IdentityBand from '@/components/record/IdentityBand';
-import DecisionBar, { PrimaryAction, SecondaryAction } from '@/components/record/DecisionBar';
 import DistributionStrip from '@/components/record/DistributionStrip';
 import {
   RecruiterOverview,
   acceptanceTile,
-  exceptions,
   funnel,
   funnelAvailable,
   isRecruiterOverview,
   FUNNEL_STAGES,
   STAGE_LABELS,
 } from '../overview';
+import { DutyDecisionBar, ListCard, PanelGrid, candidateNameOf } from '../desk';
+import type { Duty, RoleDashboardViewProps } from '../desk';
+import { useApprovals } from '../useApprovals';
+import { getStatusLabel } from '@/utils/enumLabels';
 
 /**
  * What is on a recruiter's desk, on the screen they land on after signing in.
@@ -35,15 +37,6 @@ import {
  * on this screen is either sourced or absent with its reason given.
  */
 
-interface RecruiterDashboardProps {
-  /** The role being viewed, as the switcher names it. */
-  roleLabel?: string;
-  /** Handed down by the page, because this component owns the band. */
-  actions?: React.ReactNode;
-  selectedTimeframe: string;
-  onTimeframeChange: (timeframe: string) => void;
-}
-
 /** A recent application, as the management search returns it. */
 interface RecentApplication {
   id: string;
@@ -63,9 +56,10 @@ function relativeDay(iso?: string): string {
   return `${days} days ago`;
 }
 
-export default function RecruiterDashboard({ actions, roleLabel }: RecruiterDashboardProps) {
+export default function RecruiterDashboard({ actions, roleLabel }: RoleDashboardViewProps) {
   const [overview, setOverview] = useState<RecruiterOverview | null>(null);
-  const [recent, setRecent] = useState<RecentApplication[]>([]);
+  const [recent, setRecent] = useState<RecentApplication[] | null | undefined>(undefined);
+  const { raised } = useApprovals();
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -87,10 +81,10 @@ export default function RecruiterDashboard({ actions, roleLabel }: RecruiterDash
           '/api/applications/manage/search?size=5&sortBy=submittedAt&sortDirection=desc',
         );
         const payload = response.ok ? await response.json() : null;
-        const rows = Array.isArray(payload?.content) ? payload.content : [];
+        const rows = Array.isArray(payload?.content) ? payload.content : null;
         if (!cancelled) setRecent(rows);
       } catch {
-        if (!cancelled) setRecent([]);
+        if (!cancelled) setRecent(null);
       }
 
       if (!cancelled) setLoading(false);
@@ -102,7 +96,14 @@ export default function RecruiterDashboard({ actions, roleLabel }: RecruiterDash
   }, []);
 
   const acceptance = acceptanceTile(overview);
-  const owed = exceptions(overview);
+  // One source answers all four, so it is named once when it fails.
+  const duty = (
+    key: 'advertsPastDeadline' | 'offersLapsed' | 'offersExpiringSoon' | 'interviewsAwaitingFeedback' | 'unscreened',
+    one: string, many: string, action: string, href: string,
+  ): Duty => ({
+    count: overview ? overview[key] : loading ? undefined : null,
+    source: 'your recruitment figures', one, many, action, href,
+  });
   const stages = funnelAvailable(overview) ? funnel(overview, FUNNEL_STAGES) : [];
 
   return (
@@ -132,46 +133,25 @@ export default function RecruiterDashboard({ actions, roleLabel }: RecruiterDash
                     | 'warning'
                     | undefined,
                 },
-                // A rate over too few settled offers is noise wearing a percentage sign. The
-                // threshold is stated rather than the figure being quietly withheld — and it is
-                // never rendered as 0%, which would read as "nobody accepts our offers".
-                {
-                  label: 'Offer acceptance',
-                  value:
-                    acceptance.kind === 'value'
-                      ? `${acceptance.value}%`
-                      : acceptance.reason,
-                },
+                // A rate over too few settled offers is noise wearing a percentage sign, so it is left
+                // out until there are enough. Recruiter Analytics states the threshold.
+                ...(acceptance.kind === 'value' ? [{ label: 'Offer acceptance', value: `${acceptance.value}%` }] : []),
               ]
             : []
         }
        actions={actions}
       />
 
-      {owed.length > 0 && (
-        <DecisionBar
-          ask={`${owed.reduce((total, entry) => total + entry.count, 0)} ${
-            owed.reduce((total, entry) => total + entry.count, 0) === 1 ? 'item is' : 'items are'
-          } waiting on you.`}
-          why={owed.map((entry) => `${entry.count} ${entry.label.toLowerCase()}`).join(' · ')}
-          tone="owed"
-        >
-          <PrimaryAction onClick={() => (window.location.href = '/pipeline')}>
-            Open pipeline
-          </PrimaryAction>
-          <SecondaryAction onClick={() => (window.location.href = '/applications')}>
-            Applications
-          </SecondaryAction>
-        </DecisionBar>
-      )}
-
-      {!loading && overview && owed.length === 0 && (
-        <DecisionBar
-          ask="Nothing is waiting on you."
-          why="No unscreened applications, no interviews without feedback, and no offers expiring."
-          tone="settled"
-        />
-      )}
+      <DutyDecisionBar
+        duties={[
+          duty('advertsPastDeadline', 'advert is past its closing date', 'adverts are past their closing date', 'Open job postings', '/job-postings'),
+          duty('offersLapsed', 'offer expired without an answer', 'offers expired without an answer', 'Open offers', '/offers'),
+          duty('offersExpiringSoon', 'offer expires soon', 'offers expire soon', 'Open offers', '/offers'),
+          duty('interviewsAwaitingFeedback', 'interview has no feedback', 'interviews have no feedback', 'Open interviews', '/interviews'),
+          duty('unscreened', 'application has not been screened', 'applications have not been screened', 'Open pipeline', '/pipeline'),
+        ]}
+        settled="No unscreened applications, no interviews without feedback, and no offers expiring."
+      />
 
       {stages.length > 0 && (
         <DistributionStrip
@@ -183,44 +163,29 @@ export default function RecruiterDashboard({ actions, roleLabel }: RecruiterDash
         />
       )}
 
-      <div className="enterprise-card">
-        <div className="flex items-baseline justify-between gap-3 px-5 py-4 border-b border-border flex-wrap">
-          <h2 className="text-[0.8125rem] font-extrabold tracking-[-0.01em] text-foreground">
-            Newest applications
-          </h2>
-          <span className="text-xs text-muted-foreground">
-            {recent.length > 0 ? `${recent.length} most recent` : 'Nothing yet'}
-          </span>
-        </div>
-        <div className="px-5 py-3">
-          {recent.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-2">
-              {loading ? 'Loading…' : 'No applications have been submitted yet.'}
-            </p>
-          ) : (
-            recent.map((application) => (
-              <div
-                key={application.id}
-                className="flex items-center justify-between gap-3 py-2.5 border-t border-border first:border-t-0"
-              >
-                <div className="min-w-0">
-                  <div className="font-bold text-sm text-foreground truncate">
-                    {application.candidateName || 'Name not recorded'}
-                  </div>
-                  <div className="text-xs text-muted-foreground truncate">
-                    {application.jobTitle || 'Role not recorded'} · {relativeDay(application.submittedAt)}
-                  </div>
-                </div>
-                {application.status && (
-                  <span className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[0.5625rem] font-extrabold uppercase tracking-[0.1em] bg-muted text-muted-foreground">
-                    {application.status.replace(/_/g, ' ')}
-                  </span>
-                )}
-              </div>
-            ))
-          )}
-        </div>
-      </div>
+      <PanelGrid>
+        <ListCard
+          title="Raised by you"
+          note="Waiting on others"
+          rows={raised}
+          empty="Nothing you raised is waiting on someone else."
+          href="/approvals"
+          action="Open approvals"
+        />
+        <ListCard
+          title="Newest applications"
+          rows={recent && recent.map((application) => ({
+            id: String(application.id),
+            primary: candidateNameOf(application) || 'Name not recorded',
+            secondary: `${application.jobTitle || 'Role not recorded'} · ${relativeDay(application.submittedAt)}`,
+            badge: application.status ? getStatusLabel(application.status) : undefined,
+            href: `/applications/${application.id}`,
+          }))}
+          empty="No applications have been submitted yet."
+          href="/applications"
+          action="Open applications"
+        />
+      </PanelGrid>
     </div>
   );
 }

@@ -174,11 +174,11 @@ const CandidatePipeline: React.FC<CandidatePipelineProps> = ({
                   {shown.map((candidate) => (
                     <div
                       key={candidate.id}
-                      draggable
+                      draggable={!!onCandidateMove}
                       onDragStart={() => handleDragStart(candidate)}
                       onClick={() => onCandidateClick?.(candidate)}
                       title={`${candidate.name} — ${candidate.position}`}
-                      className="cursor-move rounded-[5px] bg-muted px-1.5 py-1 hover:bg-accent transition-colors"
+                      className={`${onCandidateMove ? 'cursor-move' : 'cursor-pointer'} rounded-[5px] bg-muted px-1.5 py-1 hover:bg-accent transition-colors`}
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-[0.6875rem] font-medium text-foreground truncate">

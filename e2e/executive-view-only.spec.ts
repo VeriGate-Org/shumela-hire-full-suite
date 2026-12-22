@@ -63,7 +63,8 @@ test('the list, the form and the dashboard do not offer to raise anything', asyn
   await expect(page.getByText('Your role can view requisitions but not raise or edit them.')).toBeVisible();
 
   await page.goto('/dashboard');
-  await expect(button(page, /export data/i)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Executive' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /new requisition/i })).toHaveCount(0);
   await expect(button(page, /create position/i)).toHaveCount(0);
 });
 
