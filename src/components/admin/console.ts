@@ -124,6 +124,13 @@ export const ADMIN_AREAS: AdminArea[] = [
     permission: 'custom_fields:manage',
   },
   {
+    id: 'reference-check-questions',
+    label: 'Reference check questions',
+    href: '/settings/reference-check-questions',
+    description: 'The question set asked of every referee in this tenant',
+    permission: 'reference_check_questions:manage',
+  },
+  {
     id: 'document-templates',
     label: 'Document templates',
     href: '/admin/document-templates',

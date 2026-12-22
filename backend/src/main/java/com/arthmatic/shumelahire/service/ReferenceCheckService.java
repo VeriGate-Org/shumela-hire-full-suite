@@ -37,6 +37,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * The in-house reference-check workflow — register #82. IDC does not use DOTS Africa's
@@ -218,6 +219,36 @@ public class ReferenceCheckService {
                 .map(ReferenceCheckTemplate::getQuestions)
                 .filter(q -> q != null && !q.isEmpty())
                 .orElseGet(ReferenceCheckTemplate::defaultQuestions);
+    }
+
+    /**
+     * Replaces the tenant's active question template — the write path {@code save()} always had
+     * but nothing ever called, leaving every tenant on {@link ReferenceCheckTemplate#defaultQuestions()}
+     * with no way to change it. Blank entries are dropped and the rest trimmed rather than rejected
+     * outright, since a staff member editing a list in a browser will routinely leave one row empty.
+     * Already-answered records are unaffected — {@link ReferenceCheckResponse} snapshots question
+     * text at completion time, so this only changes what the *next* reference check asks.
+     */
+    public List<String> updateQuestions(List<String> questions, String updatedByUserId) {
+        List<String> cleaned = questions == null ? List.of() : questions.stream()
+                .map(q -> q == null ? "" : q.trim())
+                .filter(q -> !q.isBlank())
+                .collect(Collectors.toList());
+        if (cleaned.isEmpty()) {
+            throw new IllegalArgumentException("At least one question is required");
+        }
+
+        ReferenceCheckTemplate template = new ReferenceCheckTemplate();
+        template.setQuestions(cleaned);
+        template.setUpdatedByUserId(updatedByUserId);
+        template.setUpdatedAt(LocalDateTime.now());
+        ReferenceCheckTemplate saved = referenceCheckTemplateRepository.save(template);
+
+        auditLogService.saveLog(updatedByUserId, "REFERENCE_CHECK_TEMPLATE_UPDATED",
+                "REFERENCE_CHECK_TEMPLATE", saved.getId(),
+                String.format("Reference-check question set updated to %d question(s)", cleaned.size()));
+
+        return saved.getQuestions();
     }
 
     /** The referee's own submission via the public link. */

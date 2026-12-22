@@ -41,14 +41,31 @@ public class ReferenceCheckTemplate extends TenantAwareEntity {
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 
-    /** The default question set a brand-new tenant starts with, until an admin edits it. */
+    /**
+     * The default question set a brand-new tenant starts with, until an admin edits it — IDC's own
+     * "Employment Reference Check" template (March 2024), not a generic paraphrase of it. The
+     * template's compound items (e.g. employment verification bundled with why the candidate is
+     * leaving) are split into standalone questions, since this form asks each one directly rather
+     * than letting an interviewer merge them conversationally as the paper form assumes.
+     */
     public static List<String> defaultQuestions() {
         return List.of(
-                "How long, and in what capacity, have you known the candidate?",
-                "What were the candidate's main responsibilities in their role?",
-                "How would you describe the candidate's strengths?",
-                "Were there any areas where the candidate needed to improve?",
-                "Would you re-employ or recommend this candidate? Why or why not?"
+                "How do you know the candidate, and what is your relationship with them?",
+                "How long have you worked with the candidate?",
+                "Can you verify the candidate's employment, job title, and main responsibilities?",
+                "Why does/did the candidate want to leave this role?",
+                "What are the candidate's biggest strengths and weaknesses?",
+                "What is it like to work with the candidate, in terms of skills and behavioural attributes?",
+                "What advice would you give to manage the candidate and get the best out of them?",
+                "Did the candidate get along with co-workers and management?",
+                "Has there been a disciplinary sanction or disciplinary enquiry against this candidate "
+                        + "during their employment?",
+                "Did the candidate supervise other employees, and how effectively — how would those "
+                        + "employees describe their management style?",
+                "How would you describe the candidate's performance review history — strengths, "
+                        + "weaknesses, and areas noted as needing improvement?",
+                "Would you rehire this candidate if you could?",
+                "Is there anything you haven't been asked that you'd like to share about the candidate?"
         );
     }
 }

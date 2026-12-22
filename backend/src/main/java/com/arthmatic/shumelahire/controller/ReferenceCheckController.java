@@ -74,6 +74,23 @@ public class ReferenceCheckController {
         return ResponseEntity.ok(referenceCheckService.currentQuestions());
     }
 
+    /** Replaces the tenant's question set. Narrower than the read above — editing what every
+     *  future reference check asks is a tenant-wide configuration change, not a day-to-day
+     *  recruiting action, so it is gated the same way {@code CustomFieldController} gates editing
+     *  tenant-wide record configuration. */
+    @PutMapping("/reference-checks/template/questions")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
+    public ResponseEntity<?> updateQuestions(Authentication authentication,
+                                              @RequestBody Map<String, List<String>> request) {
+        try {
+            String actingUserId = actorResolver.actingUserId(authentication);
+            List<String> saved = referenceCheckService.updateQuestions(request.get("questions"), actingUserId);
+            return ResponseEntity.ok(Map.of("questions", saved));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     /** The phone-fallback completion — same question set as the self-service form, filled in by
      *  staff live during a call instead of the referee filling it in remotely. */
     @PatchMapping("/reference-checks/{id}/phone-completion")

@@ -22,7 +22,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     // Company documents
     'view_company_documents', 'manage_company_documents',
     // New permissions
-    'custom_fields:manage', 'manage_onboarding',
+    'custom_fields:manage', 'reference_check_questions:manage', 'manage_onboarding',
     'feed:view', 'feed:post', 'feed:moderate',
   ],
   EXECUTIVE: [
@@ -48,7 +48,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     // Company documents
     'view_company_documents', 'manage_company_documents',
     // New permissions
-    'custom_fields:manage', 'manage_onboarding',
+    'custom_fields:manage', 'reference_check_questions:manage', 'manage_onboarding',
     'feed:view', 'feed:post', 'feed:moderate',
   ],
   LINE_MANAGER: [
@@ -205,6 +205,7 @@ export const PERMISSION_CATALOGUE: PermissionDefinition[] = [
   { id: 'manage_compliance', name: 'Manage compliance', description: 'Handle consents, DSARs and reminders', category: 'admin', level: 'admin' },
   { id: 'manage_integrations', name: 'Manage integrations', description: 'Connect and configure integrations', category: 'admin', level: 'admin' },
   { id: 'custom_fields:manage', name: 'Manage custom fields', description: 'Define custom fields on records', category: 'admin', level: 'admin' },
+  { id: 'reference_check_questions:manage', name: 'Manage reference check questions', description: 'Edit the question set asked of every referee', category: 'admin', level: 'admin' },
   { id: 'platform_admin', name: 'Platform administration', description: 'Cross-tenant platform administration', category: 'admin', level: 'admin' },
   { id: 'manage_features', name: 'Manage features', description: 'Enable and disable product features', category: 'admin', level: 'admin' },
   { id: 'manage_tenants', name: 'Manage tenants', description: 'Create and configure tenants', category: 'admin', level: 'admin' },

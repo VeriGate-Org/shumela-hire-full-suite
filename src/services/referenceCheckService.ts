@@ -76,6 +76,17 @@ export const referenceCheckService = {
     return response.json();
   },
 
+  /** Replaces the tenant's question set. ADMIN/HR_MANAGER only — narrower than the read above. */
+  async updateQuestions(questions: string[]): Promise<string[]> {
+    const response = await apiFetch('/api/reference-checks/template/questions', {
+      method: 'PUT',
+      body: JSON.stringify({ questions }),
+    });
+    if (!response.ok) throw new Error(await refusalMessage(response));
+    const body = await response.json();
+    return body.questions;
+  },
+
   // ── Referee-facing (unauthenticated, token-scoped) ────────────────────────
   // apiFetch degrades gracefully with no session — these calls carry no auth token and hit the
   // backend's blanket /api/public/** permit-all rule, same as the careers page.
