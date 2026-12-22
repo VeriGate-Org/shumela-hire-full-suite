@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import DecisionBar, { PrimaryAction, SecondaryAction } from '@/components/record/DecisionBar';
@@ -36,6 +37,7 @@ const TABS = ['quick', 'create', 'library', 'results', 'scheduler'] as const;
 type ReportTab = (typeof TABS)[number];
 
 export default function ReportsPage() {
+  const viewOnly = useViewOnly();
   const [activeTab, setActiveTab] = useState<ReportTab>('create');
 
   // Custom Reports and Scheduled Reports were separate destinations over these same endpoints and
@@ -510,9 +512,11 @@ export default function ReportsPage() {
           <PrimaryAction onClick={() => setActiveTab('scheduler')}>
             Open scheduler
           </PrimaryAction>
-          <SecondaryAction onClick={() => handleRunScheduleNow(failing[0].id)}>
-            Run {failing[0].reportName} now
-          </SecondaryAction>
+          {!viewOnly && (
+            <SecondaryAction onClick={() => handleRunScheduleNow(failing[0].id)}>
+              Run {failing[0].reportName} now
+            </SecondaryAction>
+          )}
         </DecisionBar>
       )}
 
@@ -579,7 +583,7 @@ export default function ReportsPage() {
           {activeTab === 'create' && (
             <div className="space-y-6">
               <ReportBuilder
-                onSave={handleSaveReport}
+                onSave={viewOnly ? undefined : handleSaveReport}
                 onRun={handleRunReport}
                 onExport={handleExportReport}
                 initialConfig={editingReport || undefined}
@@ -597,7 +601,7 @@ export default function ReportsPage() {
                 <ReportViewer
                   result={currentResult}
                   onExport={handleExportResult}
-                  onShare={handleShareResult}
+                  onShare={viewOnly ? undefined : handleShareResult}
                   onEdit={handleEditFromViewer}
                 />
               )}
@@ -607,6 +611,7 @@ export default function ReportsPage() {
           {activeTab === 'library' && (
             <ReportLibrary
               reports={savedReports}
+              readOnly={viewOnly}
               onRun={handleViewReport}
               onEdit={handleEditReport}
               onDelete={handleDeleteReport}
@@ -621,7 +626,7 @@ export default function ReportsPage() {
               <ReportViewer
                 result={currentResult}
                 onExport={handleExportResult}
-                onShare={handleShareResult}
+                onShare={viewOnly ? undefined : handleShareResult}
                 onEdit={handleEditFromViewer}
               />
 
@@ -670,6 +675,7 @@ export default function ReportsPage() {
           {activeTab === 'scheduler' && (
             <ReportScheduler
               schedules={schedules}
+              readOnly={viewOnly}
               availableReports={savedReports}
               onCreateSchedule={handleCreateSchedule}
               onUpdateSchedule={handleUpdateSchedule}

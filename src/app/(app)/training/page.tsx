@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import EmptyState from '@/components/EmptyState';
@@ -60,6 +61,7 @@ interface TrainingStats {
 }
 
 export default function TrainingPage() {
+  const viewOnly = useViewOnly();
   const [modules, setModules] = useState<TrainingModule[]>([]);
   const [trainingPaths, setTrainingPaths] = useState<TrainingPath[]>([]);
   const [stats, setStats] = useState<TrainingStats | null>(null);
@@ -455,7 +457,7 @@ export default function TrainingPage() {
                       <span className={getStatusBadge(module.status)}>
                         {module.status.replace('-', ' ')}
                       </span>
-                      {module.status === 'not-started' ? (
+                      {module.status === 'not-started' ? viewOnly ? null : (
                         <button
                           onClick={() => handleStartModule(module.id)}
                           className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-full uppercase tracking-wider bg-cta border-2 border-cta text-cta-foreground hover:bg-cta-hover hover:border-cta-hover transition-all"

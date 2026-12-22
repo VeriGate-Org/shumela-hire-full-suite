@@ -32,7 +32,7 @@ function requisition(overrides: Partial<RequisitionData> = {}): RequisitionData 
 
 const HR_ONLY: RequisitionRouting = {
   chain: ['HR_MANAGER'],
-  rationale: 'Band ceiling 800000 is within the 1000000 HR delegation — HR approval only.',
+  rationale: 'HR Manager approval is final for every requisition, whatever its salary band.',
   escalated: false,
   measuredValue: 800000,
   currentStage: 'HR_MANAGER',
@@ -97,7 +97,7 @@ describe('buildStages', () => {
 
   it('renders a three-stage chain when the band pushed it up', () => {
     const stages = buildStages(
-      requisition({ status: RequisitionStatus.PENDING_EXECUTIVE_APPROVAL }),
+      requisition({ status: RequisitionStatus.PENDING_HR_APPROVAL }),
       ESCALATED,
       [],
       NOW
@@ -146,7 +146,7 @@ describe('buildStages', () => {
       { role: 'HR Manager', approverName: 'Thandeka Mabaso', status: 'approved', timestamp: '2026-08-20T09:00:00Z' },
     ];
     const stages = buildStages(
-      requisition({ status: RequisitionStatus.PENDING_EXECUTIVE_APPROVAL }),
+      requisition({ status: RequisitionStatus.PENDING_HR_APPROVAL }),
       ESCALATED,
       steps,
       NOW
@@ -161,7 +161,7 @@ describe('buildStages', () => {
       { role: 'HR Manager', approverName: 'Thandeka Mabaso', status: 'approved', timestamp: '2026-08-20T09:00:00Z' },
     ];
     const stages = buildStages(
-      requisition({ status: RequisitionStatus.PENDING_EXECUTIVE_APPROVAL }),
+      requisition({ status: RequisitionStatus.PENDING_HR_APPROVAL }),
       ESCALATED,
       steps,
       NOW
@@ -170,6 +170,15 @@ describe('buildStages', () => {
 
     expect(hr?.state).toBe('done');
     expect(hr?.actor).toBe('Thandeka Mabaso');
+  });
+
+  it('shows HR as current when a requisition HR once approved is waiting on HR again', () => {
+    const steps: ApprovalStep[] = [
+      { role: 'HR Manager', approverName: 'Thandeka Mabaso', status: 'approved', timestamp: '2026-08-20T09:00:00Z' },
+    ];
+    const hr = buildStages(requisition(), HR_ONLY, steps, NOW).find((s) => s.name === 'HR Manager');
+
+    expect(hr?.state).toBe('current');
   });
 
   it('stops the rail at the stage that rejected it', () => {

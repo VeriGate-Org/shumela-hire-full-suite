@@ -3,6 +3,7 @@ import {
   PERMISSION_CATALOGUE,
   PERMISSION_CATEGORIES,
   effectivePermissions,
+  canRoleHold,
   isPermissionLocked,
   rolePermissions,
 } from '../permissions';
@@ -98,5 +99,28 @@ describe('effectivePermissions', () => {
       { role: 'RECRUITER', permissionId: 'view_reports', granted: true },
     ]);
     rolePermissions.RECRUITER.forEach((id) => expect(result).toContain(id));
+  });
+});
+
+describe('Executives are view-only', () => {
+  const levelOf = new Map(PERMISSION_CATALOGUE.map((p) => [p.id, p.level]));
+
+  it('holds only read permissions by default', () => {
+    expect(rolePermissions.EXECUTIVE.filter((id) => levelOf.get(id) !== 'read')).toEqual([]);
+  });
+
+  it('cannot be granted anything else, because the server would refuse it', () => {
+    expect(canRoleHold('EXECUTIVE', 'manage_requisitions')).toBe(false);
+    expect(canRoleHold('EXECUTIVE', 'view_applications')).toBe(true);
+    expect(effectivePermissions('EXECUTIVE', [
+      { role: 'EXECUTIVE', permissionId: 'manage_offers', granted: true },
+    ])).not.toContain('manage_offers');
+  });
+
+  it('leaves every role that manages requisitions able to see them', () => {
+    for (const permissions of Object.values(rolePermissions)) {
+      if (permissions.includes('manage_requisitions')) expect(permissions).toContain('view_requisitions');
+    }
+    expect(rolePermissions.EXECUTIVE).toContain('view_requisitions');
   });
 });

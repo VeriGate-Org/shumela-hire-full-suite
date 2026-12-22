@@ -49,12 +49,6 @@ public class PendingApprovalsService {
 
     private static final Logger logger = LoggerFactory.getLogger(PendingApprovalsService.class);
 
-    /** Requisition statuses that mean somebody owes a decision. */
-    private static final List<RequisitionStatus> REQUISITION_PENDING = List.of(
-            RequisitionStatus.PENDING_HR_APPROVAL,
-            RequisitionStatus.PENDING_EXECUTIVE_APPROVAL,
-            RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL);
-
     private final RequisitionDataRepository requisitionRepository;
     private final JobPostingDataRepository jobPostingRepository;
     private final OfferDataRepository offerRepository;
@@ -93,7 +87,7 @@ public class PendingApprovalsService {
         // Each source is read only for a viewer who can decide its items, matching the
         // @PreAuthorize on that source's approve endpoint. Anyone else would see a queue of things
         // they can neither approve nor reject. A Recruiter, for one, saw every pending requisition.
-        if (decidesRequisitions(viewer)) {
+        if (anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER")) {
             collect(result, "requisitions", items, () -> requisitions(viewer));
         }
         if (anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER")) {
@@ -102,7 +96,7 @@ public class PendingApprovalsService {
             String viewerId = actorResolver == null ? null : actorResolver.userId(viewer).orElse(null);
             collect(result, "jobAdverts", items, () -> jobAdverts(posting -> !posting.isRaisedBy(viewerId)));
         }
-        if (anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER", "ROLE_EXECUTIVE")) {
+        if (anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER")) {
             collect(result, "salaryRecommendations", items, this::salaryRecommendations);
         }
 
@@ -179,24 +173,14 @@ public class PendingApprovalsService {
     private List<PendingApproval> requisitionsRaisedBy(String viewerId) {
         List<PendingApproval> out = new ArrayList<>();
         for (Requisition requisition : requisitionRepository.findByCreatedBy(viewerId)) {
-            RequisitionStatus status = requisition.getStatus();
-            if (status == null || !REQUISITION_PENDING.contains(status)) continue;
-            PendingApproval item = requisitionPendingApproval(requisition, status.name());
-            item.setWaitingOn(requisitionWaitingOn(requisition, status));
+            if (requisition.getStatus() != RequisitionStatus.PENDING_HR_APPROVAL) continue;
+            PendingApproval item = requisitionPendingApproval(requisition);
+            String hrApprover = requisition.getHrApproverId() == null
+                    ? null : displayName(requisition.getHrApproverId());
+            item.setWaitingOn(hrApprover == null ? "HR approval" : "HR approval · " + hrApprover);
             out.add(item);
         }
         return out;
-    }
-
-    private String requisitionWaitingOn(Requisition requisition, RequisitionStatus status) {
-        String hrApprover = requisition.getHrApproverId() == null ? null : displayName(requisition.getHrApproverId());
-        String hr = hrApprover == null ? "HR approval" : "HR approval · " + hrApprover;
-        return switch (status) {
-            case PENDING_HR_APPROVAL -> hr;
-            case PENDING_EXECUTIVE_APPROVAL -> "Executive approval";
-            case PENDING_HR_AND_EXECUTIVE_APPROVAL -> hr + ", and executive approval";
-            default -> null;
-        };
     }
 
     private List<PendingApproval> jobAdvertsRaisedBy(String viewerId) {
@@ -235,7 +219,7 @@ public class PendingApprovalsService {
         List<PendingApproval> out = new ArrayList<>();
         for (PendingApproval item : salaryRecommendations()) {
             if (item.getRaisedBy() != null && viewerIds.contains(item.getRaisedBy())) {
-                item.setWaitingOn("HR or executive approval");
+                item.setWaitingOn("HR approval");
                 out.add(item);
             }
         }
@@ -243,18 +227,13 @@ public class PendingApprovalsService {
     }
 
     /**
-     * Whether anything can land in this viewer's queue. Recruiters raise and never decide, whatever
-     * level their record carries: no approve endpoint admits them. A Hiring Manager decides only
+     * Whether anything can land in this viewer's queue. Recruiters and Executives never decide,
+     * whatever level their record carries: no approve endpoint admits them. A Hiring Manager decides only
      * offers, and only once an administrator has given them an approval level.
      */
     private static boolean isApprover(Authentication viewer, int approvalLevel) {
-        return anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER", "ROLE_EXECUTIVE")
+        return anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER")
                 || (approvalLevel > 0 && hasRole(viewer, "ROLE_HIRING_MANAGER"));
-    }
-
-    /** HR Managers decide the HR stage, Executives the executive stage, Admins either. */
-    private static boolean decidesRequisitions(Authentication viewer) {
-        return anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER", "ROLE_EXECUTIVE");
     }
 
     private static boolean anyRole(Authentication viewer, String... authorities) {
@@ -273,32 +252,18 @@ public class PendingApprovalsService {
         String viewerId = viewerIsHrManager && actorResolver != null
                 ? actorResolver.userId(viewer).orElse(null) : null;
 
-        boolean decidesHrStage = anyRole(viewer, "ROLE_ADMIN", "ROLE_HR_MANAGER");
-        boolean decidesExecutiveStage = anyRole(viewer, "ROLE_ADMIN", "ROLE_EXECUTIVE");
-
         List<PendingApproval> out = new ArrayList<>();
-        for (RequisitionStatus status : REQUISITION_PENDING) {
-            for (Requisition requisition : requisitionRepository.findByStatusOrderByCreatedAtDesc(status)) {
-                if (status == RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL) {
-                    // Both stages are open at once (register #49) — one requisition owes two
-                    // people a decision, not one, so it must contribute two items here or an
-                    // executive's queue would silently never show it.
-                    if (decidesHrStage) addHrStage(out, requisition, "HR_MANAGER", viewerIsHrManager, viewerId);
-                    if (decidesExecutiveStage) out.add(requisitionPendingApproval(requisition, "EXECUTIVE"));
-                } else if (status == RequisitionStatus.PENDING_HR_APPROVAL) {
-                    if (decidesHrStage) addHrStage(out, requisition, status.name(), viewerIsHrManager, viewerId);
-                } else if (decidesExecutiveStage) {
-                    out.add(requisitionPendingApproval(requisition, status.name()));
-                }
-            }
+        for (Requisition requisition :
+                requisitionRepository.findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_HR_APPROVAL)) {
+            addHrStage(out, requisition, viewerIsHrManager, viewerId);
         }
         return out;
     }
 
-    private void addHrStage(List<PendingApproval> out, Requisition requisition, String stage,
+    private void addHrStage(List<PendingApproval> out, Requisition requisition,
                             boolean viewerIsHrManager, String viewerId) {
         String assignee = requisition.getHrApproverId();
-        PendingApproval item = requisitionPendingApproval(requisition, stage);
+        PendingApproval item = requisitionPendingApproval(requisition);
         if (assignee == null) {
             out.add(item);
             return;
@@ -344,7 +309,7 @@ public class PendingApprovalsService {
                 .anyMatch(a -> authority.equals(a.getAuthority()));
     }
 
-    private PendingApproval requisitionPendingApproval(Requisition requisition, String stage) {
+    private PendingApproval requisitionPendingApproval(Requisition requisition) {
         PendingApproval item = new PendingApproval();
         item.setId(requisition.getId());
         item.setKind(PendingApproval.Kind.REQUISITION);
@@ -352,7 +317,7 @@ public class PendingApprovalsService {
         item.setSubtitle(requisition.getDepartment());
         item.setRaisedBy(requisition.getCreatedBy());
         item.setWaitingSince(requisition.getUpdatedAt());
-        item.setStage(stage);
+        item.setStage(RequisitionStatus.PENDING_HR_APPROVAL.name());
         item.setStakeAmount(requisition.getSalaryMax());
         item.setStakeLabel(requisition.getSalaryMax() == null
                 ? "No band recorded" : "band ceiling");

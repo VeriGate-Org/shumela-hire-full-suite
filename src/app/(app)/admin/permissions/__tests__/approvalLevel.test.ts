@@ -89,7 +89,7 @@ describe('the role defaults on screen are the ones the backend applies', () => {
       [...uiBlock.matchAll(/^\s*([a-z_]+):\s*(\d+),/gm)].map((m) => [m[1], Number(m[2])]),
     );
 
-    expect(Object.keys(backend).length).toBeGreaterThanOrEqual(3);
+    expect(Object.keys(backend).length).toBeGreaterThanOrEqual(2);
     expect(ui).toEqual(backend);
   });
 });

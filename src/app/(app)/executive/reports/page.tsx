@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import DecisionBar from '@/components/record/DecisionBar';
@@ -111,6 +112,7 @@ function periodStart(period: 'week' | 'month' | 'quarter' | 'year'): string {
 }
 
 export default function ExecutiveReportsPage() {
+  const viewOnly = useViewOnly();
   const [executiveMetrics, setExecutiveMetrics] = useState<ExecutiveMetrics | null>(null);
   const [departmentMetrics, setDepartmentMetrics] = useState<DepartmentMetrics[]>([]);
   const [reportTemplates, setReportTemplates] = useState<ReportTemplate[]>([]);
@@ -810,21 +812,25 @@ export default function ExecutiveReportsPage() {
                   </button>
                   
                   <div className="flex items-center space-x-3">
-                    <button
-                      onClick={() => toast('Report configuration coming soon', 'info')}
-                      className="flex items-center px-4 py-2 border border-border text-sm font-medium rounded-full text-foreground bg-card hover:bg-muted"
-                    >
-                      <Cog6ToothIcon className="w-4 h-4 mr-2" />
-                      Configure
-                    </button>
+                    {!viewOnly && (
+                      <button
+                        onClick={() => toast('Report configuration coming soon', 'info')}
+                        className="flex items-center px-4 py-2 border border-border text-sm font-medium rounded-full text-foreground bg-card hover:bg-muted"
+                      >
+                        <Cog6ToothIcon className="w-4 h-4 mr-2" />
+                        Configure
+                      </button>
+                    )}
 
-                    <button
-                      onClick={() => toast('Report sharing coming soon', 'info')}
-                      className="flex items-center px-4 py-2 border border-primary/40 text-sm font-medium rounded-full text-primary bg-gold-50 hover:bg-gold-100"
-                    >
-                      <ShareIcon className="w-4 h-4 mr-2" />
-                      Share
-                    </button>
+                    {!viewOnly && (
+                      <button
+                        onClick={() => toast('Report sharing coming soon', 'info')}
+                        className="flex items-center px-4 py-2 border border-primary/40 text-sm font-medium rounded-full text-primary bg-gold-50 hover:bg-gold-100"
+                      >
+                        <ShareIcon className="w-4 h-4 mr-2" />
+                        Share
+                      </button>
+                    )}
 
                     <button
                       onClick={() => {

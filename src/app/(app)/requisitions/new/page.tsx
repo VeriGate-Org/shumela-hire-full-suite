@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import RequisitionForm from '@/components/RequisitionForm';
@@ -11,6 +12,7 @@ import { requisitionToFormData } from './fromRequisition';
 
 /** `?edit=<id>` edits an existing DRAFT requisition — mirrors job-postings/new's `?edit=` convention. */
 function NewRequisitionPageInner() {
+  const viewOnly = useViewOnly();
   const router = useRouter();
   const params = useSearchParams();
   const { toast } = useToast();
@@ -52,6 +54,17 @@ function NewRequisitionPageInner() {
         <div className="flex items-center justify-center py-16">
           <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
         </div>
+      </PageWrapper>
+    );
+  }
+
+  if (viewOnly) {
+    return (
+      <PageWrapper>
+        <IdentityBand eyebrow="Recruitment" title="Requisitions" subtitle="You have view-only access." />
+        <p className="py-16 text-center text-sm text-muted-foreground">
+          Your role can view requisitions but not raise or edit them.
+        </p>
       </PageWrapper>
     );
   }

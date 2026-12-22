@@ -27,7 +27,8 @@ public class SalaryRecommendationService {
     private static final Logger logger = LoggerFactory.getLogger(SalaryRecommendationService.class);
 
     /**
-     * Proposed base salary above which a recommendation needs executive rather than manager sign-off.
+     * Proposed base salary above which a recommendation is marked level 2, senior, rather than level 1.
+     * The level is a label here: HR Managers and Administrators approve both.
      *
      * <p><b>R900,000.</b> Both this and {@code OfferService}'s high-value threshold set
      * {@code approvalLevelRequired} to 2 instead of 1, and both were previously hard-coded — 200000
@@ -89,9 +90,9 @@ public class SalaryRecommendationService {
 
         // Determine approval level based on proposed target salary
         if (request.getProposedTargetSalary() != null && request.getProposedTargetSalary().compareTo(executiveApprovalThreshold) > 0) {
-            rec.setApprovalLevelRequired(2); // Executive approval
+            rec.setApprovalLevelRequired(2); // Senior
         } else {
-            rec.setApprovalLevelRequired(1); // Manager approval
+            rec.setApprovalLevelRequired(1); // Standard
         }
 
         SalaryRecommendation saved = repository.save(rec);

@@ -11,7 +11,6 @@ describe('getWorkflowProgress', () => {
     expect(getWorkflowProgress(RequisitionStatus.DRAFT)).toBe(0);
     expect(getWorkflowProgress(RequisitionStatus.SUBMITTED)).toBe(25);
     expect(getWorkflowProgress(RequisitionStatus.PENDING_HR_APPROVAL)).toBe(50);
-    expect(getWorkflowProgress(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL)).toBe(75);
     expect(getWorkflowProgress(RequisitionStatus.APPROVED)).toBe(100);
   });
 
@@ -44,7 +43,6 @@ describe('getWorkflowProgress', () => {
       RequisitionStatus.DRAFT,
       RequisitionStatus.SUBMITTED,
       RequisitionStatus.PENDING_HR_APPROVAL,
-      RequisitionStatus.PENDING_EXECUTIVE_APPROVAL,
       RequisitionStatus.APPROVED,
     ];
 

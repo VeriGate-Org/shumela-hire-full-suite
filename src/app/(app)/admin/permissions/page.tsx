@@ -220,8 +220,7 @@ export default function AdminPermissionsPage() {
    */
   const ROLE_DEFAULT_APPROVAL: Record<string, number> = {
     admin: 2,
-    executive: 2,
-    hr_manager: 1,
+    hr_manager: 2,
   };
 
   /** Levels an administrator can grant. 2 is the highest the offer flow asks for. */
@@ -757,7 +756,7 @@ export default function AdminPermissionsPage() {
                             </select>
                             {/*
                               An unset level is not "none" — it is the role's default, which for an
-                              administrator or executive is 2. Showing a blank here would hide a
+                              administrator or HR Manager is 2. Showing a blank here would hide a
                               live approval right.
                             */}
                             {user.approvalLevel == null && (

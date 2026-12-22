@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import { FeatureGate } from '@/components/FeatureGate';
@@ -15,6 +16,7 @@ import {
 import { formatEnumValue } from '@/utils/enumLabels';
 
 export default function TrainingSessionsPage() {
+  const viewOnly = useViewOnly();
   const [sessions, setSessions] = useState<TrainingSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<'all' | 'upcoming' | 'open'>('upcoming');
@@ -140,7 +142,7 @@ export default function TrainingSessionsPage() {
                         </span>
                       </div>
                     </div>
-                    {(session.status === 'OPEN' || session.status === 'PLANNED') && (
+                    {!viewOnly && (session.status === 'OPEN' || session.status === 'PLANNED') && (
                       <button
                         onClick={() => handleEnroll(session.id)}
                         disabled={enrolling === session.id}

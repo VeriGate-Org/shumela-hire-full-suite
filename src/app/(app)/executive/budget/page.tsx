@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/api-fetch';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import StatusPill from '@/components/StatusPill';
@@ -101,6 +102,7 @@ interface BudgetAnalytics {
 }
 
 export default function BudgetApprovalsPage() {
+  const viewOnly = useViewOnly();
   const [budgetItems, setBudgetItems] = useState<BudgetItem[]>([]);
   const [approvalRequests, setApprovalRequests] = useState<ApprovalRequest[]>([]);
   const [analytics, _setAnalytics] = useState<BudgetAnalytics | null>(null);
@@ -233,10 +235,12 @@ export default function BudgetApprovalsPage() {
         </>
       )}
       
-      <button className="flex items-center px-4 py-2 bg-transparent border-2 border-gold-500 text-primary hover:bg-gold-500 hover:text-primary uppercase tracking-wider rounded-full text-sm font-medium">
-        <PlusIcon className="w-4 h-4 mr-2" />
-        New Request
-      </button>
+      {!viewOnly && (
+        <button className="flex items-center px-4 py-2 bg-transparent border-2 border-gold-500 text-primary hover:bg-gold-500 hover:text-primary uppercase tracking-wider rounded-full text-sm font-medium">
+          <PlusIcon className="w-4 h-4 mr-2" />
+          New Request
+        </button>
+      )}
     </div>
   );
 
@@ -526,7 +530,7 @@ export default function BudgetApprovalsPage() {
                       View Details
                     </button>
                     
-                    {request.status === 'pending' && (
+                    {!viewOnly && request.status === 'pending' && (
                       <div className="flex items-center space-x-2">
                         <button
                           onClick={() => handleApprovalAction(request.id, 'request_info')}
@@ -748,7 +752,7 @@ export default function BudgetApprovalsPage() {
                     Close
                   </button>
                   
-                  {selectedRequest.status === 'pending' && (
+                  {!viewOnly && selectedRequest.status === 'pending' && (
                     <div className="flex items-center space-x-3">
                       <button
                         onClick={() => {

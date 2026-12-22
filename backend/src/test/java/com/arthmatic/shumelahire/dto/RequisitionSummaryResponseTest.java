@@ -68,11 +68,10 @@ class RequisitionSummaryResponseTest {
         Map<RequisitionStatus, List<Requisition>> map = new EnumMap<>(RequisitionStatus.class);
         map.put(RequisitionStatus.SUBMITTED, List.of(req("a", NOW.minusDays(1))));
         map.put(RequisitionStatus.PENDING_HR_APPROVAL, List.of(req("b", NOW.minusDays(2))));
-        map.put(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL, List.of(req("c", NOW.minusDays(3))));
 
         RequisitionSummaryResponse summary = RequisitionSummaryResponse.from(map, NOW);
 
-        assertEquals(3, summary.getAwaitingDecision());
+        assertEquals(2, summary.getAwaitingDecision());
     }
 
     @Test
@@ -81,7 +80,6 @@ class RequisitionSummaryResponseTest {
         Map<RequisitionStatus, List<Requisition>> map = new EnumMap<>(RequisitionStatus.class);
         map.put(RequisitionStatus.PENDING_HR_APPROVAL,
                 List.of(req("recent", NOW.minusDays(2)), req("stale", NOW.minusDays(19))));
-        map.put(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL, List.of(req("middling", NOW.minusDays(11))));
 
         RequisitionSummaryResponse summary = RequisitionSummaryResponse.from(map, NOW);
 

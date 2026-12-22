@@ -32,7 +32,6 @@ const DRAFT = {
   contractDuration: '12 months',
   requiredCheckTypes: '["ID_VERIFICATION","CRIMINAL_CHECK"]',
   enforceCheckCompletion: true,
-  parallelApproval: false,
   timeToHireTargetWorkingDays: 30,
 };
 
@@ -93,7 +92,6 @@ test('every answer is on the review, in full', async ({ page }) => {
   await expect(review).toContainText('David Chen');
   await expect(review).toContainText('Sipho Dlamini');
   await expect(review).toContainText('Priya Naidoo');
-  await expect(review).toContainText('HR first, then Executive if required');
   await expect(review).toContainText('30 working days');
   await expect(review).toContainText('Replacing a resignation in the Western Cape office.');
 

@@ -264,9 +264,8 @@ class PendingApprovalsServiceTest {
     @DisplayName("Counts by kind let the caller build the strip without regrouping the list")
     void countsByKind() {
         when(requisitionRepository.findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_HR_APPROVAL))
-                .thenReturn(List.of(requisition("r1", "A", new BigDecimal("1"), LocalDateTime.now())));
-        when(requisitionRepository.findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL))
-                .thenReturn(List.of(requisition("r2", "B", new BigDecimal("2"), LocalDateTime.now())));
+                .thenReturn(List.of(requisition("r1", "A", new BigDecimal("1"), LocalDateTime.now()),
+                        requisition("r2", "B", new BigDecimal("2"), LocalDateTime.now())));
         when(salaryRecommendationService.getPendingApproval())
                 .thenReturn(List.of(salaryRec("s1", new BigDecimal("3"), LocalDateTime.now())));
 
@@ -275,38 +274,6 @@ class PendingApprovalsServiceTest {
         assertEquals(2, result.getCountsByKind().get("REQUISITION"));
         assertEquals(1, result.getCountsByKind().get("SALARY_RECOMMENDATION"));
         assertNull(result.getCountsByKind().get("LEAVE"), "leave is not read by this service yet");
-    }
-
-    @Test
-    @DisplayName("Both pending requisition stages are read, not only the first")
-    void readsEveryPendingRequisitionStage() {
-        when(requisitionRepository.findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL))
-                .thenReturn(List.of(requisition("r2", "Risk Manager",
-                        new BigDecimal("1100000"), LocalDateTime.now())));
-
-        PendingApprovalsResult result = service.pendingFor(viewer);
-
-        assertEquals(1, result.getTotal(), "an executive-stage requisition must not be missed");
-        assertEquals("PENDING_EXECUTIVE_APPROVAL", result.getItems().get(0).getStage());
-    }
-
-    @Test
-    @DisplayName("Register #49: a parallel-pending requisition contributes two items, one per stage")
-    void parallelPendingRequisitionContributesTwoItems() {
-        when(requisitionRepository.findByStatusOrderByCreatedAtDesc(
-                RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL))
-                .thenReturn(List.of(requisition("r3", "Risk Manager",
-                        new BigDecimal("1100000"), LocalDateTime.now())));
-
-        PendingApprovalsResult result = service.pendingFor(viewer);
-
-        assertEquals(2, result.getTotal(),
-                "both HR and Executive owe a decision on this one requisition");
-        List<String> stages = result.getItems().stream().map(PendingApproval::getStage).toList();
-        assertTrue(stages.contains("HR_MANAGER"));
-        assertTrue(stages.contains("EXECUTIVE"));
-        // Both items describe the same requisition.
-        assertTrue(result.getItems().stream().allMatch(item -> "r3".equals(item.getId())));
     }
 
     // ── HR approver assignment ──────────────────────────────────────────────────────────────
@@ -371,11 +338,8 @@ class PendingApprovalsServiceTest {
 
     private void everySourceHasOne() {
         Requisition hr = requisition("r-hr", "HR stage", new BigDecimal("60000"), LocalDateTime.of(2026, 12, 16, 7, 42));
-        Requisition exec = requisition("r-exec", "Executive stage", new BigDecimal("2000000"), LocalDateTime.of(2026, 12, 16, 8, 0));
         when(requisitionRepository.findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_HR_APPROVAL))
                 .thenReturn(List.of(hr));
-        when(requisitionRepository.findByStatusOrderByCreatedAtDesc(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL))
-                .thenReturn(List.of(exec));
         com.arthmatic.shumelahire.entity.JobPosting advert = new com.arthmatic.shumelahire.entity.JobPosting();
         advert.setId("j1");
         advert.setTitle("Advert");
@@ -432,19 +396,11 @@ class PendingApprovalsServiceTest {
     }
 
     @Test
-    @DisplayName("An HR Manager sees the HR stage, job adverts and salary recommendations, not the executive stage")
+    @DisplayName("An HR Manager sees requisitions, job adverts and salary recommendations")
     void hrManagerSeesWhatTheyDecide() {
         everySourceHasOne();
 
         assertEquals(List.of("j1", "r-hr", "s1"), idsFor("ROLE_HR_MANAGER"));
-    }
-
-    @Test
-    @DisplayName("An Executive sees the executive stage and salary recommendations only")
-    void executiveSeesWhatTheyDecide() {
-        everySourceHasOne();
-
-        assertEquals(List.of("r-exec", "s1"), idsFor("ROLE_EXECUTIVE"));
     }
 
     @Test
@@ -501,7 +457,6 @@ class PendingApprovalsServiceTest {
         namedUsers();
         when(requisitionRepository.findByCreatedBy("rec-1")).thenReturn(List.of(
                 raised("mine-hr", "rec-1", RequisitionStatus.PENDING_HR_APPROVAL, "hr-1"),
-                raised("mine-exec", "rec-1", RequisitionStatus.PENDING_EXECUTIVE_APPROVAL, null),
                 raised("mine-done", "rec-1", RequisitionStatus.APPROVED, null),
                 raised("mine-draft", "rec-1", RequisitionStatus.DRAFT, null)));
 
@@ -509,9 +464,8 @@ class PendingApprovalsServiceTest {
 
         assertEquals(0, result.getTotal(), "nothing waits on a Recruiter");
         List<PendingApproval> mine = result.getRaisedByYou();
-        assertEquals(List.of("mine-hr", "mine-exec"), mine.stream().map(PendingApproval::getId).toList());
+        assertEquals(List.of("mine-hr"), mine.stream().map(PendingApproval::getId).toList());
         assertEquals("HR approval · Sipho Dlamini", mine.get(0).getWaitingOn());
-        assertEquals("Executive approval", mine.get(1).getWaitingOn());
         assertNull(mine.get(0).getRaisedBy(), "the viewer raised it; the row need not say so");
     }
 
@@ -557,22 +511,26 @@ class PendingApprovalsServiceTest {
     // ── Who gets a queue at all ─────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("A Recruiter is never an approver, even with a level, and is not told offers are missing")
-    void recruiterIsNotAnApprover() {
+    @DisplayName("Recruiters and Executives are never approvers, even with a level, and are not told offers are missing")
+    void rolesThatNeverApprove() {
         approvalLevel(2);
 
-        PendingApprovalsResult result = service.pendingFor(signedInAs("rec-1", "ROLE_RECRUITER"));
+        everySourceHasOne();
 
-        assertFalse(result.isApprover());
-        assertFalse(result.isPartial());
+        for (String role : List.of("ROLE_RECRUITER", "ROLE_EXECUTIVE")) {
+            PendingApprovalsResult result = service.pendingFor(signedInAs("u-1", role));
+            assertFalse(result.isApprover(), role);
+            assertFalse(result.isPartial(), role);
+            assertEquals(0, result.getTotal(), role);
+        }
         org.mockito.Mockito.verify(offerRepository, org.mockito.Mockito.never())
                 .findOffersRequiringApproval(org.mockito.ArgumentMatchers.anyInt());
     }
 
     @Test
-    @DisplayName("HR Managers, Executives and Administrators are approvers; a Hiring Manager only with a level")
+    @DisplayName("HR Managers and Administrators are approvers; a Hiring Manager only with a level")
     void approversByRole() {
-        for (String role : List.of("ROLE_ADMIN", "ROLE_HR_MANAGER", "ROLE_EXECUTIVE")) {
+        for (String role : List.of("ROLE_ADMIN", "ROLE_HR_MANAGER")) {
             assertTrue(service.pendingFor(signedInAs("u", role)).isApprover(), role);
         }
         assertFalse(service.pendingFor(signedInAs("hm", "ROLE_HIRING_MANAGER")).isApprover());

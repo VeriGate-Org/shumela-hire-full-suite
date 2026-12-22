@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { isViewOnlyRole } from '@/config/permissions';
 import PageWrapper from '@/components/PageWrapper';
 import WorkflowActions from '@/components/WorkflowActions';
 import AuditLogViewer from '@/components/AuditLogViewer';
@@ -80,7 +81,7 @@ export default function RequisitionDetailPage() {
       // Routing is a separate call and a separate failure. If it is unavailable the page still
       // works — the rail falls back to what the approval history shows — but the explanation is
       // omitted rather than guessed, because recomposing it here would mean duplicating the
-      // delegation threshold in the browser.
+      // routing rule in the browser.
       try {
         const routingResponse = await apiFetch(`/api/requisitions/${requisitionId}/routing`);
         const payload = routingResponse.ok ? await routingResponse.json() : null;
@@ -239,8 +240,8 @@ export default function RequisitionDetailPage() {
   const rejectionComment = (rejection as unknown as Record<string, unknown> | undefined)?.comment as string | undefined;
 
   const canCreateJobPosting = canCreateJobPostingFromRequisition(requisition.status, user?.role);
-  const canEditThisRequisition = canEditRequisition(requisition.status);
-  const canMarkFilled = requisition.status === RequisitionStatus.APPROVED && !requisition.filledAt;
+  const canEditThisRequisition = canEditRequisition(requisition.status, user?.role);
+  const canMarkFilled = !isViewOnlyRole(user?.role) && requisition.status === RequisitionStatus.APPROVED && !requisition.filledAt;
 
   return (
     <PageWrapper>
@@ -332,25 +333,14 @@ export default function RequisitionDetailPage() {
           rationale={routing.rationale}
           chain={routing.chain.map(stageLabel)}
           currentStage={routing.currentStage ? stageLabel(routing.currentStage) : null}
-          currentStages={(routing.currentStages ?? []).map(stageLabel)}
           escalated={routing.escalated}
-          footnote={
-            <>
-              Routing is computed on the <b className="font-bold text-foreground">top of the advertised band</b> —
-              the maximum exposure being authorised — not on the midpoint. The threshold is per-tenant
-              configuration, not code.
-            </>
-          }
         />
       )}
 
       <StageRail
         stages={stages}
         footnote={
-          <>
-            Bar length is time spent at each stage.
-            {routing?.chain.length === 1 && ' This band sits inside the HR delegation, so there is no executive stage.'}
-          </>
+          'Bar length is time spent at each stage.'
         }
       />
 

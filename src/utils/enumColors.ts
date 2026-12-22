@@ -140,7 +140,6 @@ export const ENUM_COLORS: Record<string, Record<string, string>> = {
     SUBMITTED: 'blue',
     PENDING_HR_APPROVAL: 'yellow',
     PENDING_HIRING_MANAGER_APPROVAL: 'orange',
-    PENDING_EXECUTIVE_APPROVAL: 'purple',
     APPROVED: 'green',
     REJECTED: 'red',
   },

@@ -5,6 +5,7 @@ import com.arthmatic.shumelahire.repository.TenantDataRepository;
 import com.arthmatic.shumelahire.security.CognitoJwtConverter;
 import com.arthmatic.shumelahire.security.CognitoUserProvisioningFilter;
 import com.arthmatic.shumelahire.security.RateLimitFilter;
+import com.arthmatic.shumelahire.security.ViewOnlyRoleMatcher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -94,6 +95,9 @@ public class CognitoSecurityConfig {
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
             .authorizeHttpRequests(authz -> authz
+                // Executives are view-only. First, so no later rule can let a write through.
+                .requestMatchers(new ViewOnlyRoleMatcher()).denyAll()
+
                 // Error endpoint (forwarded by servlet container on unhandled exceptions)
                 .requestMatchers(new AntPathRequestMatcher("/error")).permitAll()
 
@@ -132,8 +136,8 @@ public class CognitoSecurityConfig {
                 .requestMatchers(new AntPathRequestMatcher("/api/executive/**")).hasAnyRole("ADMIN", "EXECUTIVE")
 
                 // Requisition endpoints
-                .requestMatchers(new AntPathRequestMatcher("/api/requisitions/*/approve")).hasAnyRole("ADMIN", "HR_MANAGER", "EXECUTIVE")
-                .requestMatchers(new AntPathRequestMatcher("/api/requisitions/*/reject")).hasAnyRole("ADMIN", "HR_MANAGER", "EXECUTIVE")
+                .requestMatchers(new AntPathRequestMatcher("/api/requisitions/*/approve")).hasAnyRole("ADMIN", "HR_MANAGER")
+                .requestMatchers(new AntPathRequestMatcher("/api/requisitions/*/reject")).hasAnyRole("ADMIN", "HR_MANAGER")
                 // RECRUITER raises and progresses requisitions; the method-level @PreAuthorize on
                 // RequisitionController narrows delete and verification-requirements further.
                 .requestMatchers(new AntPathRequestMatcher("/api/requisitions/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "EXECUTIVE")
@@ -186,7 +190,7 @@ public class CognitoSecurityConfig {
                 .requestMatchers(new AntPathRequestMatcher("/api/job-boards/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER")
 
                 // Salary recommendation endpoints
-                // Method-level annotations narrow approve/reject to ADMIN, HR_MANAGER and EXECUTIVE.
+                // Method-level annotations narrow approve/reject/return to ADMIN and HR_MANAGER.
                 // This rule must stay wide enough for them, or it silently overrides the annotation.
                 .requestMatchers(new AntPathRequestMatcher("/api/salary-recommendations/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "EXECUTIVE")
 

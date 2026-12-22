@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import { FeatureGate } from '@/components/FeatureGate';
@@ -42,6 +43,7 @@ function formatDate(dateStr: string | null): string {
 }
 
 export default function IDPDetailPage() {
+  const viewOnly = useViewOnly();
   const params = useParams();
   const planId = params.id as string;
 
@@ -242,12 +244,14 @@ export default function IDPDetailPage() {
           <div className="enterprise-card p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-semibold text-foreground">Development Goals</h3>
-              <button
-                onClick={() => setShowGoalForm(!showGoalForm)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700"
-              >
-                <PlusIcon className="w-3.5 h-3.5" /> Add Goal
-              </button>
+              {!viewOnly && (
+                <button
+                  onClick={() => setShowGoalForm(!showGoalForm)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700"
+                >
+                  <PlusIcon className="w-3.5 h-3.5" /> Add Goal
+                </button>
+              )}
             </div>
 
             {/* Add Goal Form */}
@@ -318,7 +322,7 @@ export default function IDPDetailPage() {
                     {/* Checkbox */}
                     <button
                       onClick={() => handleToggleGoal(goal)}
-                      disabled={togglingGoalId === goal.id}
+                      disabled={viewOnly || togglingGoalId === goal.id}
                       className="mt-0.5 flex-shrink-0"
                     >
                       <div
@@ -377,7 +381,7 @@ export default function IDPDetailPage() {
                       </div>
 
                       {/* Status Transition Buttons */}
-                      {goal.status !== 'COMPLETED' && goal.status !== 'CANCELLED' && goal.id && (
+                      {!viewOnly && goal.status !== 'COMPLETED' && goal.status !== 'CANCELLED' && goal.id && (
                         <div className="flex gap-2 mt-2">
                           {goal.status === 'NOT_STARTED' && (
                             <button

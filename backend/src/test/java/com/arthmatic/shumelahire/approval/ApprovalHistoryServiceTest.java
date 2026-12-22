@@ -105,9 +105,9 @@ class ApprovalHistoryServiceTest {
     }
 
     @Test
-    @DisplayName("One stage approved is the approver's history already, but not yet the raiser's")
+    @DisplayName("Approved by HR under the old two-stage rule but pending again: the approver's history, not yet the raiser's")
     void halfApproved() {
-        requisition(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL, "rec-1",
+        requisition(RequisitionStatus.PENDING_HR_APPROVAL, "rec-1",
                 step("HR_MANAGER", "SUBMIT", "rec-1", DAY),
                 step("HR_MANAGER", "APPROVE", "hr-1", DAY.plusDays(1)));
 

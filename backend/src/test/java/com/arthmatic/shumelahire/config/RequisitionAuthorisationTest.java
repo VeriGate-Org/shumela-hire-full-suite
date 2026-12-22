@@ -98,15 +98,34 @@ class RequisitionAuthorisationTest {
         for (String method : DECIDING) {
             assertFalse(annotationRoles(controller, method).contains("RECRUITER"),
                     method + " admits RECRUITER: whoever raises a requisition must not be able to approve it");
+            assertFalse(annotationRoles(controller, method).contains("EXECUTIVE"),
+                    method + " admits EXECUTIVE: Executives approve nothing");
         }
         for (Path p : CONFIGS) {
             String source = Files.readString(p);
             for (String path : List.of("/api/requisitions/*/approve", "/api/requisitions/*/reject")) {
-                assertEquals(Set.of("ADMIN", "HR_MANAGER", "EXECUTIVE"), ruleRoles(source, path),
+                assertEquals(Set.of("ADMIN", "HR_MANAGER"), ruleRoles(source, path),
                         p.getFileName() + ": " + path + " must stay with the approving roles");
                 assertTrue(ruleIndex(source, path) < ruleIndex(source, "/api/requisitions/**"),
                         p.getFileName() + ": " + path + " is declared after the broad rule, so the broad rule wins");
             }
+        }
+    }
+
+    @Test
+    @DisplayName("An Executive can read requisitions but not raise, change, resend or forward one")
+    void executiveOnlyReads() throws IOException {
+        String controller = Files.readString(CONTROLLER);
+        assertTrue(annotationRoles(controller, "getById").contains("EXECUTIVE"));
+        for (String method : List.of("create", "update", "attachJobProfile", "submit", "markFilled",
+                "resend", "forward")) {
+            assertFalse(annotationRoles(controller, method).contains("EXECUTIVE"), method);
+        }
+        for (Path p : CONFIGS) {
+            String source = Files.readString(p);
+            int viewOnly = source.indexOf(".requestMatchers(new ViewOnlyRoleMatcher()).denyAll()");
+            assertTrue(viewOnly > 0 && viewOnly < source.indexOf(".requestMatchers(new AntPathRequestMatcher("),
+                    p.getFileName() + ": the view-only rule must come before every other rule");
         }
     }
 

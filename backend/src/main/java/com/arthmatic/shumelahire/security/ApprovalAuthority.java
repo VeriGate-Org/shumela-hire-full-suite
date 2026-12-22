@@ -53,12 +53,12 @@ public class ApprovalAuthority {
      * What each role may approve before an administrator says otherwise.
      *
      * <p>Roles absent from this map default to {@link #NONE}: a recruiter or hiring manager raises
-     * offers and salary reviews, and does not approve them.
+     * offers and salary reviews, and an executive only reads them. HR approval is final, so HR
+     * Managers cover both levels, high-value offers included.
      */
     private static final Map<User.Role, Integer> ROLE_DEFAULTS = Map.of(
             User.Role.ADMIN, 2,
-            User.Role.EXECUTIVE, 2,
-            User.Role.HR_MANAGER, 1);
+            User.Role.HR_MANAGER, 2);
 
     private final UserDataRepository userRepository;
 
@@ -81,21 +81,26 @@ public class ApprovalAuthority {
             if (user.isEmpty()) {
                 return NONE;
             }
-            Integer level = user.get().getApprovalLevel();
-            if (level == null) {
-                // Nothing granted yet, so the role decides. An administrator setting a level —
-                // including zero — replaces this permanently.
-                return ROLE_DEFAULTS.getOrDefault(user.get().getRole(), NONE);
-            }
-            // A negative level is meaningless and would be a data error rather than a grant of
-            // negative authority; it is floored rather than trusted.
-            return Math.max(NONE, level);
+            return levelOf(user.get());
         } catch (Exception e) {
             // Failing closed matters more than failing loudly here: this decides what somebody is
             // shown, and an unreadable user record must not widen it.
             logger.warn("Could not read approval level for {}: {}", email, e.getMessage());
             return NONE;
         }
+    }
+
+    /** The level a user holds: the one an administrator set, or else their role's default. */
+    public static int levelOf(User user) {
+        Integer level = user.getApprovalLevel();
+        if (level == null) {
+            // Nothing granted yet, so the role decides. An administrator setting a level —
+            // including zero — replaces this permanently.
+            return ROLE_DEFAULTS.getOrDefault(user.getRole(), NONE);
+        }
+        // A negative level is meaningless and would be a data error rather than a grant of
+        // negative authority; it is floored rather than trusted.
+        return Math.max(NONE, level);
     }
 
     /** Whether the caller has any approval authority at all. */

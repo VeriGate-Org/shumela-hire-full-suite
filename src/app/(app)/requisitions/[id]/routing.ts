@@ -1,3 +1,4 @@
+import { isViewOnlyRole } from '@/config/permissions';
 import { RequisitionData, RequisitionStatus } from '@/types/workflow';
 import { ApprovalStep } from '@/components/ApprovalTimeline';
 import { Stage } from '@/components/record/StageRail';
@@ -83,9 +84,7 @@ function stepForStage(steps: ApprovalStep[], stageName: string): ApprovalStep | 
 /**
  * Build the rail from the computed chain and what actually happened.
  *
- * <p>The chain length is not fixed: a requisition inside the HR delegation has one approval stage,
- * one above the threshold has two. Rendering a fixed ladder is how a two-stage chain ends up
- * looking like it stalled halfway.
+ * <p>The chain comes from the server rather than being assumed here.
  *
  * <p><b>Dwell now comes from the approval history, which is a full status history.</b> Every
  * transition writes a `RequisitionApproval`, and that record timestamps itself on construction —
@@ -133,7 +132,10 @@ export function buildStages(
     const label = stageLabel(stageName);
     const step = stepForStage(steps, stageName);
 
-    if (step?.timestamp) {
+    // A stage that is open again (resubmitted, or returned to HR when the executive stage was
+    // removed) is waiting now, whatever was decided there before.
+    const openAgain = !approved && !rejected && currentStages.includes(stageName);
+    if (step?.timestamp && !openAgain) {
       const stage: Stage = {
         name: label,
         state: step.status === 'rejected' ? 'stopped' : 'done',
@@ -229,6 +231,6 @@ export function canCreateJobPostingFromRequisition(
 }
 
 /** Only a DRAFT requisition can be re-opened for editing — mirrors RequisitionService.update()'s own guard. */
-export function canEditRequisition(status: RequisitionStatus): boolean {
-  return status === RequisitionStatus.DRAFT;
+export function canEditRequisition(status: RequisitionStatus, role?: string): boolean {
+  return status === RequisitionStatus.DRAFT && !isViewOnlyRole(role);
 }

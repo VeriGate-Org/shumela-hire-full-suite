@@ -9,7 +9,6 @@ import com.arthmatic.shumelahire.scheduler.TalentPoolRetentionScheduler;
 import com.arthmatic.shumelahire.service.compliance.ComplianceReminderScheduler;
 import com.arthmatic.shumelahire.service.integration.sage.SageSyncEngine;
 import com.arthmatic.shumelahire.service.leave.LeaveBalanceService;
-import com.arthmatic.shumelahire.service.approval.RequisitionEscalationService;
 import com.arthmatic.shumelahire.service.kpi.RequisitionKpiWarningService;
 import com.arthmatic.shumelahire.service.leave.LeaveEscalationService;
 import com.arthmatic.shumelahire.service.training.CertificationRenewalService;
@@ -73,7 +72,6 @@ public class ScheduledJobRegistry {
             ComplianceReminderScheduler compliance,
             SageSyncEngine sage,
             LeaveEscalationService leaveEscalation,
-            RequisitionEscalationService requisitionEscalation,
             RequisitionKpiWarningService requisitionKpiWarning,
             LeaveBalanceService leaveBalance,
             CertificationRenewalService certifications,
@@ -93,7 +91,6 @@ public class ScheduledJobRegistry {
         perTenant(sweep, "complianceexpiries", t -> compliance.scanUpcomingExpiries());
         perTenant(sweep, "sagesync", t -> sage.checkAndExecuteDueSchedules());
         perTenant(sweep, "leaveescalation", t -> leaveEscalation.escalatePendingRequests());
-        perTenant(sweep, "requisitionescalation", t -> requisitionEscalation.escalateStalePendingExecutiveApprovals());
         perTenant(sweep, "requisitionkpiwarning", t -> requisitionKpiWarning.issueWarnings());
         perTenant(sweep, "leavecarryforward", t -> leaveBalance.processCarryForward());
         perTenant(sweep, "certificationrenewal", t -> certifications.checkExpiringCertifications());

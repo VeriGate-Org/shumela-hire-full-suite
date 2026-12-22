@@ -7,14 +7,10 @@ import { ApprovalRole, RequisitionStatus } from '@/types/workflow';
  * "Resend Notification" / "Forward" actions are available.
  */
 describe('canResendOrForward', () => {
-  it('is available at the HR stage to HR, hiring manager and executive roles', () => {
+  it('is available at the HR stage to HR and hiring managers, not to Executives, who are view-only', () => {
     expect(canResendOrForward(RequisitionStatus.PENDING_HR_APPROVAL, ApprovalRole.HR)).toBe(true);
     expect(canResendOrForward(RequisitionStatus.PENDING_HR_APPROVAL, ApprovalRole.HIRING_MANAGER)).toBe(true);
-    expect(canResendOrForward(RequisitionStatus.PENDING_HR_APPROVAL, ApprovalRole.EXECUTIVE)).toBe(true);
-  });
-
-  it('is available at the executive stage the same way', () => {
-    expect(canResendOrForward(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL, ApprovalRole.EXECUTIVE)).toBe(true);
+    expect(canResendOrForward(RequisitionStatus.PENDING_HR_APPROVAL, ApprovalRole.EXECUTIVE)).toBe(false);
   });
 
   it('is unavailable outside an approval stage', () => {

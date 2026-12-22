@@ -51,8 +51,6 @@ interface RequisitionFormData {
   /** JSON array of check-type codes — the API stores it as a string. */
   requiredCheckTypes: string;
   enforceCheckCompletion: boolean;
-  /** When both HR and Executive approval are required, seek them concurrently — register #49. */
-  parallelApproval: boolean;
   /** Working days allowed from approval to all positions filled — register #40. Defaults to 45. */
   timeToHireTargetWorkingDays: number;
 }
@@ -114,7 +112,6 @@ const DEFAULT_REQUISITION_DATA: RequisitionFormData = {
   contractDuration: undefined,
   requiredCheckTypes: '[]',
   enforceCheckCompletion: false,
-  parallelApproval: false,
   timeToHireTargetWorkingDays: 45,
 };
 
@@ -171,7 +168,6 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     contractDuration: initialData.contractDuration || undefined,
     requiredCheckTypes: initialData.requiredCheckTypes || '[]',
     enforceCheckCompletion: initialData.enforceCheckCompletion || false,
-    parallelApproval: initialData.parallelApproval || false,
     timeToHireTargetWorkingDays: initialData.timeToHireTargetWorkingDays ?? 45,
   });
 
@@ -688,27 +684,6 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
         </p>
       </div>
 
-      <label className="flex items-start gap-2.5 cursor-pointer">
-        <input
-          type="checkbox"
-          className="mt-0.5"
-          checked={formData.parallelApproval}
-          onChange={(e) =>
-            setFormData((prev) => ({ ...prev, parallelApproval: e.target.checked }))
-          }
-          aria-label="Seek HR and Executive approval in parallel, when both are required"
-        />
-        <span>
-          <span className="block text-sm font-medium text-gray-900">
-            Seek HR and Executive approval in parallel
-          </span>
-          <span className="block text-xs text-gray-500 mt-0.5">
-            Only matters if the band ends up requiring both. Off (default) means HR clears first,
-            then Executive. On means both are asked at once, and either rejecting stops it.
-          </span>
-        </span>
-      </label>
-
       <div>
         <label htmlFor="timeToHireTargetWorkingDays" className={labelClass}>
           Time-to-hire target (working days)
@@ -964,12 +939,6 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
             <ReviewCard
               label="Assigned Recruiters"
               value={recruiterNames.length > 0 ? recruiterNames.join(', ') : 'None assigned'}
-            />
-            <ReviewCard
-              label="Approval Order"
-              value={formData.parallelApproval
-                ? 'HR and Executive in parallel, if both are required'
-                : 'HR first, then Executive if required'}
             />
             <ReviewCard
               label="Time-to-hire Target"

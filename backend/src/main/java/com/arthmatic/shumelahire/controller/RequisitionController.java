@@ -125,20 +125,19 @@ public class RequisitionController {
                         requisition,
                         requisitionService.requiredChain(requisition),
                         requisitionService.routingRationale(requisition),
-                        requisitionService.pendingStages(requisition),
-                        requisitionService.isParallel(requisition))))
+                        requisitionService.pendingStage(requisition))))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
     public ResponseEntity<Requisition> create(Authentication authentication, @RequestBody Requisition requisition) {
         actorResolver.userId(authentication).ifPresent(requisition::setCreatedBy);
         return ResponseEntity.ok(requisitionService.create(requisition));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
     public ResponseEntity<Requisition> update(Authentication authentication, @PathVariable String id,
                                               @RequestBody Requisition requisition) {
         return ResponseEntity.ok(requisitionService.update(
@@ -174,7 +173,7 @@ public class RequisitionController {
 
     /** Attach a job profile document to the requisition. One file per requisition. */
     @PostMapping("/{id}/job-profile")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
     public ResponseEntity<?> attachJobProfile(Authentication authentication, @PathVariable String id,
                                               @RequestParam("file") MultipartFile file) {
         try {
@@ -210,7 +209,7 @@ public class RequisitionController {
     }
 
     @PostMapping("/{id}/submit")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
     public ResponseEntity<Requisition> submit(Authentication authentication, @PathVariable String id) {
         return ResponseEntity.ok(requisitionService.submit(
                 id, actorResolver.userId(authentication).orElse(null), actorResolver.userName(authentication)));
@@ -221,7 +220,7 @@ public class RequisitionController {
      * (Phase 1): there is no automatic derivation from job postings/accepted offers yet.
      */
     @PostMapping("/{id}/mark-filled")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
     public ResponseEntity<?> markFilled(Authentication authentication, @PathVariable String id) {
         try {
             return ResponseEntity.ok(requisitionService.markFilled(
@@ -232,7 +231,7 @@ public class RequisitionController {
     }
 
     @PostMapping("/{id}/approve")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<Requisition> approve(Authentication authentication, @PathVariable String id,
                                                @RequestBody(required = false) ApprovalDecisionRequest body) {
         return ResponseEntity.ok(requisitionService.approve(
@@ -241,7 +240,7 @@ public class RequisitionController {
     }
 
     @PostMapping("/{id}/reject")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<Requisition> reject(Authentication authentication, @PathVariable String id,
                                               @RequestBody(required = false) ApprovalDecisionRequest body) {
         return ResponseEntity.ok(requisitionService.reject(
@@ -254,7 +253,7 @@ public class RequisitionController {
      * register item #41. POST /api/requisitions/{id}/resend
      */
     @PostMapping("/{id}/resend")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
     public ResponseEntity<Requisition> resend(Authentication authentication, @PathVariable String id) {
         return ResponseEntity.ok(requisitionService.resendApprovalNotification(
                 id, actorResolver.userId(authentication).orElse(null), actorResolver.userName(authentication)));
@@ -289,7 +288,7 @@ public class RequisitionController {
      * /api/requisitions/{id}/forward
      */
     @PostMapping("/{id}/forward")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
     public ResponseEntity<?> forward(Authentication authentication, @PathVariable String id,
                                       @RequestBody ForwardApprovalRequest body) {
         try {

@@ -144,7 +144,7 @@ const FEATURE_CATALOG: Record<string, { title: string; description: string; href
 // Permissions to highlight as "key features" per role (first 3-4 shown as highlighted)
 const ROLE_HIGHLIGHTS: Record<string, string[]> = {
   ADMIN: ['view_dashboard', 'manage_jobs', 'view_analytics', 'manage_permissions'],
-  EXECUTIVE: ['view_dashboard', 'view_analytics', 'view_reports', 'manage_offers'],
+  EXECUTIVE: ['view_dashboard', 'view_analytics', 'view_reports'],
   HR_MANAGER: ['view_dashboard', 'manage_jobs', 'view_analytics', 'view_reports'],
   HIRING_MANAGER: ['view_dashboard', 'manage_jobs', 'manage_pipeline', 'view_interviews'],
   RECRUITER: ['view_dashboard', 'manage_jobs', 'manage_pipeline', 'view_applicants'],

@@ -31,6 +31,8 @@ interface ReportLibraryProps {
   onDuplicate: (report: SavedReport) => void;
   onShare: (reportId: string) => void;
   onView: (report: SavedReport) => void;
+  /** Run and preview only: no editing, copying, sharing or deleting. */
+  readOnly?: boolean;
   className?: string;
 }
 
@@ -78,6 +80,7 @@ export default function ReportLibrary({
   onDuplicate,
   onShare,
   onView,
+  readOnly = false,
   className = '',
 }: ReportLibraryProps) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -179,34 +182,38 @@ export default function ReportLibrary({
                   >
                     <EyeIcon className="h-4 w-4" />
                   </button>
-                  <button
-                    onClick={() => onEdit(report)}
-                    aria-label={`Edit ${report.name}`}
-                    className="p-1.5 text-muted-foreground hover:text-foreground rounded"
-                  >
-                    <PencilIcon className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => onDuplicate(report)}
-                    aria-label={`Duplicate ${report.name}`}
-                    className="p-1.5 text-muted-foreground hover:text-foreground rounded"
-                  >
-                    <DocumentDuplicateIcon className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => onShare(report.id)}
-                    aria-label={`Share ${report.name}`}
-                    className="p-1.5 text-muted-foreground hover:text-success-on-tint rounded"
-                  >
-                    <ShareIcon className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => onDelete(report.id)}
-                    aria-label={`Delete ${report.name}`}
-                    className="p-1.5 text-muted-foreground hover:text-error-on-tint rounded"
-                  >
-                    <TrashIcon className="h-4 w-4" />
-                  </button>
+                  {!readOnly && (
+                    <>
+                      <button
+                        onClick={() => onEdit(report)}
+                        aria-label={`Edit ${report.name}`}
+                        className="p-1.5 text-muted-foreground hover:text-foreground rounded"
+                      >
+                        <PencilIcon className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => onDuplicate(report)}
+                        aria-label={`Duplicate ${report.name}`}
+                        className="p-1.5 text-muted-foreground hover:text-foreground rounded"
+                      >
+                        <DocumentDuplicateIcon className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => onShare(report.id)}
+                        aria-label={`Share ${report.name}`}
+                        className="p-1.5 text-muted-foreground hover:text-success-on-tint rounded"
+                      >
+                        <ShareIcon className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => onDelete(report.id)}
+                        aria-label={`Delete ${report.name}`}
+                        className="p-1.5 text-muted-foreground hover:text-error-on-tint rounded"
+                      >
+                        <TrashIcon className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </li>
             );

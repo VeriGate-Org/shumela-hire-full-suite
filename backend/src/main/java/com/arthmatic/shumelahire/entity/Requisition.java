@@ -130,10 +130,8 @@ public class Requisition extends TenantAwareEntity {
     private Boolean enforceDelinquentCheckCompletion = false;
 
     /**
-     * Whether, when both HR and Executive approval are required (see
-     * {@code DelegationMatrixService#requiredChain}), they are sought concurrently rather than one
-     * after the other — register item #49. Default {@code false} preserves today's serial
-     * behaviour for every existing and future requisition that never sets this explicitly.
+     * No longer used: it chose between asking HR and an Executive one after the other or at once,
+     * and HR approval is now final. Kept so stored requisitions still load.
      */
     private Boolean parallelApproval = false;
 
@@ -173,13 +171,6 @@ public class Requisition extends TenantAwareEntity {
         DRAFT,
         SUBMITTED,
         PENDING_HR_APPROVAL,
-        PENDING_EXECUTIVE_APPROVAL,
-        /**
-         * Both HR and Executive approval are open at once — register item #49's parallel-approval
-         * toggle. Additive: every requisition submitted before this existed, and every one with
-         * {@code parallelApproval=false}, never reaches this value.
-         */
-        PENDING_HR_AND_EXECUTIVE_APPROVAL,
         APPROVED,
         REJECTED
     }

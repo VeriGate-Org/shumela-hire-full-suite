@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import { FeatureGate } from '@/components/FeatureGate';
@@ -49,6 +50,7 @@ const sessionStatusColors: Record<string, string> = {
 };
 
 export default function CourseDetailPage() {
+  const viewOnly = useViewOnly();
   const params = useParams();
   const courseId = params.id as string;
 
@@ -413,7 +415,7 @@ export default function CourseDetailPage() {
                         <td className="px-6 py-4">
                           {session.status === 'OPEN' &&
                           session.availableSeats !== null &&
-                          session.availableSeats > 0 ? (
+                          session.availableSeats > 0 && !viewOnly ? (
                             enrollingSessionId === session.id ? (
                               <div className="flex items-center gap-2">
                                 <input

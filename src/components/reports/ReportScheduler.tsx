@@ -40,6 +40,8 @@ interface ReportSchedulerProps {
   onDeleteSchedule: (scheduleId: string) => void;
   onToggleSchedule: (scheduleId: string, enabled: boolean) => void;
   onRunNow: (scheduleId: string) => void;
+  /** Shows the schedules without the controls that change or run them. */
+  readOnly?: boolean;
   className?: string;
 }
 
@@ -51,6 +53,7 @@ export default function ReportScheduler({
   onDeleteSchedule,
   onToggleSchedule,
   onRunNow,
+  readOnly = false,
   className = '',
 }: ReportSchedulerProps) {
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -143,12 +146,14 @@ export default function ReportScheduler({
             </p>
           </div>
           
-          <button
-            onClick={() => setShowCreateForm(true)}
-            className="px-4 py-2 text-sm font-medium text-white bg-violet-600 rounded-control hover:bg-gold-600"
-          >
-            Schedule New Report
-          </button>
+          {!readOnly && (
+            <button
+              onClick={() => setShowCreateForm(true)}
+              className="px-4 py-2 text-sm font-medium text-white bg-violet-600 rounded-control hover:bg-gold-600"
+            >
+              Schedule New Report
+            </button>
+          )}
         </div>
       </div>
 
@@ -244,7 +249,7 @@ export default function ReportScheduler({
             icon={ClockIcon}
             title="Nothing runs on a schedule yet"
             description="A schedule runs a saved report on a fixed cadence and emails it to the people you name, without anyone opening this page."
-            action={{ label: 'Schedule a report', onClick: () => setShowCreateForm(true) }}
+            action={readOnly ? undefined : { label: 'Schedule a report', onClick: () => setShowCreateForm(true) }}
           />
         ) : (
           schedules.map((schedule) => {
@@ -318,44 +323,46 @@ export default function ReportScheduler({
                   </div>
                 </div>
                 
-                <div className="flex items-center gap-2 ml-4">
-                  <button
-                    onClick={() => onRunNow(schedule.id)}
-                    disabled={schedule.lastStatus === 'running'}
-                    className="p-2 text-muted-foreground hover:text-gold-600 rounded disabled:opacity-50"
-                    title="Run now"
-                  >
-                    <PlayIcon className="h-4 w-4" />
-                  </button>
+                {!readOnly && (
+                  <div className="flex items-center gap-2 ml-4">
+                    <button
+                      onClick={() => onRunNow(schedule.id)}
+                      disabled={schedule.lastStatus === 'running'}
+                      className="p-2 text-muted-foreground hover:text-gold-600 rounded disabled:opacity-50"
+                      title="Run now"
+                    >
+                      <PlayIcon className="h-4 w-4" />
+                    </button>
                   
-                  <button
-                    onClick={() => onToggleSchedule(schedule.id, !schedule.enabled)}
-                    className={`p-2 rounded ${
-                      schedule.enabled
-                        ? 'text-muted-foreground hover:text-warning-on-tint'
-                        : 'text-muted-foreground hover:text-success-on-tint'
-                    }`}
-                    title={schedule.enabled ? 'Pause' : 'Resume'}
-                  >
-                    {schedule.enabled ? <PauseIcon className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" />}
-                  </button>
+                    <button
+                      onClick={() => onToggleSchedule(schedule.id, !schedule.enabled)}
+                      className={`p-2 rounded ${
+                        schedule.enabled
+                          ? 'text-muted-foreground hover:text-warning-on-tint'
+                          : 'text-muted-foreground hover:text-success-on-tint'
+                      }`}
+                      title={schedule.enabled ? 'Pause' : 'Resume'}
+                    >
+                      {schedule.enabled ? <PauseIcon className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" />}
+                    </button>
                   
-                  <button
-                    onClick={() => setEditingSchedule(schedule.id)}
-                    className="p-2 text-muted-foreground hover:text-gold-600 rounded"
-                    title="Edit"
-                  >
-                    <Cog6ToothIcon className="h-4 w-4" />
-                  </button>
+                    <button
+                      onClick={() => setEditingSchedule(schedule.id)}
+                      className="p-2 text-muted-foreground hover:text-gold-600 rounded"
+                      title="Edit"
+                    >
+                      <Cog6ToothIcon className="h-4 w-4" />
+                    </button>
                   
-                  <button
-                    onClick={() => onDeleteSchedule(schedule.id)}
-                    className="p-2 text-muted-foreground hover:text-error-on-tint rounded"
-                    title="Delete"
-                  >
-                    <TrashIcon className="h-4 w-4" />
-                  </button>
-                </div>
+                    <button
+                      onClick={() => onDeleteSchedule(schedule.id)}
+                      className="p-2 text-muted-foreground hover:text-error-on-tint rounded"
+                      title="Delete"
+                    >
+                      <TrashIcon className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
             );
