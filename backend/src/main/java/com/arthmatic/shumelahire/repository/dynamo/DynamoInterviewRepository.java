@@ -190,7 +190,7 @@ public class DynamoInterviewRepository extends DynamoRepository<InterviewItem, I
     @Override
     public Page<Interview> searchInterviews(String searchTerm, InterviewStatus status,
                                              InterviewType type, InterviewRound round,
-                                             Long interviewerId, LocalDateTime startDate,
+                                             String interviewerId, LocalDateTime startDate,
                                              LocalDateTime endDate, Pageable pageable) {
         // DynamoDB: filter in-memory from full scan (acceptable for per-tenant data sets)
         List<Interview> all = findAll().stream()

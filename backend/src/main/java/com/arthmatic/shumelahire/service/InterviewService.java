@@ -404,7 +404,7 @@ public class InterviewService {
     // Search and retrieval
     public Page<Interview> searchInterviews(String searchTerm, InterviewStatus status,
                                           InterviewType type, InterviewRound round,
-                                          Long interviewerId, LocalDateTime startDate,
+                                          String interviewerId, LocalDateTime startDate,
                                           LocalDateTime endDate, Pageable pageable) {
         Page<Interview> page = interviewRepository.searchInterviews(searchTerm, status, type, round,
                                                    interviewerId, startDate, endDate, pageable);
@@ -738,13 +738,9 @@ public class InterviewService {
     }
 
     /**
-     * Record that a reminder went out.
-     *
-     * <p>This set only the timestamp. {@code needsReminder()} reads the boolean
-     * {@code reminderSent}, which {@code InterviewSchedulingService} maintains and this method did
-     * not — so an interview reminded through {@code POST /{id}/reminder-sent} stayed on the
-     * reminder list <b>permanently</b>, and would be reminded again every time the list was worked.
-     * Two services maintaining one concept, one of them incompletely.
+     * Record that a reminder went out. Sets both {@code reminderSent} and {@code reminderSentAt};
+     * {@code findInterviewsNeedingReminders} excludes an interview once {@code reminderSentAt} is
+     * set, so a reminded interview does not reappear on the next sweep.
      */
     public void markReminderSent(String interviewId) {
         Interview interview = getInterviewById(interviewId);
