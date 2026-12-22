@@ -53,6 +53,15 @@ public class JobPosting extends TenantAwareEntity {
     private List<String> preferredSkills = new ArrayList<>();
 
     /**
+     * Boolean-search terms for sourcing and CV database search — register #45. Deliberately not
+     * merged into {@link #requiredSkills}/{@link #preferredSkills}: a synonym cluster
+     * ("Java" OR "J2EE" OR "Spring Boot") answers "how do I find candidates", not "what must they
+     * have", and overloading the scoring fields with sourcing terms would corrupt
+     * {@code CandidateScoring}'s matching.
+     */
+    private List<String> sourcingKeywords = new ArrayList<>();
+
+    /**
      * Minimum formal qualification, or {@code null} where the role names none.
      *
      * <p>Null means "no requirement" and must score as satisfied, not as a failure — a vacancy that
@@ -356,6 +365,14 @@ public class JobPosting extends TenantAwareEntity {
 
     public void setPreferredSkills(List<String> preferredSkills) {
         this.preferredSkills = preferredSkills == null ? new ArrayList<>() : preferredSkills;
+    }
+
+    public List<String> getSourcingKeywords() {
+        return sourcingKeywords;
+    }
+
+    public void setSourcingKeywords(List<String> sourcingKeywords) {
+        this.sourcingKeywords = sourcingKeywords == null ? new ArrayList<>() : sourcingKeywords;
     }
 
     public EducationLevel getMinEducationLevel() {

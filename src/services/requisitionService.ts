@@ -131,6 +131,14 @@ class RequisitionService {
     return result.data || result;
   }
 
+  /** Behavioural competencies on the linked job profile but missing from this requisition —
+   *  warning-level only, register #45. Empty array (not a throw) if there's nothing to flag. */
+  async getCompetencyCheck(id: string): Promise<string[]> {
+    const response = await apiFetch(`/api/requisitions/${id}/competency-check`);
+    if (!response.ok) return [];
+    return await response.json();
+  }
+
   /** The four-bucket time-to-hire dashboard — register #40. */
   async getKpiSummary(): Promise<TimeToHireKpiSummary> {
     const response = await apiFetch('/api/requisitions/kpi-summary');

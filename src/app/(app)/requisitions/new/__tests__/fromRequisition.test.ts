@@ -93,4 +93,10 @@ describe('requisitionToFormData', () => {
     expect(requisitionToFormData(requisition({ assignedRecruiterIds: undefined })).assignedRecruiterIds)
       .toEqual([]);
   });
+
+  it('carries competencies through, defaulting to an empty list rather than undefined (register #45)', () => {
+    const competencies = [{ category: 'BEHAVIOURAL' as const, competencyName: 'Teamwork', required: true }];
+    expect(requisitionToFormData(requisition({ competencies })).competencies).toEqual(competencies);
+    expect(requisitionToFormData(requisition({ competencies: undefined })).competencies).toEqual([]);
+  });
 });

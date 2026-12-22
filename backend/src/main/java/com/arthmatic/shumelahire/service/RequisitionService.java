@@ -6,8 +6,12 @@ import com.arthmatic.shumelahire.dto.VerificationRequirementsRequest;
 import java.util.EnumMap;
 import java.util.Map;
 import java.time.LocalDateTime;
+import com.arthmatic.shumelahire.entity.CompetencyCategory;
+import com.arthmatic.shumelahire.entity.JobProfileCompetencyRating;
+import com.arthmatic.shumelahire.entity.JobProfileVersion;
 import com.arthmatic.shumelahire.entity.Requisition.RequisitionStatus;
 import com.arthmatic.shumelahire.entity.RequisitionApproval;
+import com.arthmatic.shumelahire.entity.RequisitionCompetency;
 import com.arthmatic.shumelahire.entity.User;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 import com.arthmatic.shumelahire.repository.UserDataRepository;
@@ -82,6 +86,9 @@ public class RequisitionService {
     /** Optional: the verification provider is feature-flagged, so the bean may be absent. */
     @Autowired
     private ObjectProvider<BackgroundCheckService> backgroundCheckService;
+
+    @Autowired
+    private com.arthmatic.shumelahire.repository.JobProfileVersionDataRepository jobProfileVersionRepository;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -179,6 +186,7 @@ public class RequisitionService {
         addChange(changes, "job grade", existing.getJobGrade(), updated.getJobGrade());
         addChange(changes, "occupational level", existing.getOccupationalLevel(), updated.getOccupationalLevel());
         addChange(changes, "contract duration", existing.getContractDuration(), updated.getContractDuration());
+        addChange(changes, "competencies", existing.getCompetencies(), updated.getCompetencies());
         addChange(changes, "time-to-hire target (working days)",
                 existing.getTimeToHireTargetWorkingDays(), updated.getTimeToHireTargetWorkingDays());
         // The form's Verification step used to be dropped here: only create() stored it, so a draft
@@ -207,6 +215,7 @@ public class RequisitionService {
         existing.setJobGrade(updated.getJobGrade());
         existing.setOccupationalLevel(updated.getOccupationalLevel());
         existing.setContractDuration(updated.getContractDuration());
+        existing.setCompetencies(updated.getCompetencies());
         existing.setTimeToHireTargetWorkingDays(updated.getTimeToHireTargetWorkingDays());
 
         Requisition saved = requisitionRepository.save(existing);
@@ -503,6 +512,38 @@ public class RequisitionService {
                 .map(ct -> String.valueOf(((Map<?, ?>) ct).get("code")))
                 .collect(Collectors.toSet());
         return requested.stream().filter(code -> !known.contains(code)).toList();
+    }
+
+    /**
+     * Register #45 — compares the requisition's {@code BEHAVIOURAL} competencies against the
+     * linked job profile's UCF competency list and names any present on the profile but missing on
+     * the requisition. Read-only, warning-level: returns the gap, never throws — matches every
+     * other soft business-rule check in this service ({@link #updateVerificationRequirements}'s
+     * own reasoning on refusing only what is genuinely unsatisfiable). {@code LEADERSHIP}/
+     * {@code TECHNICAL} entries have no job-profile-side source today and are never checked.
+     */
+    @Transactional(readOnly = true)
+    public List<String> validateCompetencies(Requisition requisition) {
+        if (requisition.getJobProfileId() == null || requisition.getJobProfileVersionNumber() == null) {
+            return List.of();
+        }
+        JobProfileVersion version = jobProfileVersionRepository
+                .findByJobProfileIdAndVersionNumber(requisition.getJobProfileId(), requisition.getJobProfileVersionNumber())
+                .orElse(null);
+        if (version == null || version.getUcfCompetencyProfile() == null) {
+            return List.of();
+        }
+        List<RequisitionCompetency> competencies = requisition.getCompetencies();
+        Set<String> onRequisition = (competencies == null ? List.<RequisitionCompetency>of() : competencies).stream()
+                .filter(c -> c.getCategory() == CompetencyCategory.BEHAVIOURAL)
+                .map(RequisitionCompetency::getCompetencyName)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        return version.getUcfCompetencyProfile().stream()
+                .map(JobProfileCompetencyRating::getCompetencyName)
+                .filter(Objects::nonNull)
+                .filter(name -> !onRequisition.contains(name))
+                .toList();
     }
 
     /**

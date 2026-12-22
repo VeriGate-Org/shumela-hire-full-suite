@@ -33,6 +33,15 @@ export interface WorkflowTransition {
   requiresComment?: boolean;
 }
 
+export type CompetencyCategory = 'LEADERSHIP' | 'TECHNICAL' | 'BEHAVIOURAL';
+
+/** One competency entry on a requisition — register #45. */
+export interface RequisitionCompetency {
+  category: CompetencyCategory;
+  competencyName: string;
+  required: boolean;
+}
+
 export interface RequisitionData {
   id: string;
   jobTitle: string;
@@ -63,6 +72,8 @@ export interface RequisitionData {
   jobGrade?: string;
   occupationalLevel?: string;
   contractDuration?: string;
+  /** Leadership/technical/behavioural competencies — register #45. */
+  competencies?: RequisitionCompetency[];
   /** JSON array of check-type codes — the API stores it as a string. */
   requiredCheckTypes?: string;
   enforceCheckCompletion?: boolean;
