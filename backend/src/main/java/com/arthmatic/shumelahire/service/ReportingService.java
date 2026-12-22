@@ -553,7 +553,15 @@ public class ReportingService {
             "description", "Detailed application data with filtering options",
             "fields", Arrays.asList("id", "applicant_name", "email", "job_title", "status", "rating", "submitted_date", "source")
         ));
-        
+
+        // Register #72: generateApplicantsCSV() already existed and works — it just had no entry
+        // here, so the frontend (data-driven off this map) never had anything to call it with.
+        reportTypes.put("applicants", Map.of(
+            "name", "Applicants Report",
+            "description", "Full applicant directory with contact and source details",
+            "fields", Arrays.asList("id", "full_name", "email", "phone", "location", "experience", "skills", "source", "linkedin", "created_date")
+        ));
+
         reportTypes.put("interviews", Map.of(
             "name", "Interviews Report", 
             "description", "Interview records with performance metrics",
