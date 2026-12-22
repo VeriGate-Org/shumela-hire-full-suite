@@ -45,6 +45,9 @@ public class ApplicationManagementService {
     @Autowired(required = false)
     private BackgroundCheckService backgroundCheckService;
 
+    @Autowired
+    private RequisitionTeamNotifier teamNotifier;
+
     public ApplicationManagementService(ApplicationDataRepository applicationRepository,
                                        ApplicantDataRepository applicantRepository,
                                        NotificationService notificationService,
@@ -190,6 +193,7 @@ public class ApplicationManagementService {
 
         for (Application application : applications) {
             try {
+                ApplicationStatus previousStatus = application.getStatus();
                 application.setStatus(newStatus);
                 application.setUpdatedAt(LocalDateTime.now());
 
@@ -210,6 +214,9 @@ public class ApplicationManagementService {
 
                 // Send notification
                 notificationService.notifyStatusChange(application, newStatus);
+                if (previousStatus != newStatus) {
+                    teamNotifier.candidateStatusChanged(application, application.getPipelineStage(), newStatus);
+                }
 
                 updatedIds.add(application.getId());
 
@@ -270,11 +277,13 @@ public class ApplicationManagementService {
                     backgroundCheckService.enforceBackgroundCheckCompletion(application);
                 }
 
+                PipelineStage previousStage = application.getPipelineStage();
                 application.setPipelineStage(pipelineStage);
                 application.setPipelineStageEnteredAt(LocalDateTime.now());
                 application.setUpdatedAt(LocalDateTime.now());
 
                 applicationRepository.save(application);
+                teamNotifier.candidateMoved(application, previousStage, pipelineStage);
                 updatedIds.add(application.getId());
 
             } catch (IllegalStateException e) {

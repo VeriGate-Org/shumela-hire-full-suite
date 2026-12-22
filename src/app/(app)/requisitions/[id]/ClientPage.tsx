@@ -27,6 +27,7 @@ import { RequisitionData, ApprovalRole, WorkflowAction, RequisitionStatus } from
 import { apiFetch } from '@/lib/api-fetch';
 import { requisitionService } from '@/services/requisitionService';
 import VerificationRequirementsPanel from '@/components/requisitions/VerificationRequirementsPanel';
+import RequisitionTeamPanel from '@/components/requisitions/RequisitionTeamPanel';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import {
   RequisitionRouting,
@@ -504,6 +505,14 @@ export default function RequisitionDetailPage() {
             </div>
           )}
         </section>
+
+        {user && (
+          <RequisitionTeamPanel
+            requisitionId={requisition.id}
+            canEdit={['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER'].includes(user.role)}
+            onSaved={(teamMemberIds) => setRequisition((prev) => (prev ? { ...prev, teamMemberIds } : prev))}
+          />
+        )}
 
         {user && (
           <section className="overflow-hidden rounded-card border border-border bg-card shadow-[var(--shadow-sm)] p-5">

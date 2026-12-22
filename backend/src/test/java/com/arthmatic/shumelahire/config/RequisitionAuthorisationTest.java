@@ -40,7 +40,8 @@ class RequisitionAuthorisationTest {
     private static final List<String> RAISING = List.of(
             "list", "getById", "summary", "kpiSummary", "getRouting", "create", "update",
             "attachJobProfile", "getJobProfile", "submit", "markFilled", "resend",
-            "eligibleApprovers", "assignedRecruiters", "forward");
+            "eligibleApprovers", "assignedRecruiters", "forward",
+            "teamCandidates", "team", "updateTeam");
 
     /** The decisions that must stay out of the hands of whoever raised the requisition. */
     private static final List<String> DECIDING = List.of("approve", "reject", "delete");
@@ -118,7 +119,7 @@ class RequisitionAuthorisationTest {
         String controller = Files.readString(CONTROLLER);
         assertTrue(annotationRoles(controller, "getById").contains("EXECUTIVE"));
         for (String method : List.of("create", "update", "attachJobProfile", "submit", "markFilled",
-                "resend", "forward")) {
+                "resend", "forward", "updateTeam")) {
             assertFalse(annotationRoles(controller, method).contains("EXECUTIVE"), method);
         }
         for (Path p : CONFIGS) {

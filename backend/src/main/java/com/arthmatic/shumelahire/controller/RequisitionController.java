@@ -322,6 +322,42 @@ public class RequisitionController {
                 .toList());
     }
 
+    /** Everyone who can be added to a requisition's team. GET /api/requisitions/team-candidates */
+    @GetMapping("/team-candidates")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    public ResponseEntity<List<TeamMemberResponse>> teamCandidates() {
+        return ResponseEntity.ok(requisitionService.teamCandidates().stream().map(TeamMemberResponse::of).toList());
+    }
+
+    /** The people on this requisition's team. GET /api/requisitions/{id}/team */
+    @GetMapping("/{id}/team")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE', 'HR_ADMINISTRATOR')")
+    public ResponseEntity<List<TeamMemberResponse>> team(Authentication authentication, @PathVariable String id) {
+        if (isHiddenFrom(authentication, id)) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(requisitionService.getTeam(id).stream().map(TeamMemberResponse::of).toList());
+    }
+
+    /** Replace the team, at any status. Answers with the saved team. PUT /api/requisitions/{id}/team */
+    @PutMapping("/{id}/team")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    public ResponseEntity<List<TeamMemberResponse>> updateTeam(Authentication authentication, @PathVariable String id,
+                                                               @RequestBody TeamRequest body) {
+        requisitionService.updateTeam(id, body.teamMemberIds(), actorResolver.userId(authentication).orElse(null));
+        return ResponseEntity.ok(requisitionService.getTeam(id).stream().map(TeamMemberResponse::of).toList());
+    }
+
+    public record TeamRequest(List<String> teamMemberIds) {}
+
+    /** {@code role} is the name shown to people, for example "HR Administrator". */
+    public record TeamMemberResponse(String id, String name, String email, String role) {
+        static TeamMemberResponse of(User user) {
+            return new TeamMemberResponse(user.getId(), EligibleApproverResponse.of(user).name(),
+                    user.getEmail(), user.getRole().getDisplayName());
+        }
+    }
+
     /**
      * Assign the requisition's current pending stage to a specific approver. POST
      * /api/requisitions/{id}/forward

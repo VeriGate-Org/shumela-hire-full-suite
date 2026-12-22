@@ -81,6 +81,9 @@ public class ApplicationService {
     @Autowired
     private PipelineTransitionDataRepository pipelineTransitionRepository;
 
+    @Autowired
+    private RequisitionTeamNotifier teamNotifier;
+
     /** Optional for the same reason; without it applications are returned as stored. */
     @Autowired(required = false)
     private ApplicationJobDetailsResolver jobDetailsResolver;
@@ -410,6 +413,7 @@ public class ApplicationService {
 
         // Send status change notification
         notificationService.notifyStatusChange(updatedApplication, oldStatus);
+        teamNotifier.candidateStatusChanged(updatedApplication, previousStage, newStatus);
 
         // Log to audit
         auditLogService.logUserAction(actor(actorUserId), "STATUS_UPDATED", "APPLICATION", id,

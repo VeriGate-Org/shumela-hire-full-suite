@@ -50,6 +50,8 @@ class ApplicationManagementServiceTest {
     @Mock
     private JobPostingDataRepository jobPostingRepository;
 
+    @Mock private RequisitionTeamNotifier teamNotifier;
+
     @InjectMocks
     private ApplicationManagementService applicationManagementService;
 
@@ -59,6 +61,9 @@ class ApplicationManagementServiceTest {
 
     @BeforeEach
     void setUp() {
+        // The service has a constructor, so @InjectMocks leaves its @Autowired fields empty.
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                applicationManagementService, "teamNotifier", teamNotifier);
         mockApplicant = new Applicant();
         mockApplicant.setId("1");
         mockApplicant.setEmail("john.doe@example.com");
@@ -518,5 +523,27 @@ class ApplicationManagementServiceTest {
         assertEquals("SUBMITTED", row.get("status"), "the stored value keeps the file machine-readable");
         assertEquals("Submitted", row.get("statusLabel"), "the label is what the person opening it needs");
         assertEquals("Application Received", row.get("pipelineStageLabel"));
+    }
+
+    @Test
+    void bulkChangesReachTheRequisitionTeam() {
+        com.arthmatic.shumelahire.entity.Application app = new com.arthmatic.shumelahire.entity.Application();
+        app.setId("bulk-1");
+        app.setStatus(com.arthmatic.shumelahire.entity.ApplicationStatus.SCREENING);
+        app.setPipelineStage(com.arthmatic.shumelahire.entity.PipelineStage.PHONE_SCREENING);
+        org.mockito.Mockito.when(applicationRepository.findAllByIds(java.util.List.of("bulk-1")))
+                .thenReturn(java.util.List.of(app));
+
+        applicationManagementService.bulkUpdateStatus(java.util.List.of("bulk-1"),
+                com.arthmatic.shumelahire.entity.ApplicationStatus.INTERVIEW_SCHEDULED, null);
+        org.mockito.Mockito.verify(teamNotifier).candidateStatusChanged(app,
+                com.arthmatic.shumelahire.entity.PipelineStage.PHONE_SCREENING,
+                com.arthmatic.shumelahire.entity.ApplicationStatus.INTERVIEW_SCHEDULED);
+
+        applicationManagementService.bulkAssignPipelineStage(java.util.List.of("bulk-1"),
+                com.arthmatic.shumelahire.entity.PipelineStage.FIRST_INTERVIEW);
+        org.mockito.Mockito.verify(teamNotifier).candidateMoved(app,
+                com.arthmatic.shumelahire.entity.PipelineStage.PHONE_SCREENING,
+                com.arthmatic.shumelahire.entity.PipelineStage.FIRST_INTERVIEW);
     }
 }

@@ -40,6 +40,7 @@ class PipelineServiceTest {
     @Mock private ApplicationLifecycleGuard applicationLifecycleGuard;
     @Mock private AuditLogService auditLogService;
     @Mock private NotificationService notificationService;
+    @Mock private RequisitionTeamNotifier teamNotifier;
 
     @InjectMocks
     private PipelineService service;
@@ -104,5 +105,13 @@ class PipelineServiceTest {
 
         verify(notificationService).notifyApplicationRejected(application);
         verify(notificationService, never()).notifyPipelineStageChanged(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("A move is passed on to the requisition's team")
+    void moveReachesTheTeam() {
+        service.moveApplicationToStage(application, PipelineStage.OFFER_PREPARATION, TransitionType.PROGRESSION,
+                "cleared", null, "hr-1", false, null);
+        verify(teamNotifier).candidateMoved(application, PipelineStage.BACKGROUND_CHECK, PipelineStage.OFFER_PREPARATION);
     }
 }

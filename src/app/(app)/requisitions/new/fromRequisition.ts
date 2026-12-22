@@ -17,6 +17,7 @@ export function requisitionToFormData(requisition: RequisitionData): Record<stri
     hiringManagerId: requisition.hiringManagerId ?? '',
     hrApproverId: requisition.hrApproverId ?? '',
     assignedRecruiterIds: requisition.assignedRecruiterIds ?? [],
+    teamMemberIds: requisition.teamMemberIds ?? [],
     justification: requisition.justification ?? '',
     jobProfileId: requisition.jobProfileId,
     jobProfileVersionNumber: requisition.jobProfileVersionNumber,

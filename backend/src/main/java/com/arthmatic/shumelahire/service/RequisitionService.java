@@ -32,6 +32,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -75,6 +76,9 @@ public class RequisitionService {
 
     @Autowired
     private NotificationService notificationService;
+
+    @Autowired
+    private RequisitionTeamNotifier teamNotifier;
 
     @Autowired
     private com.arthmatic.shumelahire.repository.DepartmentDataRepository departmentRepository;
@@ -129,6 +133,7 @@ public class RequisitionService {
         requisition.setDescription(htmlSanitizerService.sanitize(requisition.getDescription()));
         requisition.setJustification(htmlSanitizerService.sanitize(requisition.getJustification()));
         requisition.setAssignedRecruiterIds(validateAndNormaliseRecruiterIds(requisition.getAssignedRecruiterIds()));
+        requisition.setTeamMemberIds(validateTeam(null, requisition.getTeamMemberIds()));
         validateVerificationRequirementsOnCreate(requisition);
         requisition.setHrApproverId(resolveHrApprover(requisition.getHrApproverId(), requisition.getDepartment()));
         Requisition saved = requisitionRepository.save(requisition);
@@ -175,6 +180,8 @@ public class RequisitionService {
         addChange(changes, "hiring manager", existing.getHiringManagerId(), updated.getHiringManagerId());
         List<String> normalisedRecruiterIds = validateAndNormaliseRecruiterIds(updated.getAssignedRecruiterIds());
         addChange(changes, "assigned recruiters", existing.getAssignedRecruiterIds(), normalisedRecruiterIds);
+        List<String> team = validateTeam(existing.getTeamMemberIds(), updated.getTeamMemberIds());
+        addChange(changes, "team", existing.getTeamMemberIds(), team);
         addChange(changes, "job profile", existing.getJobProfileId(), updated.getJobProfileId());
         addChange(changes, "job grade", existing.getJobGrade(), updated.getJobGrade());
         addChange(changes, "occupational level", existing.getOccupationalLevel(), updated.getOccupationalLevel());
@@ -200,6 +207,7 @@ public class RequisitionService {
         existing.setJustification(sanitizedJustification);
         existing.setHiringManagerId(updated.getHiringManagerId());
         existing.setAssignedRecruiterIds(normalisedRecruiterIds);
+        existing.setTeamMemberIds(team);
         // #46: picking a job profile in edit mode previously had no effect past DRAFT — the
         // requisition's own save path never carried these across, only create() did.
         existing.setJobProfileId(updated.getJobProfileId());
@@ -561,6 +569,89 @@ public class RequisitionService {
         return deduped;
     }
 
+    /** Roles that never belong on a requisition's team: candidates, internal applicants, the platform operator. */
+    private static final Set<User.Role> NOT_ON_A_TEAM =
+            Set.of(User.Role.APPLICANT, User.Role.EMPLOYEE, User.Role.PLATFORM_OWNER);
+
+    private static boolean mayJoinTeam(User user) {
+        return user.isEnabled() && user.getRole() != null && !NOT_ON_A_TEAM.contains(user.getRole());
+    }
+
+    /** Everyone who can be added to a requisition's team, by name. */
+    public List<User> teamCandidates() {
+        return userRepository.findAll().stream()
+                .filter(RequisitionService::mayJoinTeam)
+                .sorted(Comparator.comparing(User::getFirstName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))
+                        .thenComparing(User::getLastName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                .toList();
+    }
+
+    /**
+     * De-duplicates the team and refuses anyone who cannot be added. People already on it are kept
+     * without being re-checked, so a colleague who has since left does not block every later save.
+     * Null when empty, for the reason given in {@link #validateAndNormaliseRecruiterIds}.
+     */
+    private List<String> validateTeam(List<String> current, List<String> requested) {
+        if (requested == null || requested.isEmpty()) {
+            return null;
+        }
+        List<String> team = new ArrayList<>(new LinkedHashSet<>(requested));
+        List<String> refused = team.stream()
+                .filter(id -> current == null || !current.contains(id))
+                .filter(id -> userRepository.findById(id).filter(RequisitionService::mayJoinTeam).isEmpty())
+                .toList();
+        if (!refused.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "These people cannot be added to the team: " + String.join(", ", refused));
+        }
+        return team;
+    }
+
+    /**
+     * Change who is on the team, at any status. Separate from {@link #update} because that is closed
+     * after DRAFT, while a team is usually settled once the requisition is approved.
+     */
+    public Requisition updateTeam(String id, List<String> teamMemberIds, String actorUserId) {
+        Requisition requisition = requisitionRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Requisition not found: " + id));
+        List<String> before = requisition.getTeamMemberIds() == null ? List.of() : requisition.getTeamMemberIds();
+        List<String> team = validateTeam(before, teamMemberIds);
+        List<String> after = team == null ? List.of() : team;
+        List<String> added = after.stream().filter(member -> !before.contains(member)).toList();
+        List<String> removed = before.stream().filter(member -> !after.contains(member)).toList();
+        if (added.isEmpty() && removed.isEmpty()) {
+            return requisition;
+        }
+
+        requisition.setTeamMemberIds(team);
+        Requisition saved = requisitionRepository.save(requisition);
+
+        audit(actorUserId, "REQUISITION_TEAM_UPDATED", id, "Team changed"
+                + (added.isEmpty() ? "" : "; added " + teamNames(added))
+                + (removed.isEmpty() ? "" : "; removed " + teamNames(removed)));
+        teamNotifier.membersAdded(saved, added);
+        return saved;
+    }
+
+    private String teamNames(List<String> ids) {
+        return ids.stream()
+                .map(id -> userRepository.findById(id).map(User::getUsername).orElse(id))
+                .collect(Collectors.joining(", "));
+    }
+
+    /** The people on the team, resolved to users. Accounts that no longer exist are left out. */
+    public List<User> getTeam(String requisitionId) {
+        Requisition requisition = requisitionRepository.findById(requisitionId)
+                .orElseThrow(() -> new IllegalArgumentException("Requisition not found: " + requisitionId));
+        if (requisition.getTeamMemberIds() == null) {
+            return List.of();
+        }
+        return requisition.getTeamMemberIds().stream()
+                .map(userRepository::findById)
+                .flatMap(Optional::stream)
+                .toList();
+    }
+
     /** Resolved names, not just ids, so the frontend can render who is assigned. */
     public List<User> getAssignedRecruiters(String requisitionId) {
         Requisition requisition = requisitionRepository.findById(requisitionId)
@@ -668,6 +759,7 @@ public class RequisitionService {
                 String.format("Approved at %s stage by %s; status %s -> %s%s",
                         stage.name(), actor(actorName), previousStatus, req.getStatus(),
                         commentSuffix(comment)));
+        teamNotifier.requisitionApproved(saved);
         return saved;
     }
 

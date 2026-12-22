@@ -541,6 +541,13 @@ public class NotificationService {
 
     public void sendInternalNotification(String recipientId, String title, String message,
                                          NotificationType type, NotificationPriority priority) {
+        sendInternalNotification(recipientId, title, message, type, priority, null, null);
+    }
+
+    /** As above, with a link the reader can follow to the record the notice is about. */
+    public void sendInternalNotification(String recipientId, String title, String message,
+                                         NotificationType type, NotificationPriority priority,
+                                         String actionUrl, String actionLabel) {
         try {
             Notification notification = new Notification();
             notification.setRecipientId(recipientId);
@@ -549,6 +556,8 @@ public class NotificationService {
             notification.setPriority(priority);
             notification.setTitle(title);
             notification.setMessage(message);
+            notification.setActionUrl(actionUrl);
+            notification.setActionLabel(actionLabel);
             notification.setIsDelivered(true);
             notification.setDeliveredAt(LocalDateTime.now());
 

@@ -42,6 +42,9 @@ public class PipelineService {
     @Autowired
     private NotificationService notificationService;
 
+    @Autowired
+    private RequisitionTeamNotifier teamNotifier;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     // Core transition operations
@@ -121,6 +124,7 @@ public class PipelineService {
                 currentStage != null ? currentStage.getDisplayName() : "Start",
                 targetStage.getDisplayName());
         }
+        teamNotifier.candidateMoved(application, currentStage, targetStage);
 
         return savedTransition;
     }
