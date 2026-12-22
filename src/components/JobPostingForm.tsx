@@ -7,7 +7,8 @@ import { useDepartments } from '@/hooks/useDepartments';
 import { useEmploymentTypes, useExperienceLevels, useSalaryCurrencies } from '@/hooks/useLookups';
 import AiAssistPanel from '@/components/ai/AiAssistPanel';
 import AiJobDescriptionWriter from '@/components/ai/AiJobDescriptionWriter';
-import { JobDescriptionResult } from '@/types/ai';
+import AiSkillKeywordSuggestion from '@/components/ai/AiSkillKeywordSuggestion';
+import { JobDescriptionResult, SkillKeywordSuggestionResult } from '@/types/ai';
 import { ArrowLeftIcon, BookmarkIcon } from '@heroicons/react/24/outline';
 import { useToast } from '@/components/Toast';
 import { useWizardDraft } from '@/hooks/useWizardDraft';
@@ -44,6 +45,9 @@ interface JobPostingData {
   responsibilities: string;
   qualifications: string;
   benefits: string;
+  requiredSkills: string[];
+  preferredSkills: string[];
+  sourcingKeywords: string[];
   salaryMin?: number;
   salaryMax?: number;
   salaryCurrency: string;
@@ -87,6 +91,9 @@ const DEFAULT_JOB_POSTING_DATA: JobPostingData = {
   responsibilities: '',
   qualifications: '',
   benefits: '',
+  requiredSkills: [],
+  preferredSkills: [],
+  sourcingKeywords: [],
   salaryCurrency: 'ZAR',
   remoteWorkAllowed: false,
   travelRequired: false,
@@ -125,6 +132,9 @@ export default function JobPostingForm({ jobPostingId, initialData, currentUserI
     responsibilities: '',
     qualifications: '',
     benefits: '',
+    requiredSkills: [],
+    preferredSkills: [],
+    sourcingKeywords: [],
     salaryCurrency: 'ZAR',
     remoteWorkAllowed: false,
     travelRequired: false,
@@ -143,6 +153,9 @@ export default function JobPostingForm({ jobPostingId, initialData, currentUserI
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [draftId, setDraftId] = useState<string | number | undefined>(undefined);
+  const [requiredSkillInput, setRequiredSkillInput] = useState('');
+  const [preferredSkillInput, setPreferredSkillInput] = useState('');
+  const [sourcingKeywordInput, setSourcingKeywordInput] = useState('');
 
   const actorId = useMemo(() => {
     if (currentUserId) return String(currentUserId);
@@ -260,6 +273,26 @@ export default function JobPostingForm({ jobPostingId, initialData, currentUserI
       return next;
     });
   }, []);
+
+  const handleSkillKeywordSuggestionApply = useCallback((result: SkillKeywordSuggestionResult) => {
+    setFormData(prev => ({
+      ...prev,
+      requiredSkills: Array.from(new Set([...prev.requiredSkills, ...result.suggestedRequiredSkills])),
+      preferredSkills: Array.from(new Set([...prev.preferredSkills, ...result.suggestedPreferredSkills])),
+      sourcingKeywords: Array.from(new Set([...prev.sourcingKeywords, ...result.sourcingKeywords])),
+    }));
+  }, []);
+
+  const addTag = (field: 'requiredSkills' | 'preferredSkills' | 'sourcingKeywords', value: string, setter: (v: string) => void) => {
+    const trimmed = value.trim();
+    if (!trimmed || formData[field].includes(trimmed)) return;
+    setFormData(prev => ({ ...prev, [field]: [...prev[field], trimmed] }));
+    setter('');
+  };
+
+  const removeTag = (field: 'requiredSkills' | 'preferredSkills' | 'sourcingKeywords', index: number) => {
+    setFormData(prev => ({ ...prev, [field]: prev[field].filter((_, i) => i !== index) }));
+  };
 
   const canProceedFromStep = (step: number): boolean => {
     switch (step) {
@@ -565,6 +598,78 @@ export default function JobPostingForm({ jobPostingId, initialData, currentUserI
           onChange={(html) => handleInputChange('benefits', html)}
           placeholder="List the benefits, perks, and what makes this opportunity attractive..."
         />
+      </div>
+
+      <AiAssistPanel title="Suggest Skills & Keywords" feature="AI_SKILL_KEYWORD_SUGGESTION" description="Suggest required/preferred skills and sourcing keywords from the job title and description">
+        <AiSkillKeywordSuggestion
+          title={formData.title}
+          description={stripHtmlToPlainText(formData.description)}
+          onApply={handleSkillKeywordSuggestionApply}
+        />
+      </AiAssistPanel>
+
+      <div>
+        <label className={labelClass}>Required Skills</label>
+        <div className="flex gap-2">
+          <input type="text" value={requiredSkillInput} onChange={(e) => setRequiredSkillInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('requiredSkills', requiredSkillInput, setRequiredSkillInput); } }}
+            className={inputClass} placeholder="Add a required skill and press Enter" />
+          <button type="button" onClick={() => addTag('requiredSkills', requiredSkillInput, setRequiredSkillInput)}
+            className="px-3 py-2 text-sm bg-gray-100 text-gray-700 rounded-[2px] hover:bg-gray-200">Add</button>
+        </div>
+        {formData.requiredSkills.length > 0 && (
+          <div className="flex flex-wrap gap-2 mt-2">
+            {formData.requiredSkills.map((skill, i) => (
+              <span key={i} className="inline-flex items-center gap-1 px-2 py-1 bg-gold-50 text-violet-700 text-xs rounded-control">
+                {skill}
+                <button type="button" onClick={() => removeTag('requiredSkills', i)} className="text-violet-400 hover:text-gold-600">&times;</button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div>
+        <label className={labelClass}>Preferred Skills</label>
+        <div className="flex gap-2">
+          <input type="text" value={preferredSkillInput} onChange={(e) => setPreferredSkillInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('preferredSkills', preferredSkillInput, setPreferredSkillInput); } }}
+            className={inputClass} placeholder="Add a preferred skill and press Enter" />
+          <button type="button" onClick={() => addTag('preferredSkills', preferredSkillInput, setPreferredSkillInput)}
+            className="px-3 py-2 text-sm bg-gray-100 text-gray-700 rounded-[2px] hover:bg-gray-200">Add</button>
+        </div>
+        {formData.preferredSkills.length > 0 && (
+          <div className="flex flex-wrap gap-2 mt-2">
+            {formData.preferredSkills.map((skill, i) => (
+              <span key={i} className="inline-flex items-center gap-1 px-2 py-1 bg-gold-50 text-violet-700 text-xs rounded-control">
+                {skill}
+                <button type="button" onClick={() => removeTag('preferredSkills', i)} className="text-violet-400 hover:text-gold-600">&times;</button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div>
+        <label className={labelClass}>Sourcing Keywords</label>
+        <p className="text-[10px] text-gray-400 mb-1 uppercase tracking-[0.05em]">Used by recruiters when searching external talent sources; not shown to applicants</p>
+        <div className="flex gap-2">
+          <input type="text" value={sourcingKeywordInput} onChange={(e) => setSourcingKeywordInput(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTag('sourcingKeywords', sourcingKeywordInput, setSourcingKeywordInput); } }}
+            className={inputClass} placeholder="Add a sourcing keyword and press Enter" />
+          <button type="button" onClick={() => addTag('sourcingKeywords', sourcingKeywordInput, setSourcingKeywordInput)}
+            className="px-3 py-2 text-sm bg-gray-100 text-gray-700 rounded-[2px] hover:bg-gray-200">Add</button>
+        </div>
+        {formData.sourcingKeywords.length > 0 && (
+          <div className="flex flex-wrap gap-2 mt-2">
+            {formData.sourcingKeywords.map((kw, i) => (
+              <span key={i} className="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-700 text-xs rounded-control">
+                {kw}
+                <button type="button" onClick={() => removeTag('sourcingKeywords', i)} className="text-gray-400 hover:text-gray-600">&times;</button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

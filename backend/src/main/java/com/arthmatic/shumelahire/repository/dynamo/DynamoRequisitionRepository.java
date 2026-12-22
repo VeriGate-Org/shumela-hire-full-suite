@@ -4,6 +4,7 @@ import com.arthmatic.shumelahire.entity.EmploymentType;
 import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.entity.Requisition.RequisitionStatus;
 import com.arthmatic.shumelahire.entity.RequisitionApproval;
+import com.arthmatic.shumelahire.entity.RequisitionCompetency;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 import com.arthmatic.shumelahire.repository.dynamo.items.RequisitionItem;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -302,6 +303,15 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         if (item.getUpdatedAt() != null) {
             entity.setUpdatedAt(TimestampUtils.parseTimestamp(item.getUpdatedAt()));
         }
+        if (item.getCompetenciesJson() != null) {
+            try {
+                entity.setCompetencies(MAPPER.readValue(item.getCompetenciesJson(),
+                        new TypeReference<List<RequisitionCompetency>>() {}));
+            } catch (JsonProcessingException e) {
+                // A malformed list must not make the requisition unreadable.
+                entity.setCompetencies(new java.util.ArrayList<>());
+            }
+        }
         return entity;
     }
 
@@ -394,6 +404,13 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
                 item.setApprovalHistoryJson(MAPPER.writeValueAsString(entity.getApprovalHistory()));
             } catch (JsonProcessingException e) {
                 item.setApprovalHistoryJson(null);
+            }
+        }
+        if (entity.getCompetencies() != null && !entity.getCompetencies().isEmpty()) {
+            try {
+                item.setCompetenciesJson(MAPPER.writeValueAsString(entity.getCompetencies()));
+            } catch (JsonProcessingException e) {
+                item.setCompetenciesJson(null);
             }
         }
         if (entity.getUpdatedAt() != null) {

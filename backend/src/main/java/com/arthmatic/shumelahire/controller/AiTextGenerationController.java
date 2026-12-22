@@ -4,11 +4,13 @@ import com.arthmatic.shumelahire.dto.ai.EmailDraftDto;
 import com.arthmatic.shumelahire.dto.ai.InterviewQuestionDto;
 import com.arthmatic.shumelahire.dto.ai.JobDescriptionDto;
 import com.arthmatic.shumelahire.dto.ai.ScreeningNotesDto;
+import com.arthmatic.shumelahire.dto.ai.SkillKeywordSuggestionDto;
 import com.arthmatic.shumelahire.service.ai.AiService;
 import com.arthmatic.shumelahire.service.ai.features.EmailDraftingAiService;
 import com.arthmatic.shumelahire.service.ai.features.InterviewQuestionAiService;
 import com.arthmatic.shumelahire.service.ai.features.JobDescriptionAiService;
 import com.arthmatic.shumelahire.service.ai.features.ScreeningNotesAiService;
+import com.arthmatic.shumelahire.service.ai.features.SkillKeywordSuggestionAiService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -27,18 +29,21 @@ public class AiTextGenerationController {
     private final ScreeningNotesAiService screeningNotesAiService;
     private final EmailDraftingAiService emailDraftingAiService;
     private final InterviewQuestionAiService interviewQuestionAiService;
+    private final SkillKeywordSuggestionAiService skillKeywordSuggestionAiService;
 
     public AiTextGenerationController(
             AiService aiService,
             JobDescriptionAiService jobDescriptionAiService,
             ScreeningNotesAiService screeningNotesAiService,
             EmailDraftingAiService emailDraftingAiService,
-            InterviewQuestionAiService interviewQuestionAiService) {
+            InterviewQuestionAiService interviewQuestionAiService,
+            SkillKeywordSuggestionAiService skillKeywordSuggestionAiService) {
         this.aiService = aiService;
         this.jobDescriptionAiService = jobDescriptionAiService;
         this.screeningNotesAiService = screeningNotesAiService;
         this.emailDraftingAiService = emailDraftingAiService;
         this.interviewQuestionAiService = interviewQuestionAiService;
+        this.skillKeywordSuggestionAiService = skillKeywordSuggestionAiService;
     }
 
     @GetMapping("/status")
@@ -106,5 +111,18 @@ public class AiTextGenerationController {
         }
         String userId = authentication.getName();
         return ResponseEntity.ok(interviewQuestionAiService.generateQuestions(userId, request));
+    }
+
+    /** Register #45 (Half B). */
+    @PostMapping("/skill-keyword-suggestion/generate")
+    @FeatureGate("AI_SKILL_KEYWORD_SUGGESTION")
+    public ResponseEntity<?> suggestSkillsAndKeywords(
+            @RequestBody SkillKeywordSuggestionDto.SkillKeywordSuggestionRequest request,
+            Authentication authentication) {
+        if (!aiService.isEnabled()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "AI features are not enabled"));
+        }
+        String userId = authentication.getName();
+        return ResponseEntity.ok(skillKeywordSuggestionAiService.suggest(userId, request));
     }
 }

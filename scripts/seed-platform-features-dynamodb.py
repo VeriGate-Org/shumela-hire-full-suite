@@ -287,6 +287,10 @@ FEATURES = [
      'Generates plain-language narrative summaries of dashboards and reports.',
      'automation', 'STANDARD,ENTERPRISE'),
 
+    ('AI_SKILL_KEYWORD_SUGGESTION', 'AI Skill & Keyword Suggestion',
+     'Suggests required/preferred skills and sourcing keywords for a job posting from its title, description, and competencies.',
+     'automation', 'STANDARD,ENTERPRISE'),
+
     # Talent module features referenced by PlatformModule.featureCodes but missing
     ('JOB_TEMPLATES', 'Job Posting Templates',
      'Reusable job posting templates for common roles, reducing time-to-post for recurring vacancies.',

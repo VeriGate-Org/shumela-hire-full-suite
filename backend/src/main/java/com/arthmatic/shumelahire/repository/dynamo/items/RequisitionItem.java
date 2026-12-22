@@ -74,6 +74,8 @@ public class RequisitionItem {
     private String updatedAt;
     /** Approval chain history, serialised as JSON. Null on records predating delegation routing. */
     private String approvalHistoryJson;
+    /** Leadership/technical/behavioural competencies, serialised as JSON — register #45. */
+    private String competenciesJson;
 
     // ── Table keys ───────────────────────────────────────────────────────────
 
@@ -232,4 +234,8 @@ public class RequisitionItem {
     @DynamoDbAttribute("approvalHistoryJson")
     public String getApprovalHistoryJson() { return approvalHistoryJson; }
     public void setApprovalHistoryJson(String approvalHistoryJson) { this.approvalHistoryJson = approvalHistoryJson; }
+
+    @DynamoDbAttribute("competenciesJson")
+    public String getCompetenciesJson() { return competenciesJson; }
+    public void setCompetenciesJson(String competenciesJson) { this.competenciesJson = competenciesJson; }
 }

@@ -186,6 +186,17 @@ export const AI_FEATURES: AiFeature[] = [
     runsIn: ['Reports'],
     launchable: false,
   },
+  {
+    id: 'skill-keyword-suggestion',
+    component: 'AiSkillKeywordSuggestion',
+    flag: 'AI_SKILL_KEYWORD_SUGGESTION',
+    label: 'Skill & keyword suggestion',
+    description:
+      'Suggests required/preferred skills and sourcing keywords for a job posting, from its title and description. A person reviews them before they are added.',
+    level: 'advisory',
+    runsIn: ['Job postings'],
+    launchable: false,
+  },
 ];
 
 /**

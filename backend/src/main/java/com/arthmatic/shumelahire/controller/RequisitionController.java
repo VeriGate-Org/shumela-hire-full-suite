@@ -141,6 +141,20 @@ public class RequisitionController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    /**
+     * Register #45 — behavioural competencies present on the linked job profile but missing from
+     * this requisition. Empty when there is no linked profile, or nothing is missing. Warning-level
+     * only — this never blocks anything, it only names a gap for staff to see.
+     */
+    @GetMapping("/{id}/competency-check")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE', 'HR_ADMINISTRATOR')")
+    public ResponseEntity<List<String>> competencyCheck(Authentication authentication, @PathVariable String id) {
+        return requisitionService.findById(id)
+                .filter(requisition -> RequisitionAccess.mayRead(authentication, requisition))
+                .map(requisition -> ResponseEntity.ok(requisitionService.validateCompetencies(requisition)))
+                .orElse(ResponseEntity.notFound().build());
+    }
+
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
     public ResponseEntity<Requisition> create(Authentication authentication, @RequestBody Requisition requisition) {

@@ -90,6 +90,14 @@ public class Requisition extends TenantAwareEntity {
     private String contractDuration;
 
     /**
+     * Leadership/technical/behavioural competencies — register #45. When built from a job profile,
+     * {@code BEHAVIOURAL} entries are pre-populated from that profile's UCF competency list
+     * client-side (the mechanically-checkable half); {@code LEADERSHIP}/{@code TECHNICAL} have no
+     * job-profile-side source today and are always requisition-authored.
+     */
+    private List<RequisitionCompetency> competencies;
+
+    /**
      * What must be verified before a candidate may progress past Background Check, for any Job
      * Posting raised from this requisition. JSON array of check type codes, same convention as the
      * (read-only, inherited) copy a Job Posting carries.
@@ -244,6 +252,9 @@ public class Requisition extends TenantAwareEntity {
 
     public String getContractDuration() { return contractDuration; }
     public void setContractDuration(String contractDuration) { this.contractDuration = contractDuration; }
+
+    public List<RequisitionCompetency> getCompetencies() { return competencies; }
+    public void setCompetencies(List<RequisitionCompetency> competencies) { this.competencies = competencies; }
 
     public String getRequiredCheckTypes() { return requiredCheckTypes; }
     public void setRequiredCheckTypes(String requiredCheckTypes) { this.requiredCheckTypes = requiredCheckTypes; }
