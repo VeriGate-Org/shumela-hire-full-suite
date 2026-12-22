@@ -5,7 +5,7 @@ import { referenceCheckService, ReferenceCheck } from '@/services/referenceCheck
 import ReferenceCheckForm from '@/components/referenceCheck/ReferenceCheckForm';
 import Modal from '@/components/Modal';
 import StatusPill from '@/components/StatusPill';
-import { PlusIcon, PhoneIcon } from '@heroicons/react/24/outline';
+import { PlusIcon, PhoneIcon, ChevronDownIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 
 interface ReferenceCheckPanelProps {
   applicationId: string;
@@ -38,6 +38,8 @@ export default function ReferenceCheckPanel({
 
   const [phoneCompletionId, setPhoneCompletionId] = useState<string | null>(null);
   const [phoneQuestions, setPhoneQuestions] = useState<string[]>([]);
+
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -183,30 +185,61 @@ export default function ReferenceCheckPanel({
         <p className="text-sm text-gray-500">No reference checks requested yet.</p>
       ) : (
         <ul className="space-y-2">
-          {checks.map((check) => (
-            <li key={check.id} className="flex items-center justify-between border border-gray-200 rounded-md px-3 py-2">
-              <div>
-                <p className="text-sm font-medium text-gray-900">{check.refereeName}</p>
-                <p className="text-xs text-gray-500">
-                  {check.refereeEmail}
-                  {check.completionMethod === 'PHONE' && ' · completed by phone'}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <StatusPill value={check.status} size="sm" />
-                {!readOnly && check.status !== 'COMPLETED' && (
+          {checks.map((check) => {
+            const isCompleted = check.status === 'COMPLETED';
+            const isExpanded = expandedId === check.id;
+            const hasAnswers = isCompleted && (check.responses?.length ?? 0) > 0;
+            return (
+              <li key={check.id} className="border border-gray-200 rounded-md px-3 py-2">
+                <div className="flex items-center justify-between">
                   <button
                     type="button"
-                    onClick={() => openPhoneCompletion(check.id)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#05527E] hover:text-[#043f61]"
-                    title="Complete by phone"
+                    disabled={!hasAnswers}
+                    onClick={() => setExpandedId((id) => (id === check.id ? null : check.id))}
+                    className="flex items-center gap-1.5 text-left disabled:cursor-default"
                   >
-                    <PhoneIcon className="h-4 w-4" /> Complete by phone
+                    {hasAnswers &&
+                      (isExpanded ? (
+                        <ChevronDownIcon className="h-4 w-4 shrink-0 text-gray-400" />
+                      ) : (
+                        <ChevronRightIcon className="h-4 w-4 shrink-0 text-gray-400" />
+                      ))}
+                    <span>
+                      <p className="text-sm font-medium text-gray-900">{check.refereeName}</p>
+                      <p className="text-xs text-gray-500">
+                        {check.refereeEmail}
+                        {check.completionMethod === 'PHONE' && ' · completed by phone'}
+                      </p>
+                    </span>
                   </button>
+                  <div className="flex items-center gap-2">
+                    <StatusPill value={check.status} size="sm" />
+                    {!readOnly && check.status !== 'COMPLETED' && (
+                      <button
+                        type="button"
+                        onClick={() => openPhoneCompletion(check.id)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#05527E] hover:text-[#043f61]"
+                        title="Complete by phone"
+                      >
+                        <PhoneIcon className="h-4 w-4" /> Complete by phone
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {isExpanded && hasAnswers && (
+                  <dl className="mt-3 space-y-2 border-t border-gray-100 pt-3">
+                    {check.responses!.map((response) => (
+                      <div key={response.questionId}>
+                        <dt className="text-xs font-medium text-gray-700">{response.questionText}</dt>
+                        <dd className="text-sm text-gray-900 mt-0.5">{response.answerText || '—'}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 )}
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
 
