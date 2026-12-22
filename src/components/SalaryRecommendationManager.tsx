@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useToast } from '@/components/Toast';
+import { useAuth } from '@/contexts/AuthContext';
 import { CurrencyDollarIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import { salaryRecommendationService } from '@/services/salaryRecommendationService';
 import { useDepartments } from '@/hooks/useDepartments';
@@ -39,8 +40,16 @@ function formatCurrency(amount?: number, currency = 'ZAR'): string {
   return new Intl.NumberFormat('en-ZA', { style: 'currency', currency }).format(amount);
 }
 
+// Approve/Reject/Return are narrowed to these two roles on SalaryRecommendationController
+// (ADMIN/HR_MANAGER) — narrower than the ADMIN/HR_MANAGER/RECRUITER/HIRING_MANAGER default this
+// queue is otherwise open to. Without this check a recruiter or hiring manager sees their own
+// queue's Approve/Reject/Return buttons and gets a 403 on click.
+const CAN_APPROVE_REJECT_RETURN = new Set(['ADMIN', 'HR_MANAGER']);
+
 export default function SalaryRecommendationManager() {
   const { toast } = useToast();
+  const { user } = useAuth();
+  const canApproveRejectReturn = CAN_APPROVE_REJECT_RETURN.has(user?.role ?? '');
   const { departments } = useDepartments();
   const { positionLevels } = usePositionLevels();
   const [recommendations, setRecommendations] = useState<SalaryRecommendation[]>([]);
@@ -230,7 +239,7 @@ export default function SalaryRecommendationManager() {
       );
     }
 
-    if (rec.status === SalaryRecommendationStatus.PENDING_APPROVAL || rec.status === SalaryRecommendationStatus.RECOMMENDED) {
+    if (canApproveRejectReturn && (rec.status === SalaryRecommendationStatus.PENDING_APPROVAL || rec.status === SalaryRecommendationStatus.RECOMMENDED)) {
       actions.push(
         <button key="approve" onClick={() => setShowApproveModal({ id: rec.id })} disabled={isLoading}
           className="text-xs px-2 py-1 bg-green-50 text-green-700 border border-green-200 rounded hover:bg-green-100 disabled:opacity-50">
@@ -245,7 +254,7 @@ export default function SalaryRecommendationManager() {
 
     // Returnable wherever somebody is holding it for a decision — the same guard the server
     // applies, so the button is never offered where the call would be refused.
-    if (canReturn(rec as unknown as RecommendationRow)) {
+    if (canApproveRejectReturn && canReturn(rec as unknown as RecommendationRow)) {
       actions.push(
         <button key="return" onClick={() => setShowReturnModal({ id: rec.id })} disabled={isLoading}
           className="text-xs px-2 py-1 bg-surface-gold text-accent-gold-on-tint border border-border rounded-control hover:opacity-80 disabled:opacity-50">

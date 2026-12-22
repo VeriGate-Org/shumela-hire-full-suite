@@ -2,16 +2,28 @@
 
 import React, { useState } from 'react';
 import { useToast } from '@/components/Toast';
+import { useAuth } from '@/contexts/AuthContext';
 import { vacancyReportService } from '@/services/vacancyReportService';
 
 interface VacancyReportActionsProps {
   jobId: string;
-  showDemographics?: boolean;
 }
 
-export default function VacancyReportActions({ jobId, showDemographics = false }: VacancyReportActionsProps) {
+// Must match VacancyReportController's @PreAuthorize roles exactly, per endpoint — a visible
+// button whose click 403s is worse than no button at all.
+const CAN_VIEW_SUMMARY_OR_RESPONSE_HANDLING = new Set(['ADMIN', 'HR_MANAGER', 'RECRUITER']);
+const CAN_VIEW_SHORTLIST_PACK = new Set(['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER']);
+const CAN_VIEW_DEMOGRAPHICS = new Set(['ADMIN', 'HR_MANAGER']);
+
+export default function VacancyReportActions({ jobId }: VacancyReportActionsProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [downloading, setDownloading] = useState<string | null>(null);
+
+  const role = user?.role ?? '';
+  const canViewSummaryOrResponseHandling = CAN_VIEW_SUMMARY_OR_RESPONSE_HANDLING.has(role);
+  const canViewShortlistPack = CAN_VIEW_SHORTLIST_PACK.has(role);
+  const canViewDemographics = CAN_VIEW_DEMOGRAPHICS.has(role);
 
   const handleDownload = async (type: 'summary' | 'shortlist' | 'response-handling' | 'demographics') => {
     setDownloading(type);
@@ -45,31 +57,37 @@ export default function VacancyReportActions({ jobId, showDemographics = false }
       </h4>
 
       <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => handleDownload('summary')}
-          disabled={downloading !== null}
-          className="inline-flex items-center px-3 py-2 text-sm font-medium text-violet-700 bg-gold-50 border border-violet-200 rounded-control hover:bg-gold-100 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {downloading === 'summary' ? 'Generating...' : 'Vacancy Summary'}
-        </button>
+        {canViewSummaryOrResponseHandling && (
+          <button
+            onClick={() => handleDownload('summary')}
+            disabled={downloading !== null}
+            className="inline-flex items-center px-3 py-2 text-sm font-medium text-violet-700 bg-gold-50 border border-violet-200 rounded-control hover:bg-gold-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {downloading === 'summary' ? 'Generating...' : 'Vacancy Summary'}
+          </button>
+        )}
 
-        <button
-          onClick={() => handleDownload('shortlist')}
-          disabled={downloading !== null}
-          className="inline-flex items-center px-3 py-2 text-sm font-medium text-violet-700 bg-gold-50 border border-violet-200 rounded-control hover:bg-gold-100 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {downloading === 'shortlist' ? 'Generating...' : 'Shortlist Pack'}
-        </button>
+        {canViewShortlistPack && (
+          <button
+            onClick={() => handleDownload('shortlist')}
+            disabled={downloading !== null}
+            className="inline-flex items-center px-3 py-2 text-sm font-medium text-violet-700 bg-gold-50 border border-violet-200 rounded-control hover:bg-gold-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {downloading === 'shortlist' ? 'Generating...' : 'Shortlist Pack'}
+          </button>
+        )}
 
-        <button
-          onClick={() => handleDownload('response-handling')}
-          disabled={downloading !== null}
-          className="inline-flex items-center px-3 py-2 text-sm font-medium text-violet-700 bg-gold-50 border border-violet-200 rounded-control hover:bg-gold-100 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {downloading === 'response-handling' ? 'Generating...' : 'Response Handling'}
-        </button>
+        {canViewSummaryOrResponseHandling && (
+          <button
+            onClick={() => handleDownload('response-handling')}
+            disabled={downloading !== null}
+            className="inline-flex items-center px-3 py-2 text-sm font-medium text-violet-700 bg-gold-50 border border-violet-200 rounded-control hover:bg-gold-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {downloading === 'response-handling' ? 'Generating...' : 'Response Handling'}
+          </button>
+        )}
 
-        {showDemographics && (
+        {canViewDemographics && (
           <button
             onClick={() => handleDownload('demographics')}
             disabled={downloading !== null}
