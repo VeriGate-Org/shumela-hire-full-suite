@@ -63,6 +63,12 @@ public class ReferenceCheck extends TenantAwareEntity {
 
     private LocalDateTime completedAt;
 
+    /** Set once a no-response reminder has actually gone out — the reminder sweep's idempotency
+     *  marker, same single-fire shape as {@code RequisitionKpiWarningService}'s warning flag. Null
+     *  means either not yet due, or due but the send failed (left null on purpose, so the next
+     *  sweep retries rather than silently giving up). */
+    private LocalDateTime lastReminderSentAt;
+
     private List<ReferenceCheckResponse> responses;
 
     private LocalDateTime createdAt;
@@ -122,6 +128,9 @@ public class ReferenceCheck extends TenantAwareEntity {
 
     public LocalDateTime getCompletedAt() { return completedAt; }
     public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
+
+    public LocalDateTime getLastReminderSentAt() { return lastReminderSentAt; }
+    public void setLastReminderSentAt(LocalDateTime lastReminderSentAt) { this.lastReminderSentAt = lastReminderSentAt; }
 
     public List<ReferenceCheckResponse> getResponses() { return responses; }
     public void setResponses(List<ReferenceCheckResponse> responses) { this.responses = responses; }

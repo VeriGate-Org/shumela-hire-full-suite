@@ -48,6 +48,7 @@ class ScheduledJobRegistryTest {
             "leavecarryforward",
             "leaveescalation",
             "metricscomputation",
+            "referencecheckreminder",
             "reportschedules",
             "requisitionkpiwarning",
             "sagesync",
@@ -60,6 +61,7 @@ class ScheduledJobRegistryTest {
     private SageSyncEngine sage;
     private JobAdExpirationScheduler jobAds;
     private ReportScheduleRunner reportRunner;
+    private ReferenceCheckService referenceCheckService;
     private ScheduledJobRegistry registry;
 
     /** An ObjectProvider that has the bean. */
@@ -91,6 +93,7 @@ class ScheduledJobRegistryTest {
         sage = mock(SageSyncEngine.class);
         jobAds = mock(JobAdExpirationScheduler.class);
         reportRunner = mock(ReportScheduleRunner.class);
+        referenceCheckService = mock(ReferenceCheckService.class);
 
         registry = new ScheduledJobRegistry(
                 new TenantSweep(tenants),
@@ -102,6 +105,7 @@ class ScheduledJobRegistryTest {
                 mock(RequisitionKpiWarningService.class),
                 mock(LeaveBalanceService.class),
                 mock(CertificationRenewalService.class),
+                referenceCheckService,
                 present(jobAds),
                 present(mock(AgencyContractExpirationScheduler.class)),
                 absent(),   // SAP — sap.payroll.enabled is off
@@ -162,6 +166,14 @@ class ScheduledJobRegistryTest {
         registry.run("jobadexpiration");
 
         verify(jobAds).expireJobAds();
+    }
+
+    @Test
+    @DisplayName("the reference-check reminder job runs its real method, once per live tenant")
+    void runsTheReferenceCheckReminderJob() {
+        registry.run("referencecheckreminder");
+
+        verify(referenceCheckService).sendOverdueReminders();
     }
 
     @Test

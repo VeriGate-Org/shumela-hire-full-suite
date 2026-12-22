@@ -1,13 +1,17 @@
 package com.arthmatic.shumelahire.service;
 
+import com.arthmatic.shumelahire.entity.Applicant;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.JobPosting;
+import com.arthmatic.shumelahire.entity.NotificationPriority;
+import com.arthmatic.shumelahire.entity.NotificationType;
 import com.arthmatic.shumelahire.entity.ReferenceCheck;
 import com.arthmatic.shumelahire.entity.ReferenceCheckCompletionMethod;
 import com.arthmatic.shumelahire.entity.ReferenceCheckStatus;
 import com.arthmatic.shumelahire.entity.ReferenceCheckTemplate;
 import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.entity.Tenant;
+import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ReferenceCheckDataRepository;
 import com.arthmatic.shumelahire.repository.ReferenceCheckTemplateDataRepository;
@@ -47,11 +51,13 @@ class ReferenceCheckServiceTest {
     @Mock private ReferenceCheckDataRepository referenceCheckRepository;
     @Mock private ReferenceCheckTemplateDataRepository referenceCheckTemplateRepository;
     @Mock private ApplicationDataRepository applicationRepository;
+    @Mock private ApplicantDataRepository applicantRepository;
     @Mock private ApplicationJobPostingResolver jobPostingResolver;
     @Mock private RequisitionDataRepository requisitionRepository;
     @Mock private EmailService emailService;
     @Mock private AuditLogService auditLogService;
     @Mock private TenantDataRepository tenantRepository;
+    @Mock private NotificationService notificationService;
 
     private ReferenceCheckService service;
 
@@ -63,11 +69,14 @@ class ReferenceCheckServiceTest {
         ReflectionTestUtils.setField(service, "referenceCheckRepository", referenceCheckRepository);
         ReflectionTestUtils.setField(service, "referenceCheckTemplateRepository", referenceCheckTemplateRepository);
         ReflectionTestUtils.setField(service, "applicationRepository", applicationRepository);
+        ReflectionTestUtils.setField(service, "applicantRepository", applicantRepository);
         ReflectionTestUtils.setField(service, "jobPostingResolver", jobPostingResolver);
         ReflectionTestUtils.setField(service, "requisitionRepository", requisitionRepository);
         ReflectionTestUtils.setField(service, "emailService", emailService);
         ReflectionTestUtils.setField(service, "auditLogService", auditLogService);
         ReflectionTestUtils.setField(service, "tenantRepository", tenantRepository);
+        ReflectionTestUtils.setField(service, "notificationService", notificationService);
+        ReflectionTestUtils.setField(service, "reminderWindowDays", 5);
         // A real, parseable APP_URL + a tenant with a subdomain — the two preconditions
         // referenceCheckPublicLink() needs to build a real link rather than logging a failure and
         // leaving the record at PENDING_SEND.
@@ -101,6 +110,20 @@ class ReferenceCheckServiceTest {
         rc.setAccessToken(token);
         rc.setStatus(status);
         rc.setTokenExpiresAt(tokenExpiresAt);
+        return rc;
+    }
+
+    private ReferenceCheck overdueReferenceCheck(String id, LocalDateTime sentAt, LocalDateTime lastReminderSentAt) {
+        ReferenceCheck rc = new ReferenceCheck();
+        rc.setId(id);
+        rc.setApplication(applicationWithId("app-1"));
+        rc.setAccessToken("tok-overdue-" + id);
+        rc.setRefereeName("Jane Referee");
+        rc.setRefereeEmail("jane@example.com");
+        rc.setStatus(ReferenceCheckStatus.SENT);
+        rc.setSentAt(sentAt);
+        rc.setLastReminderSentAt(lastReminderSentAt);
+        rc.setRequestedBy("user-1");
         return rc;
     }
 
@@ -249,6 +272,51 @@ class ReferenceCheckServiceTest {
 
         assertDoesNotThrow(() -> service.enforceReferenceCheckCompletion(application),
                 "one completed check should satisfy a requisition configured to require only one");
+    }
+
+    @Test
+    @DisplayName("sendOverdueReminders emails the referee once and notifies the recruiter the first time a check crosses the window")
+    void sendOverdueReminders_firstTime_emailsAndNotifies() {
+        ReferenceCheck rc = overdueReferenceCheck("rc-overdue-1", LocalDateTime.now().minusDays(6), null);
+        when(referenceCheckRepository.findSentBefore(any())).thenReturn(List.of(rc));
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(applicationWithId("app-1")));
+
+        service.sendOverdueReminders();
+
+        verify(emailService).sendEmail(eq("jane@example.com"), contains("Reminder"), anyString());
+        assertNotNull(rc.getLastReminderSentAt());
+        verify(notificationService).sendInternalNotification(eq("user-1"), anyString(), anyString(),
+                eq(NotificationType.REFERENCE_CHECK_NO_RESPONSE), eq(NotificationPriority.MEDIUM));
+    }
+
+    @Test
+    @DisplayName("sendOverdueReminders does not re-email a referee already reminded, but keeps notifying the recruiter")
+    void sendOverdueReminders_alreadyReminded_onlyNotifiesRecruiter() {
+        ReferenceCheck rc = overdueReferenceCheck("rc-overdue-2", LocalDateTime.now().minusDays(10),
+                LocalDateTime.now().minusDays(5));
+        when(referenceCheckRepository.findSentBefore(any())).thenReturn(List.of(rc));
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(applicationWithId("app-1")));
+
+        service.sendOverdueReminders();
+
+        verify(emailService, never()).sendEmail(anyString(), anyString(), anyString());
+        verify(notificationService).sendInternalNotification(eq("user-1"), anyString(), anyString(),
+                eq(NotificationType.REFERENCE_CHECK_NO_RESPONSE), eq(NotificationPriority.MEDIUM));
+    }
+
+    @Test
+    @DisplayName("sendOverdueReminders leaves lastReminderSentAt null when the reminder email fails, so the next sweep retries")
+    void sendOverdueReminders_emailFails_doesNotMarkAsReminded() {
+        ReferenceCheck rc = overdueReferenceCheck("rc-overdue-3", LocalDateTime.now().minusDays(6), null);
+        when(referenceCheckRepository.findSentBefore(any())).thenReturn(List.of(rc));
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(applicationWithId("app-1")));
+        when(emailService.sendEmail(anyString(), anyString(), anyString())).thenReturn(false);
+
+        service.sendOverdueReminders();
+
+        assertNull(rc.getLastReminderSentAt());
+        verify(notificationService).sendInternalNotification(eq("user-1"), anyString(), contains("failed to send"),
+                eq(NotificationType.REFERENCE_CHECK_NO_RESPONSE), eq(NotificationPriority.MEDIUM));
     }
 
     private ReferenceCheck completed(String id) {

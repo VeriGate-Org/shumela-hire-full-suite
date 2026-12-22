@@ -131,6 +131,9 @@ public class DynamoReferenceCheckRepository
         if (item.getCompletedAt() != null) {
             entity.setCompletedAt(TimestampUtils.parseTimestamp(item.getCompletedAt()));
         }
+        if (item.getLastReminderSentAt() != null) {
+            entity.setLastReminderSentAt(TimestampUtils.parseTimestamp(item.getLastReminderSentAt()));
+        }
         if (item.getResponsesJson() != null) {
             try {
                 entity.setResponses(MAPPER.readValue(item.getResponsesJson(),
@@ -194,6 +197,9 @@ public class DynamoReferenceCheckRepository
         }
         if (entity.getCompletedAt() != null) {
             item.setCompletedAt(entity.getCompletedAt().format(ISO_FMT));
+        }
+        if (entity.getLastReminderSentAt() != null) {
+            item.setLastReminderSentAt(entity.getLastReminderSentAt().format(ISO_FMT));
         }
         if (entity.getResponses() != null && !entity.getResponses().isEmpty()) {
             try {

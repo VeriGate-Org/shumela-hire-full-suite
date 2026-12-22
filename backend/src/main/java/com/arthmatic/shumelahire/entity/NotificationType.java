@@ -49,6 +49,9 @@ public enum NotificationType {
 
     // Candidate consent notifications
     CONSENT_FORM_SENT("Consent Form Sent", "A consent form has been sent for your signature", "✍️", "CONSENT", "bg-yellow-100 text-yellow-800"),
+
+    // Reference check notifications
+    REFERENCE_CHECK_NO_RESPONSE("Reference Check Awaiting Response", "A referee has not yet completed their reference check", "📞", "REFERENCE_CHECK", "bg-orange-100 text-orange-800"),
     
     // Task and reminder notifications
     TASK_ASSIGNED("Task Assigned", "New task has been assigned", "📋", "TASK", "bg-blue-100 text-blue-800"),
