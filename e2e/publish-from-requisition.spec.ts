@@ -117,6 +117,23 @@ test('a recruiter picks an approved requisition, reviews it read-only, and submi
   await next.click();
 
   await expect(page.getByText(/other than you must approve it first/i)).toBeVisible();
+
+  // The review repeats every detail, and only the channels that were chosen.
+  const review = page.getByTestId('posting-review');
+  const reviewed = review.getByRole('region', { name: 'Details' });
+  for (const text of [
+    'Senior Investment Analyst', 'Finance', 'Sandton', 'Positions available', 'No deadline',
+    'Analyse investment proposals for the development finance book.', 'Requirements', 'Benefits',
+  ]) await expect(reviewed).toContainText(text);
+  await expect(reviewed).toContainText(/ZAR 700\s000 – ZAR 900\s000/);
+  const channels = review.getByRole('region', { name: /^Channels/ });
+  await expect(channels.getByRole('listitem')).toHaveText([/Internal Portal/, /LinkedIn/]);
+  await page.screenshot({ path: test.info().outputPath('review.png'), fullPage: true });
+
+  // Changing the channels goes back to that step with the choice kept.
+  await channels.getByRole('button', { name: 'Change channels' }).click();
+  await expect(page.getByRole('checkbox', { name: 'LinkedIn' })).toBeChecked();
+  await next.click();
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Submit for approval', exact: true }).click();
 
@@ -130,7 +147,8 @@ test('arriving from a requisition pre-selects it', async ({ page }) => {
   await stubApi(page);
   await page.goto(`/job-postings/new?requisitionId=${REQ_ID}`);
 
-  await expect(page.getByRole('radio', { name: /senior investment analyst/i })).toBeChecked();
+  // The first load of a run can be slow in the dev server.
+  await expect(page.getByRole('radio', { name: /senior investment analyst/i })).toBeChecked({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: /^next/i })).toBeEnabled();
 });
 
