@@ -3,6 +3,7 @@ package com.arthmatic.shumelahire.controller;
 import com.arthmatic.shumelahire.dto.AssignedInterviewResponse;
 import com.arthmatic.shumelahire.dto.InterviewSummaryResponse;
 import com.arthmatic.shumelahire.entity.*;
+import com.arthmatic.shumelahire.service.InterviewPanelService;
 import com.arthmatic.shumelahire.service.InterviewService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -31,6 +32,9 @@ public class InterviewController {
 
     @Autowired
     private InterviewService interviewService;
+
+    @Autowired
+    private InterviewPanelService interviewPanelService;
 
     @Autowired
     private com.arthmatic.shumelahire.security.ActorResolver actorResolver;
@@ -310,6 +314,56 @@ public class InterviewController {
         } catch (IllegalStateException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
+    }
+
+    // Assign (or update the role of) a panel member — register #90
+    @PostMapping("/{id}/panel")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    public ResponseEntity<?> assignPanelMember(@PathVariable String id,
+                                               @RequestParam String userId,
+                                               @RequestParam(defaultValue = "MEMBER") InterviewPanelRole role) {
+        try {
+            InterviewPanelMember member = interviewPanelService.assignPanelMember(id, userId, role);
+            return ResponseEntity.ok(member);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    // Remove a panel member — register #90
+    @DeleteMapping("/{id}/panel/{userId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    public ResponseEntity<Void> removePanelMember(@PathVariable String id, @PathVariable String userId) {
+        try {
+            interviewPanelService.removePanelMember(id, userId);
+            return ResponseEntity.noContent().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    // The roster, each row paired with its resolved account's safe fields — register #90. Never
+    // returns a raw User (it carries a password field with no @JsonIgnore — see UserInfoController
+    // .getInterviewers()'s own map-based shape, the precedent followed here).
+    @GetMapping("/{id}/panel")
+    public ResponseEntity<List<Map<String, Object>>> getPanel(@PathVariable String id) {
+        List<Map<String, Object>> result = interviewPanelService.getPanelWithUsers(id).stream()
+                .map(pair -> {
+                    Map<String, Object> m = new java.util.HashMap<>();
+                    m.put("id", pair.member().getId());
+                    m.put("userId", pair.member().getUserId());
+                    m.put("role", pair.member().getRole());
+                    m.put("invitedAt", pair.member().getInvitedAt());
+                    m.put("confirmedAt", pair.member().getConfirmedAt());
+                    if (pair.user() != null) {
+                        m.put("name", (pair.user().getFirstName() != null ? pair.user().getFirstName() : "")
+                                + " " + (pair.user().getLastName() != null ? pair.user().getLastName() : ""));
+                        m.put("email", pair.user().getEmail());
+                    }
+                    return m;
+                })
+                .toList();
+        return ResponseEntity.ok(result);
     }
 
     // Check interviewer availability
