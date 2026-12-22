@@ -1,0 +1,50 @@
+[
+  {
+    "clauseNumber": "1",
+    "heading": "Position",
+    "bodyTemplate": "We have pleasure in offering you a position in the {{division}} of the Corporation (Industrial Development Corporation of South Africa Limited, Impofin (Pty) Limited and Findevco (Pty) Limited). You will be contracted as {{position}} within the {{department}} department.",
+    "sortOrder": 1,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "2",
+    "heading": "Commencement",
+    "bodyTemplate": "Your contract will start from {{startDate}} and conclude on {{contractEndDate}}. Your contract appointment is subject to the terms and conditions set out in the attached Agreement.",
+    "sortOrder": 2,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "3",
+    "heading": "Remuneration",
+    "bodyTemplate": "You will be remunerated for your services with a remuneration package, the total cost to the Corporation of which shall not exceed {{remunerationPackage}} per month (pre-tax). The components of the package are subject, where applicable, to the terms of this contract and to the policies and procedures which may be determined by the Corporation from time to time. This offer is subject to the receipt of satisfactory criminal and qualification checks; should any adverse findings become evident, the employment contract may be terminated.",
+    "sortOrder": 3,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "4",
+    "heading": "Office Hours and Overtime",
+    "bodyTemplate": "Normal office hours are from 8h15 to 16h45 with a lunch break from 13h00 to 14h00, representing a 37.5-hour week. In certain instances it may be necessary for you to work overtime to complete assignments timeously, and the Corporation will give you reasonable advance notice.",
+    "sortOrder": 4,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "5",
+    "heading": "Fixed Term Contract",
+    "bodyTemplate": "Your contract appointment is subject to the terms and conditions set out in the fixed term contract between you and the Corporation, a copy of which is attached as Annexure A.",
+    "sortOrder": 5,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "6",
+    "heading": "Acceptance",
+    "bodyTemplate": "If you accept this fixed term contract appointment, subject to the terms and conditions set out in this letter as well as those set out in the service contract entered by you with the Corporation, please sign this letter in the space provided and return the copy to the relevant Talent Acquisition Specialist within five (5) working days of receipt. We take this opportunity to welcome you to the Corporation.",
+    "sortOrder": 6,
+    "conditional": false,
+    "conditionKey": null
+  }
+]

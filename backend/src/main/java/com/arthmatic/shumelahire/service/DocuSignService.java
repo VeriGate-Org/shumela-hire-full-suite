@@ -16,6 +16,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.IOException;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
 import java.security.spec.PKCS8EncodedKeySpec;
@@ -63,6 +64,9 @@ public class DocuSignService implements ESignatureService {
 
     @Autowired
     private ESignatureEventApplier eventApplier;
+
+    @Autowired
+    private ContractDocumentService contractDocumentService;
 
     private final RestTemplate restTemplate = new RestTemplate();
 
@@ -257,12 +261,18 @@ public class DocuSignService implements ESignatureService {
     }
 
     private Map<String, Object> buildEnvelope(Offer offer, String signerEmail, String signerName) {
-        String documentContent = buildOfferDocument(offer);
+        byte[] documentBytes;
+        try {
+            documentBytes = contractDocumentService.renderOfferPackage(offer);
+        } catch (IOException e) {
+            logger.error("Failed to render contract document for offer {}: {}", offer.getOfferNumber(), e.getMessage());
+            throw new RuntimeException("Failed to render contract document", e);
+        }
 
         Map<String, Object> document = new HashMap<>();
-        document.put("documentBase64", Base64.getEncoder().encodeToString(documentContent.getBytes()));
+        document.put("documentBase64", Base64.getEncoder().encodeToString(documentBytes));
         document.put("name", "Offer Letter - " + offer.getOfferNumber());
-        document.put("fileExtension", "html");
+        document.put("fileExtension", "pdf");
         document.put("documentId", "1");
 
         Map<String, Object> signer = new HashMap<>();

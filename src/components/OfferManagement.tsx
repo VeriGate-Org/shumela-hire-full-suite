@@ -7,6 +7,7 @@ import { apiFetch } from '@/lib/api-fetch';
 import { useToast } from '@/components/Toast';
 import AiOfferPrediction from '@/components/ai/AiOfferPrediction';
 import { eSignatureService } from '@/services/eSignatureService';
+import { contractDocumentService } from '@/services/contractDocumentService';
 import { getEnumLabel } from '@/utils/enumLabels';
 import IdentityBand from '@/components/record/IdentityBand';
 import DecisionBar, { PrimaryAction, SecondaryAction } from '@/components/record/DecisionBar';
@@ -144,6 +145,9 @@ interface CreateOfferForm {
   probationaryPeriodDays: string;
   noticePeriodDays: string;
   workLocation: string;
+  division: string;
+  asrClauseApplicable: boolean;
+  asrReviewYear: string;
 }
 
 const EMPTY_CREATE_FORM: CreateOfferForm = {
@@ -158,7 +162,14 @@ const EMPTY_CREATE_FORM: CreateOfferForm = {
   probationaryPeriodDays: '',
   noticePeriodDays: '30',
   workLocation: '',
+  division: '',
+  asrClauseApplicable: false,
+  asrReviewYear: '',
 };
+
+/* Offer types the ASR (annual salary review) clause applies to — permanent appointments only,
+   per the real IDC appointment letter templates. */
+const PERMANENT_OFFER_TYPES = ['FULL_TIME_PERMANENT', 'PART_TIME_PERMANENT'];
 
 const SALARY_FREQUENCIES = ['ANNUALLY', 'MONTHLY', 'HOURLY'];
 
@@ -269,6 +280,7 @@ export default function OfferManagement() {
   const [showESignModal, setShowESignModal] = useState(false);
   const [eSignOffer, setESignOffer] = useState<Offer | null>(null);
   const [eSignLoading, setESignLoading] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
   const [eSignStatuses, setESignStatuses] = useState<Record<number, string>>({});
   const [eSignEnvelopes, setESignEnvelopes] = useState<Record<number, string>>({});
   const [eSignSimulated, setESignSimulated] = useState(false);
@@ -557,6 +569,15 @@ export default function OfferManagement() {
       if (createForm.workLocation) {
         payload.workLocation = createForm.workLocation;
       }
+      if (createForm.division) {
+        payload.division = createForm.division;
+      }
+      if (PERMANENT_OFFER_TYPES.includes(createForm.offerType) && createForm.asrClauseApplicable) {
+        payload.asrClauseApplicable = true;
+        if (createForm.asrReviewYear) {
+          payload.asrReviewYear = Number(createForm.asrReviewYear);
+        }
+      }
 
       const response = await apiFetch(`/api/offers/applications/${createForm.applicationId}`, {
         method: 'POST',
@@ -712,6 +733,24 @@ export default function OfferManagement() {
       </div>
     );
   }
+
+  const handlePreviewDocument = async () => {
+    if (!eSignOffer) return;
+    setPreviewLoading(true);
+    try {
+      const blob = await contractDocumentService.previewOfferDocument(eSignOffer.id);
+      const url = window.URL.createObjectURL(blob);
+      window.open(url, '_blank');
+      // Revoked after a delay rather than immediately: the new tab needs time to actually
+      // fetch the blob URL before it's invalidated out from under it.
+      setTimeout(() => window.URL.revokeObjectURL(url), 30000);
+    } catch (error) {
+      console.error('Error generating document preview:', error);
+      toast(error instanceof Error ? error.message : 'Failed to generate document preview', 'error');
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
 
   const handleSendForSignature = async () => {
     if (!eSignOffer) return;
@@ -1388,6 +1427,20 @@ id="offer-frequency"
                 </div>
               </div>
 
+              {/* Division — the level above department the real contract letters name separately
+                  (e.g. "Group Risk Division"). */}
+              <div>
+                <label htmlFor="offer-division" className="block text-sm font-semibold text-foreground mb-1.5">Division</label>
+                <input
+                  id="offer-division"
+                  type="text"
+                  value={createForm.division}
+                  onChange={(e) => setCreateForm({ ...createForm, division: e.target.value })}
+                  placeholder="e.g. Group Risk Division"
+                  className="w-full px-3.5 py-2.5 border border-border rounded-control text-sm text-foreground bg-card focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-colors"
+                />
+              </div>
+
               {/* Salary + currency */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2">
@@ -1442,6 +1495,37 @@ id="offer-location"
                   />
                 </div>
               </div>
+
+              {/* Annual salary review — permanent appointments only, matches the real appointment
+                  letter's ASR clause: whether this hire's initial package already absorbs the
+                  July review, a per-offer HR judgement call nothing else can derive. */}
+              {PERMANENT_OFFER_TYPES.includes(createForm.offerType) && (
+                <div className="rounded-control border border-border bg-muted p-4">
+                  <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={createForm.asrClauseApplicable}
+                      onChange={(e) => setCreateForm({ ...createForm, asrClauseApplicable: e.target.checked })}
+                      className="rounded border-border"
+                    />
+                    Annual salary review already applied this cycle?
+                  </label>
+                  {createForm.asrClauseApplicable && (
+                    <div className="mt-3">
+                      <label htmlFor="offer-asr-year" className="block text-sm font-semibold text-foreground mb-1.5">Review Year</label>
+                      <input
+                        id="offer-asr-year"
+                        type="number"
+                        min="2000"
+                        value={createForm.asrReviewYear}
+                        onChange={(e) => setCreateForm({ ...createForm, asrReviewYear: e.target.value })}
+                        placeholder="e.g. 2027"
+                        className="w-full sm:w-40 px-3.5 py-2.5 border border-border rounded-control text-sm text-foreground bg-card focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-colors"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Dates */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1832,6 +1916,13 @@ id="offer-notice"
             </div>
 
             <div className="px-6 py-4 border-t border-border flex justify-end gap-3">
+              <button
+                onClick={handlePreviewDocument}
+                disabled={eSignLoading || previewLoading}
+                className="btn-secondary px-5 py-2 text-sm disabled:opacity-50 mr-auto"
+              >
+                {previewLoading ? 'Generating...' : 'Preview document'}
+              </button>
               <button
                 onClick={() => { setShowESignModal(false); setESignOffer(null); }}
                 disabled={eSignLoading}

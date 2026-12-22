@@ -1,0 +1,58 @@
+[
+  {
+    "clauseNumber": "1",
+    "heading": "Position",
+    "bodyTemplate": "We have pleasure in offering you a position in the {{division}} of the Corporation (Industrial Development Corporation of South Africa Limited). You will be employed as {{position}} within the {{department}} department.",
+    "sortOrder": 1,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "2",
+    "heading": "Commencement",
+    "bodyTemplate": "Your period of employment will be from {{startDate}}.",
+    "sortOrder": 2,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "3",
+    "heading": "Remuneration",
+    "bodyTemplate": "You will be remunerated for your services with a package, the total cost to the Corporation of which shall not exceed {{remunerationPackage}} per annum (pre-tax). The components of the package are subject, where applicable, to the terms of the service contract and to the policies and procedures which may be determined by the Corporation from time to time. The initial package is set out in Annexure A, but its final structuring will be agreed once you have assumed duties at the Corporation. This offer is subject to the receipt of satisfactory criminal and qualification checks; should any adverse findings become evident, the employment contract may be terminated.",
+    "sortOrder": 3,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "3.1",
+    "heading": "Annual Salary Review",
+    "bodyTemplate": "Please note that this offer has taken your current remuneration as well as the annual salary review normally undertaken in July annually. Your remuneration will thus not be adjusted as part of the annual salary review process in July {{asrReviewYear}}.",
+    "sortOrder": 4,
+    "conditional": true,
+    "conditionKey": "ASR_CLAUSE"
+  },
+  {
+    "clauseNumber": "4",
+    "heading": "Office Hours and Overtime",
+    "bodyTemplate": "Normal office hours are from 8h15 to 16h45 with a lunch break from 13h00 to 14h00, representing a 37.5-hour week. In certain instances it may be necessary for you to work overtime to complete assignments timeously, and the Corporation will give you reasonable advance notice.",
+    "sortOrder": 5,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "5",
+    "heading": "Service Contract",
+    "bodyTemplate": "Your appointment is subject to the terms and conditions set out in the Service Contract between you and the Corporation, a copy of which is attached as Annexure A. Please also note the other documents required in terms of paragraph 7.1 of the contract.",
+    "sortOrder": 6,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "6",
+    "heading": "Acceptance",
+    "bodyTemplate": "If you accept this appointment, subject to the terms and conditions set out in this letter as well as those set out in the service contract entered by you with the Corporation, please sign this letter in the space provided and return the copy to the Corporation within five (5) working days of receipt. We take this opportunity of welcoming you to the Corporation and trust that you will have a successful and rewarding career with us.",
+    "sortOrder": 7,
+    "conditional": false,
+    "conditionKey": null
+  }
+]

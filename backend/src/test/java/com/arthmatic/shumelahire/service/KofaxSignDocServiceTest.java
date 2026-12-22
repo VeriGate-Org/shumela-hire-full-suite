@@ -8,19 +8,23 @@ import com.arthmatic.shumelahire.repository.OfferDataRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,13 +50,18 @@ class KofaxSignDocServiceTest {
     @Mock
     private RestTemplate restTemplate;
 
+    @Mock
+    private ContractDocumentService contractDocumentService;
+
     @InjectMocks
     private KofaxSignDocService service;
 
     private Offer offer;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws IOException {
+        when(contractDocumentService.renderOfferPackage(any(Offer.class))).thenReturn("%PDF-1.4 fake offer document".getBytes());
+
         ReflectionTestUtils.setField(service, "baseUrl", "https://signdoc.idc.example/signdoc");
         ReflectionTestUtils.setField(service, "username", "svc-shumelahire");
         ReflectionTestUtils.setField(service, "password", "test-password");
@@ -103,6 +112,28 @@ class KofaxSignDocServiceTest {
         assertNotNull(offer.getESignatureSentAt());
         verify(offerRepository).save(offer);
         verify(restTemplate).exchange(contains("/packages/PKG-001/scheduler"), eq(HttpMethod.POST), any(), eq(Void.class));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void sendForSignatureSendsARealPdfNotTheOldHtmlStub() {
+        Map<String, Object> packageResponse = new HashMap<>();
+        packageResponse.put("id", "PKG-001");
+        ArgumentCaptor<HttpEntity> packageRequest = ArgumentCaptor.forClass(HttpEntity.class);
+        when(restTemplate.exchange(contains("/rest/v8/package"), eq(HttpMethod.POST), packageRequest.capture(), eq(Map.class)))
+            .thenReturn(new ResponseEntity<>(packageResponse, HttpStatus.CREATED));
+        when(restTemplate.exchange(contains("/scheduler"), eq(HttpMethod.POST), any(), eq(Void.class)))
+            .thenReturn(new ResponseEntity<>(HttpStatus.OK));
+
+        service.sendForSignature(offer, "candidate@example.com", "Thandi Mokoena");
+
+        Map<String, Object> body = (Map<String, Object>) packageRequest.getValue().getBody();
+        List<Map<String, Object>> documents = (List<Map<String, Object>>) body.get("documents");
+        Map<String, Object> document = documents.get(0);
+
+        assertEquals("application/pdf", document.get("mimeType"));
+        byte[] decoded = Base64.getDecoder().decode((String) document.get("content"));
+        assertTrue(new String(decoded).startsWith("%PDF"), "expected real PDF bytes, not the old HTML stub");
     }
 
     @Test

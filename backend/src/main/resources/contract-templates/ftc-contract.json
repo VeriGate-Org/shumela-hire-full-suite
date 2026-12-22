@@ -1,0 +1,242 @@
+[
+  {
+    "clauseNumber": "1",
+    "heading": "Parties",
+    "bodyTemplate": "The Parties to this Agreement are the Industrial Development Corporation of South Africa Limited (\"the Corporation\") and {{employeeName}} (\"the Employee\"). The Parties agree as set out below.",
+    "sortOrder": 1,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "2",
+    "heading": "Interpretation",
+    "bodyTemplate": "In this Agreement, unless the context indicates a contrary intention: \"Agreement\" means this document, including all annexures hereto. \"Confidential Information\" means any information or data relating to the Corporation and/or any Related Company, in whatever format, which by its nature or content is identifiable as confidential or proprietary, including strategic objectives, business plans, trade secrets, technical information, pricing, customer and supplier information, computer data and source codes, and any information not readily available to a competitor in the ordinary course of business. \"Corporation\" means the Industrial Development Corporation of South Africa Limited. \"Employee\" means {{employeeName}}, with identity number {{idNumber}}. \"Employment Period\" means the period commencing on the Effective Date and ending on the Termination Date. \"Effective Date\" means the later of {{effectiveDate}} or the date on which the Conditions Precedent in clause 3 have been fulfilled or waived by the Corporation. \"Intellectual Property\" means all inventions, patents, trademarks, copyright, trade secrets, business information, computer software, designs and other proprietary rights of any kind, in any jurisdiction worldwide. \"Related Company\" means any company or other entity related to the Corporation as defined in the Companies Act, No. 71 of 2008. \"Termination Date\" means, unless this Agreement is terminated earlier, the last day of the Employment Period as set out in clause 5. Clause headings are for convenience only and are not to be used in interpretation. Where figures are referred to in numerals and in words and there is a conflict, the words shall prevail.",
+    "sortOrder": 2,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "3",
+    "heading": "Conditions Precedent",
+    "bodyTemplate": "Save for clauses 1 to 3 and clauses 6, 14, 15 and 24 to 30, which become effective immediately, this Agreement is subject to the Employee satisfying the Corporation's pre-employment screening procedures, and submitting, within 7 (seven) days of the Signature Date, a birth certificate or other satisfactory proof of age, the originals or certified copies of educational qualifications, and the original or a certified copy of a driver's licence, together with any other documentation reasonably required as part of onboarding. Unless the Conditions Precedent are fulfilled or waived by the Corporation in writing within one calendar month of the Signature Date, this Agreement shall be null and void ab initio, save in respect of the clauses that have immediate effect.",
+    "sortOrder": 3,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "4",
+    "heading": "Appointment",
+    "bodyTemplate": "With effect from the Effective Date, and for the Employment Period, the Corporation hereby appoints the Employee, who accepts such appointment, in the capacity of {{position}}, or in such other capacity and with such job title as the Corporation may from time to time reasonably require, on account of a temporary increase in the volume of work or to work on a specific project of limited or defined duration. The termination of this Agreement through effluxion of time will not give rise to a dismissal for operational reasons or otherwise, and no severance pay or notice pay will be payable except to the extent provided for in the LRA and the BCEA. The Corporation has made no promise or representation regarding renewal of this Agreement, and no legitimate or reasonable expectation of further employment can be said to exist unless the Employee is advised in writing of a further offer.",
+    "sortOrder": 4,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "5",
+    "heading": "Duration",
+    "bodyTemplate": "This Agreement shall endure until {{contractEndDate}}, on which date it shall automatically expire, subject to earlier termination in terms of clause 23.",
+    "sortOrder": 5,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "6",
+    "heading": "Warranties by the Employee",
+    "bodyTemplate": "The Employee warrants that entering into this Agreement will not breach any other obligation binding on the Employee; that the Employee is suitably qualified and that all information supplied to the Corporation regarding experience and qualifications is true and accurate; that the Employee has no undisclosed criminal record or pending proceedings; that the Employee is not disqualified from acting as a director under the Companies Act; that the Employee is free of any conflict of interest between duties owed to the Corporation and private interests; and that the Employee has had the opportunity to secure independent legal and professional advice as to the effect of this Agreement. Each warranty is given as at the Signature Date and the Effective Date and is deemed material to the Corporation's decision to enter into this Agreement. A misrepresentation or withheld material information entitles the Corporation to declare this Agreement null and void.",
+    "sortOrder": 6,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "7",
+    "heading": "The Employee's Obligations",
+    "bodyTemplate": "The Employee shall perform such duties and exercise such powers and functions as may reasonably be assigned by the Corporation, achieve agreed results in line with the Corporation's policies and practices, comply with all lawful and reasonable instructions, devote the whole of the Employee's time and attention to the proper performance of duties, act at all times in good faith and in the Corporation's best interests, foster professional relationships with customers and suppliers, be based at the Corporation's offices in Sandton, Johannesburg (or elsewhere as the Corporation decides), and work such hours, including beyond 45 ordinary hours a week, nightshift or weekends, as the Corporation reasonably requires, without additional overtime payment where remuneration exceeds the statutory overtime threshold. The Employee must promptly disclose any direct or indirect interest in a trade, business or occupation that is similar to or in competition with the Corporation's business, and may not remove documents, correspondence or similar materials from the Corporation's premises other than in the proper performance of duties, nor make adverse public statements about the Corporation.",
+    "sortOrder": 7,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "8",
+    "heading": "Remuneration Package",
+    "bodyTemplate": "The Employee will be entitled to a remuneration package of {{remunerationPackage}} (pre-tax) per month, constituting the Employee's total cost to the Corporation, paid to the Employee's nominated bank account on the last day of each month. Allowances, where applicable, are subject to the Corporation's relevant policies, which the Corporation may revise on one month's notice. Remuneration may be subject to annual review at the Corporation's sole discretion. The Corporation may deduct PAYE, UIF and any other amounts required by law, court order or written agreement, and may set off any undisputed amount owed by the Employee against amounts owed to the Employee.",
+    "sortOrder": 8,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "9",
+    "heading": "Disbursements",
+    "bodyTemplate": "The Corporation shall refund disbursements and expenses reasonably and necessarily incurred by the Employee on the Corporation's behalf, where authorised or ratified by the Corporation and substantiated by vouchers or other reasonable written evidence, subject always to the Corporation's right, in its sole discretion, to review and limit such disbursements and expenditure.",
+    "sortOrder": 9,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "10",
+    "heading": "Benefits / Incentive Schemes",
+    "bodyTemplate": "Should the Employee be eligible to receive any benefits during the course of this Agreement, such benefits shall be provided in terms of the rules of the Corporation's relevant schemes or policies and any applicable legal requirements, as these may be revised by the Corporation from time to time on one month's notice. For the avoidance of doubt, the Employee remains entitled to the rights and benefits provided for in the BCEA.",
+    "sortOrder": 10,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "11",
+    "heading": "Retirement Fund, Group Life Insurance and Medical Aid",
+    "bodyTemplate": "The Employee's remuneration package as stated in clause 8 is on a total cost to company basis and is inclusive of the Employee's and the Corporation's contributions to retirement, group life and medical aid benefits. The Employee may join a retirement fund and medical aid scheme of their own choice in their personal capacity, but may not participate in the Corporation's own schemes.",
+    "sortOrder": 11,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "12",
+    "heading": "Annual Leave",
+    "bodyTemplate": "The Employee shall be entitled to 1.75 annual leave days per month on full pay, taken on dates agreed to or determined by the Corporation and in accordance with the Corporation's leave policy, in addition to all statutory public holidays. No payment will be made in lieu of untaken leave except on termination and as required by law, and no annual leave may be taken once notice of termination has been given.",
+    "sortOrder": 12,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "13",
+    "heading": "Absence, Illness and Incapacity",
+    "bodyTemplate": "Where the Employee is prevented by ill-health, accident or other incapacity from properly performing their duties, the Employee shall promptly furnish satisfactory evidence of such incapacity, in accordance with the Corporation's policy. The Employee is entitled to paid sick leave in accordance with the Corporation's sick leave provisions, subject to the production of satisfactory medical evidence where an absence exceeds 2 consecutive days or occurs on more than 2 occasions in any eight-week period. At the Corporation's request and expense, the Employee shall submit to a medical examination by a doctor of the Corporation's choice to assess fitness for duty.",
+    "sortOrder": 13,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "14",
+    "heading": "Confidentiality Obligations",
+    "bodyTemplate": "The Employee acknowledges that the Confidential Information is a valuable, special and unique asset of the Corporation, and irrevocably undertakes not to use the Confidential Information for the Employee's own benefit or that of any third party, to treat it as strictly private and confidential, not to disclose it without the Corporation's prior written consent, and to take reasonable steps to prevent it falling into unauthorised hands. These undertakings do not apply to information that becomes public other than through the Employee's breach, that was lawfully obtained from a third party under no duty of confidence, or that must be disclosed by law — in which case the Employee shall, where possible, notify the Corporation before disclosure and limit the disclosure as far as lawfully and reasonably possible. A breach of this clause constitutes a material breach of this Agreement.",
+    "sortOrder": 14,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "15",
+    "heading": "Consent to Use Personal Information",
+    "bodyTemplate": "The Employee acknowledges that the Corporation must process the Employee's Personal Information in order to secure and maintain the employment relationship, and that such information may be shared with Related Companies and external business partners such as health care providers and retirement benefit administrators who have a justifiable interest in it. The Employee undertakes to comply with the Corporation's policies on the use of Personal Information and consents to its processing for purposes of the employment relationship, including reference and background checks, attendance and performance records, and personal profile information. The Employee consents to the Processing of Personal Information contained in electronic communications sent or received using the Corporation's facilities, pursuant to clause 19.",
+    "sortOrder": 15,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "16",
+    "heading": "Inventions, Discoveries, Copyright and Documents",
+    "bodyTemplate": "Any Intellectual Property made, created or discovered by the Employee in the course and scope of employment, in connection with or capable of being used in the Corporation's business, shall be disclosed to the Corporation and shall be its absolute property. The Employee shall, at the Corporation's expense, assist in applying for patents or equivalent protection, and hereby assigns to the Corporation the copyright in all works created in the course of employment, waiving any moral rights. All reports, manuals and similar documents created or obtained in the course of employment belong to the Corporation. Should the Employee apply for a patent within one year of the Termination Date in respect of a relevant invention, the Employee shall disclose this to the Corporation, and shall be deemed to have made the invention during the course of employment unless the Employee establishes otherwise.",
+    "sortOrder": 16,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "17",
+    "heading": "Registration Fees",
+    "bodyTemplate": "The Employee shall be responsible for the registration fees of any professional body to which the Employee is required by law to belong.",
+    "sortOrder": 17,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "18",
+    "heading": "Computer Systems",
+    "bodyTemplate": "The Employee will be supplied with a computer and access to the Corporation's network, computer systems and software, to be used solely in pursuance of the Corporation's business activities and subject to the Corporation's information technology policy. The Employee shall not copy software between computers other than in accordance with the applicable licence, and shall not load software onto, or attach hardware to, the Corporation's systems without prior written approval.",
+    "sortOrder": 18,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "19",
+    "heading": "Interception and Monitoring of Electronic Communications",
+    "bodyTemplate": "The Employee consents to the interception and monitoring of communications sent or received using the Corporation's equipment, and waives the protections otherwise afforded under the Regulation of Interception of Communications and Provision of Communication-Related Information Act and POPIA in this regard. The Corporation may check, record and review telephone calls, computer files, records and e-mails and conduct other reasonable compliance, security or risk analysis checks within its policies and guidelines.",
+    "sortOrder": 19,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "20",
+    "heading": "Codes, Procedures, Practices, Rules and Regulations",
+    "bodyTemplate": "The Employee undertakes to familiarise themself with all codes, policies, work practices, procedures, rules and regulations introduced by the Corporation from time to time, which the Corporation may amend on one month's notice. The Corporation's disciplinary and grievance procedures do not form part of this Agreement and serve only as a guideline; a failure to provide the Employee an opportunity to be heard before termination shall not constitute a breach of this Agreement.",
+    "sortOrder": 20,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "21",
+    "heading": "Security and Safety",
+    "bodyTemplate": "The Employee consents to a search of their person or possessions on the Corporation's property, to periodic screening for integrity and competence (including against applicable sanctions lists under the Financial Intelligence Centre Act), and to verification of any disclosures made regarding business or financial interests. The Employee undertakes to refrain from any activity that may prejudice the good name, reputation or legitimate business interests of the Corporation or compromise the security of its records and operations.",
+    "sortOrder": 21,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "22",
+    "heading": "Suspension of Employment",
+    "bodyTemplate": "Where the Corporation suspects the Employee of conduct that may, if proved, justify dismissal, or a breach of this Agreement, the Corporation may suspend the Employee pending an enquiry, without prejudice to its right of summary dismissal. During suspension the Employee shall not work for or attend the Corporation's premises except as instructed, shall remain available to assist with any investigation, and shall continue to receive remuneration and benefits. The Corporation need not provide an opportunity to be heard before suspension, and the suspension itself shall not constitute a breach of this Agreement.",
+    "sortOrder": 22,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "23",
+    "heading": "Termination",
+    "bodyTemplate": "The Corporation may terminate the Employee's employment on any ground recognised in law; a failure to provide an opportunity to be heard before termination shall not constitute a breach of this Agreement. Except where summary dismissal is legally competent or by agreement, the Parties shall provide each other one month's written notice of termination. Where this appointment is governed by a memorandum of agreement or funding arrangement between the Corporation and another entity, this Agreement may be terminated where that arrangement is discontinued for any reason.",
+    "sortOrder": 23,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "24",
+    "heading": "Notices and Domicilia",
+    "bodyTemplate": "The Parties select as their domicilia citandi et executandi the Corporation's address at 19 Fredman Drive, Sandown, 2196, and the Employee's address at {{employeeAddress}}, for the purposes of giving or receiving any notice under this Agreement. A Party may change its domicilium by written notice to the other Party, effective 5 business days after receipt. Notices given by hand, telefax or email shall be presumed received on the date of delivery or transmission during business hours, or the following business day otherwise; any notice actually received shall be deemed properly given regardless of the manner of delivery.",
+    "sortOrder": 24,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "25",
+    "heading": "Stipulations in Favour of Other Group Companies",
+    "bodyTemplate": "Although this Agreement is signed only by the Corporation, its provisions referring to any Related Company are deemed stipulations for their benefit, accepted by them by way of the Corporation's signature, and enforceable by them to the extent permissible in law.",
+    "sortOrder": 25,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "26",
+    "heading": "Applicable Law",
+    "bodyTemplate": "This Agreement shall in all respects be governed by and construed under the laws of the Republic of South Africa.",
+    "sortOrder": 26,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "27",
+    "heading": "Inability to Perform",
+    "bodyTemplate": "Where either Party is prevented from performing its obligations by a new or existing law, or by an event beyond its reasonable control such as a power failure, breakdown of telecommunications, political intervention, sanctions, riot or insurrection, it shall not be liable for failure to perform while that event persists, and may terminate this Agreement if the event persists, or is likely to persist, beyond 30 days. Neither Party shall have any claim for loss or damage arising from such termination.",
+    "sortOrder": 27,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "28",
+    "heading": "General",
+    "bodyTemplate": "This Agreement constitutes the whole agreement between the Parties and supersedes all prior agreements and undertakings relating to its subject matter. No variation, addition, deletion or cancellation shall be of any force unless in writing and signed by the Parties. No indulgence, delay or partial exercise of a right by either Party shall constitute a waiver of that right. All provisions of this Agreement are severable, and an unenforceable provision shall not affect the remainder. Provisions intended to survive termination shall continue to have effect after expiry or termination. Neither this Agreement nor any right or obligation under it may be ceded, delegated or assigned without the other Party's prior written consent. References to writing signed by a Party exclude any form of electronic signature.",
+    "sortOrder": 28,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "29",
+    "heading": "Costs",
+    "bodyTemplate": "Except as otherwise specifically provided, each Party shall bear its own legal costs and expenses of and incidental to the negotiation, drafting, preparation and signature of this Agreement.",
+    "sortOrder": 29,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseNumber": "30",
+    "heading": "Signature",
+    "bodyTemplate": "This Agreement is signed by the Parties on the dates and at the places indicated below, and may be executed in counterparts, each deemed an original. The persons signing in a representative capacity warrant their authority to do so. It is not required, for this Agreement to be valid and enforceable, that a Party initial its pages or have its signature verified by a witness.",
+    "sortOrder": 30,
+    "conditional": false,
+    "conditionKey": null
+  }
+]

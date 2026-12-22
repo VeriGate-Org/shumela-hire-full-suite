@@ -1,8 +1,15 @@
 package com.arthmatic.shumelahire.service;
 
+import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
+import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ConsentRequestDataRepository;
+import com.arthmatic.shumelahire.repository.ContractTemplateDataRepository;
 import com.arthmatic.shumelahire.repository.EmployeeDocumentDataRepository;
+import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
+import com.arthmatic.shumelahire.repository.JobProfileVersionDataRepository;
 import com.arthmatic.shumelahire.repository.OfferDataRepository;
+import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
+import com.arthmatic.shumelahire.repository.TenantDataRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -109,6 +116,50 @@ class ESignatureProviderSelectionTest {
         @Bean
         ESignatureEventApplier eSignatureEventApplier() {
             return new ESignatureEventApplier();
+        }
+
+        // ContractDocumentService's own @Autowired fields still get Spring's post-processing
+        // treatment even though the bean instance below is a Mockito mock — field injection
+        // metadata comes from the class, not from how the instance was constructed — so each of
+        // these needs a stub too.
+        @Bean
+        ContractDocumentService contractDocumentService() {
+            return mock(ContractDocumentService.class);
+        }
+
+        @Bean
+        ContractTemplateDataRepository contractTemplateDataRepository() {
+            return mock(ContractTemplateDataRepository.class);
+        }
+
+        @Bean
+        ApplicantDataRepository applicantDataRepository() {
+            return mock(ApplicantDataRepository.class);
+        }
+
+        @Bean
+        ApplicationDataRepository applicationDataRepository() {
+            return mock(ApplicationDataRepository.class);
+        }
+
+        @Bean
+        JobPostingDataRepository jobPostingDataRepository() {
+            return mock(JobPostingDataRepository.class);
+        }
+
+        @Bean
+        RequisitionDataRepository requisitionDataRepository() {
+            return mock(RequisitionDataRepository.class);
+        }
+
+        @Bean
+        JobProfileVersionDataRepository jobProfileVersionDataRepository() {
+            return mock(JobProfileVersionDataRepository.class);
+        }
+
+        @Bean
+        TenantDataRepository tenantDataRepository() {
+            return mock(TenantDataRepository.class);
         }
     }
 }

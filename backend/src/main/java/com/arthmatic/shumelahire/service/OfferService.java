@@ -783,6 +783,11 @@ public class OfferService {
   }
 
   private void updateOfferFields(Offer existing, Offer updated) {
+    // Position details
+    if (updated.getDivision() != null) {
+      existing.setDivision(updated.getDivision());
+    }
+
     // Update compensation
     if (updated.getBaseSalary() != null) {
       existing.setBaseSalary(updated.getBaseSalary());
@@ -814,6 +819,12 @@ public class OfferService {
     }
     if (updated.getProbationaryPeriodDays() != null) {
       existing.setProbationaryPeriodDays(updated.getProbationaryPeriodDays());
+    }
+    if (updated.getAsrClauseApplicable() != null) {
+      existing.setAsrClauseApplicable(updated.getAsrClauseApplicable());
+    }
+    if (updated.getAsrReviewYear() != null) {
+      existing.setAsrReviewYear(updated.getAsrReviewYear());
     }
 
     // Update other fields as needed
