@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { isHrAdministrator } from '@/config/permissions';
 import { useRouter } from 'next/navigation';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDaysIcon,
   MagnifyingGlassIcon,
@@ -20,6 +20,8 @@ import IdentityBand from '@/components/record/IdentityBand';
 import DecisionBar, { PrimaryAction, SecondaryAction } from '@/components/record/DecisionBar';
 import DistributionStrip from '@/components/record/DistributionStrip';
 import FilterChips from '@/components/record/FilterChips';
+import OwnWorkFilter from '@/components/record/OwnWorkFilter';
+import { useOwnWork, withOwnWork } from '@/hooks/useOwnWork';
 import {
   InterviewSummary,
   QUEUE_FILTERS,
@@ -100,6 +102,11 @@ export default function InterviewsPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { user } = useAuth();
+  const own = useOwnWork();
+  const { ready, mine } = own;
+  // Only the newest request may fill the page: a slower answer to a filter since changed is dropped.
+  const latestList = useRef(0);
+  const latestSummary = useRef(0);
   // The queue leads. A calendar answers "what is on this week"; it cannot show a thing that
   // already happened and is stuck, which is what this screen mostly needs to surface.
   const [view, setView] = useState<InterviewView>('list');
@@ -153,43 +160,50 @@ export default function InterviewsPage() {
   }, [selectedQuestionSetId, newQuestionSetTitle, user?.id, toast, loadQuestionSets]);
 
   const loadInterviews = useCallback(async () => {
+    const request = ++latestList.current;
     try {
       setLoading(true);
       setError(null);
-      const response = await apiFetch('/api/interviews');
+      const response = await apiFetch(withOwnWork('/api/interviews', mine));
+      if (request !== latestList.current) return;
       if (response.ok) {
         const data = await response.json();
+        if (request !== latestList.current) return;
         setInterviews(data.content || data);
       } else {
         setError('Failed to load interviews. The server returned an error.');
         toast('Failed to load interviews', 'error');
       }
     } catch (err) {
+      if (request !== latestList.current) return;
       console.error('Error loading interviews:', err);
       setError('Failed to load interviews. Please check your connection and try again.');
       toast('Failed to load interviews', 'error');
     } finally {
-      setLoading(false);
+      if (request === latestList.current) setLoading(false);
     }
-  }, [toast]);
+  }, [toast, mine]);
 
   const loadSummary = useCallback(async () => {
+    const request = ++latestSummary.current;
     try {
-      const response = await apiFetch('/api/interviews/summary');
+      const response = await apiFetch(withOwnWork('/api/interviews/summary', mine));
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      setSummary(await response.json());
+      const payload = await response.json();
+      if (request === latestSummary.current) setSummary(payload);
     } catch {
+      if (request !== latestSummary.current) return;
       // Left null rather than zeroed. Every figure derived from it is then omitted, because a
       // failed request must not render as "nothing is waiting".
       setSummary(null);
     }
-  }, []);
+  }, [mine]);
 
   useEffect(() => {
-    if (view === 'list' || view === 'calendar') {
+    if (ready && (view === 'list' || view === 'calendar')) {
       void loadInterviews();
     }
-  }, [view, loadInterviews]);
+  }, [ready, view, loadInterviews]);
 
   useEffect(() => {
     if (view === 'list') {
@@ -219,8 +233,8 @@ export default function InterviewsPage() {
   }, [interviews]);
 
   useEffect(() => {
-    void loadSummary();
-  }, [loadSummary]);
+    if (ready) void loadSummary();
+  }, [ready, loadSummary]);
 
   /**
    * Ask the panels for the outstanding write-ups.
@@ -376,6 +390,8 @@ export default function InterviewsPage() {
               : []
           }
         />
+
+        {view !== 'feedback' && <OwnWorkFilter own={own} shows="interviews" />}
 
         {summary && summary.awaitingWriteUp > 0 && (
           <DecisionBar

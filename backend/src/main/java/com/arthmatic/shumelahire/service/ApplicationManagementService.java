@@ -48,6 +48,9 @@ public class ApplicationManagementService {
     @Autowired
     private RequisitionTeamNotifier teamNotifier;
 
+    @Autowired
+    private OwnWork ownWork;
+
     public ApplicationManagementService(ApplicationDataRepository applicationRepository,
                                        ApplicantDataRepository applicantRepository,
                                        NotificationService notificationService,
@@ -75,9 +78,30 @@ public class ApplicationManagementService {
             String sortBy,
             String sortDirection,
             Pageable pageable) {
+        return searchApplications(searchTerm, statuses, departments, jobTitle, dateFrom, dateTo,
+                minRating, maxRating, sortBy, sortDirection, pageable, null);
+    }
+
+    /** As above, and when {@code ownerId} is given, only for vacancies that user raised or is assigned to. */
+    public Page<Application> searchApplications(
+            String searchTerm,
+            List<ApplicationStatus> statuses,
+            List<String> departments,
+            String jobTitle,
+            LocalDateTime dateFrom,
+            LocalDateTime dateTo,
+            Integer minRating,
+            Integer maxRating,
+            String sortBy,
+            String sortDirection,
+            Pageable pageable,
+            String ownerId) {
 
         List<Application> filtered = new ArrayList<>(applicationRepository.searchApplicationsFiltered(
             searchTerm, statuses, departments, jobTitle, dateFrom, dateTo, minRating, maxRating));
+        if (ownerId != null) {
+            filtered.removeIf(ownWork.applicationsOf(ownerId).negate());
+        }
 
         // Apply sorting
         Comparator<Application> comparator = getComparator(sortBy, sortDirection);

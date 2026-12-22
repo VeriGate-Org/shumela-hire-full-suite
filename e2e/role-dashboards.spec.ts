@@ -106,7 +106,9 @@ async function open(page: Page, role: Role, features: string[]) {
     return reply({}, 404);
   });
   await page.goto('/dashboard');
-  await expect(page.getByText('Loading…')).toHaveCount(0);
+  // Drawn first, then loaded: before anything is drawn there is no "Loading…" to wait for either.
+  await expect(page.locator('main h1').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Loading…')).toHaveCount(0, { timeout: 30_000 });
   return problems;
 }
 
@@ -167,4 +169,30 @@ test('with the HR modules, executives see headcount and HR sees new starters', a
 test('an interviewer goes straight to the feedback form', async ({ page }) => {
   await open(page, 'INTERVIEWER', RECRUITMENT_ONLY);
   await expect(region(page, 'Feedback you owe').getByRole('link', { name: 'Submit Feedback' })).toHaveAttribute('href', '/interviews?feedback=i2');
+});
+
+test('RECRUITER: opens on their own vacancies, and the filter can be removed', async ({ page }, info) => {
+  const problems = await open(page, 'RECRUITER', RECRUITMENT_ONLY);
+  const figures = (applications: number, unscreened: number) => ({ openAdverts: 1, advertsPastDeadline: 0, applications,
+    applicationsLast7Days: 0, unscreened, interviewsAwaitingFeedback: 0, offersExpiringSoon: 0, offersLapsed: 0, offersSettled: 0, offersAccepted: 0, pipelineAvailable: false });
+  const isMine = (route: Route) => new URL(route.request().url()).searchParams.get('mine') === 'true';
+  await page.route('**/api/analytics/recruiter-overview**', (route) => route.fulfill({ json: isMine(route) ? figures(3, 2) : figures(40, 7) }));
+  await page.route('**/api/applications/manage/search**', (route) => route.fulfill({ json: page1(isMine(route) ? APPLICATIONS.slice(4, 5) : APPLICATIONS) }));
+  await page.reload();
+
+  await expect(main(page)).toContainText('2 applications have not been screened.', { timeout: 30_000 });
+  await expect(main(page)).toContainText('3 applications');
+  await expect(main(page)).toContainText('Fund Accountant');
+  await expect(main(page)).not.toContainText('Risk Analyst');
+  await page.screenshot({ path: info.outputPath('mine.png') });
+
+  await page.getByRole('button', { name: 'Remove filter: Your vacancies' }).click();
+  await expect(main(page)).toContainText('7 applications have not been screened.');
+  await expect(main(page)).toContainText('Risk Analyst');
+  await page.screenshot({ path: info.outputPath('everyone.png') });
+
+  await page.getByRole('button', { name: 'Show only your vacancies' }).click();
+  await expect(main(page)).toContainText('2 applications have not been screened.');
+  await expect(main(page)).not.toContainText('Risk Analyst');
+  expect(problems).toEqual([]);
 });

@@ -57,6 +57,20 @@ public class ActorResolver {
         return Optional.empty();
     }
 
+    /**
+     * The owner to limit a list to, or null for everyone's.
+     *
+     * <p>Refuses a caller who asked for their own work but cannot be matched to a user, rather than
+     * showing them nothing, or everyone's under the wrong heading.
+     */
+    public String ownerFilter(boolean mine, Authentication authentication) {
+        if (!mine) {
+            return null;
+        }
+        return userId(authentication).orElseThrow(() ->
+                new org.springframework.security.access.AccessDeniedException("Your user record could not be found."));
+    }
+
     /** The acting user's display name, or null — for audit detail lines that read as prose. */
     public String userName(Authentication authentication) {
         if (authentication == null) {

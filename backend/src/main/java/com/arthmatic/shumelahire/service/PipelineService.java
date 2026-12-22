@@ -226,6 +226,17 @@ public class PipelineService {
         return PipelineAnalyticsResponse.from(transitions);
     }
 
+    /** The same analytics for these applications only. */
+    public PipelineAnalyticsResponse getPipelineAnalytics(LocalDateTime startDate, LocalDateTime endDate,
+                                                          java.util.Set<String> applicationIds) {
+        List<PipelineTransition> transitions = pipelineTransitionRepository
+                .findTransitionsByDateRange(startDate, endDate, MAX_ANALYTICS_TRANSITIONS).stream()
+                .filter(t -> t.getApplication() != null && t.getApplication().getId() != null
+                        && applicationIds.contains(t.getApplication().getId()))
+                .toList();
+        return PipelineAnalyticsResponse.from(transitions);
+    }
+
     public Map<String, Object> getBottleneckAnalysis(int thresholdDays, LocalDateTime startDate, 
                                                    LocalDateTime endDate) {
         long thresholdHours = thresholdDays * 24L;

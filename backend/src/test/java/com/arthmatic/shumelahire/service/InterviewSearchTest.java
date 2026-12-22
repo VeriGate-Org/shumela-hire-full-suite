@@ -64,7 +64,7 @@ class InterviewSearchTest {
                 isNull(), isNull(), isNull(), isNull(), eq(REAL_UUID), isNull(), isNull(), any()))
                 .thenReturn(empty);
 
-        service.searchInterviews(null, null, null, null, REAL_UUID, null, null, pageable);
+        service.searchInterviews(null, null, null, null, REAL_UUID, null, null, pageable, null);
 
         ArgumentCaptor<String> idCaptor = ArgumentCaptor.forClass(String.class);
         verify(interviewRepository).searchInterviews(
