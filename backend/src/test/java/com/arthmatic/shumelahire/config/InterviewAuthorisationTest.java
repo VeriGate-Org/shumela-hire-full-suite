@@ -103,10 +103,14 @@ class InterviewAuthorisationTest {
         // narrow access, never widen it, the same as the original by-application read. The other five
         // (start, complete, submit and delete feedback, delete) leave out HR_ADMINISTRATOR, who
         // schedules interviews but does not conduct or score them.
+        // Register #90 adds two more: assignPanelMember/removePanelMember (ADMIN, HR_MANAGER,
+        // RECRUITER) — panel management is a scheduling-adjacent action, the same role set that
+        // already schedules/edits interviews elsewhere on this controller, and HR_ADMINISTRATOR is
+        // excluded for the same reason as the five above.
         long methodLevel = source.lines().filter(l -> l.startsWith("    @PreAuthorize")).count();
-        assertEquals(7, methodLevel,
+        assertEquals(9, methodLevel,
                 "a new method-level @PreAuthorize silently drops the class-level restriction — "
-                        + "review it the same way the two existing ones were, then bump this count");
+                        + "review it the same way the existing ones were, then bump this count");
 
         assertTrue(source.contains("@PreAuthorize(\"hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', "
                         + "'HIRING_MANAGER', 'INTERVIEWER', 'HR_ADMINISTRATOR')\")\npublic class InterviewController"),
