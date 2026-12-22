@@ -72,6 +72,10 @@ describe('Authorization alignment', () => {
     // HR_ADMINISTRATOR) — editing what every future reference check asks is a tenant-wide
     // configuration change, not a read a recruiter needs for a phone call.
     expectNavRoles('reference-check-questions', ['ADMIN', 'HR_MANAGER']);
+    // HR_ADMINISTRATOR also holds interview_questions:manage — it configures the question bank
+    // panels score against without deciding pipeline/application outcomes, matching its documented
+    // "oversees, doesn't decide" scope.
+    expectNavRoles('interview-questions', ['ADMIN', 'HR_MANAGER', 'HR_ADMINISTRATOR']);
   });
 
   it('offers an Employee internal jobs, their own applications and nothing else', () => {

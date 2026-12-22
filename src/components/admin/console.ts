@@ -131,6 +131,13 @@ export const ADMIN_AREAS: AdminArea[] = [
     permission: 'reference_check_questions:manage',
   },
   {
+    id: 'interview-questions',
+    label: 'Interview question bank',
+    href: '/settings/interview-questions',
+    description: 'Technical and behavioural question sets interview panels score against',
+    permission: 'interview_questions:manage',
+  },
+  {
     id: 'document-templates',
     label: 'Document templates',
     href: '/admin/document-templates',
