@@ -90,11 +90,13 @@ class ApprovalAuthorityTest {
         // Nobody had a level, so no offer ever reached the approval queue — the mechanism was
         // correct and inert. The defaults match what the code calls the two levels: OfferService
         // sets 1 for "manager approval" and 2 for "senior management".
+        // HR approval is final, high-value offers included.
         userWith(null, User.Role.HR_MANAGER);
-        assertEquals(1, authority.levelFor(caller));
-
-        userWith(null, User.Role.EXECUTIVE);
         assertEquals(2, authority.levelFor(caller));
+
+        // Executives approve nothing.
+        userWith(null, User.Role.EXECUTIVE);
+        assertEquals(ApprovalAuthority.NONE, authority.levelFor(caller));
 
         userWith(null, User.Role.ADMIN);
         assertEquals(2, authority.levelFor(caller));
@@ -103,9 +105,9 @@ class ApprovalAuthorityTest {
     @Test
     void anExplicitGrantOverridesTheRoleDefault() {
         // The grant is the decision; the default only covers what happens before one is made.
-        userWith(2, User.Role.HR_MANAGER);
+        userWith(1, User.Role.HR_MANAGER);
 
-        assertEquals(2, authority.levelFor(caller));
+        assertEquals(1, authority.levelFor(caller));
     }
 
     @Test

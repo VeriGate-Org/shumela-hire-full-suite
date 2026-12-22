@@ -5,6 +5,8 @@ import com.arthmatic.shumelahire.entity.*;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.OfferDataRepository;
+import com.arthmatic.shumelahire.repository.UserDataRepository;
+import com.arthmatic.shumelahire.security.ApprovalAuthority;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -41,6 +43,8 @@ public class OfferService {
   @Autowired private AuditLogService auditLogService;
 
   @Autowired private NotificationService notificationService;
+
+  @Autowired private UserDataRepository userRepository;
 
   @Autowired private ApplicationLifecycleGuard applicationLifecycleGuard;
 
@@ -189,8 +193,7 @@ public class OfferService {
         "Offer", savedOffer.getId(),
         String.format("Offer %s submitted for approval", offer.getOfferNumber()));
 
-    // Notify approvers - for now notify the creator as a placeholder for approval workflow
-    notificationService.notifyApprovalRequired(submittedBy, "Offer", offer.getOfferNumber());
+    notifyApprovers(savedOffer);
 
     return savedOffer;
   }
@@ -734,6 +737,21 @@ public class OfferService {
     return offer;
   }
 
+
+  /**
+   * Prompt every HR Manager who may approve this offer, on the same rule that puts it in their
+   * approval queue. This used to notify the person who submitted it instead.
+   */
+  private void notifyApprovers(Offer offer) {
+    int required = offer.getApprovalLevelRequired() == null ? 1 : offer.getApprovalLevelRequired();
+    String title = offer.getJobTitle() == null
+        ? offer.getOfferNumber() : offer.getJobTitle() + " (" + offer.getOfferNumber() + ")";
+    for (User approver : userRepository.findByRole(User.Role.HR_MANAGER)) {
+      if (ApprovalAuthority.levelOf(approver) >= required) {
+        notificationService.notifyApprovalRequired(approver.getId(), "Offer", title);
+      }
+    }
+  }
 
   private void setApprovalRequirements(Offer offer) {
     BigDecimal totalCompensation = offer.getTotalCompensation();

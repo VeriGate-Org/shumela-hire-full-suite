@@ -24,7 +24,7 @@ export interface ReportResult {
 interface ReportViewerProps {
   result: ReportResult;
   onExport: (format: 'csv' | 'pdf' | 'xlsx') => void;
-  onShare: () => void;
+  onShare?: () => void;
   onEdit: () => void;
   className?: string;
 }
@@ -284,13 +284,15 @@ export default function ReportViewer({
               <PrinterIcon className="h-4 w-4" />
             </button>
 
-            <button
-              onClick={onShare}
-              aria-label="Share this report"
-              className="p-2 text-muted-foreground hover:text-foreground rounded-full transition-colors"
-            >
-              <ShareIcon className="h-4 w-4" />
-            </button>
+            {onShare && (
+              <button
+                onClick={onShare}
+                aria-label="Share this report"
+                className="p-2 text-muted-foreground hover:text-foreground rounded-full transition-colors"
+              >
+                <ShareIcon className="h-4 w-4" />
+              </button>
+            )}
 
             <button
               onClick={onEdit}

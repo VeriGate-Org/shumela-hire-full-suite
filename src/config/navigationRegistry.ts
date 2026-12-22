@@ -86,7 +86,7 @@ export const navigationRegistry: NavigationEntry[] = [
   { id: 'job-postings', label: 'Job Postings', href: '/job-postings', icon: BriefcaseIcon, iconSolid: BriefcaseIconSolid, section: 'recruitment', requiredPermissions: ['manage_jobs'], requiredFeature: 'RECRUITMENT' },
   { id: 'job-templates', label: 'Job Templates', href: '/job-templates', icon: DocumentTextIcon, section: 'recruitment', requiredPermissions: ['manage_jobs'], requiredFeature: 'RECRUITMENT' },
   { id: 'job-profiles', label: 'Job Profiles', href: '/job-profiles', icon: DocumentDuplicateIcon, section: 'recruitment', requiredPermissions: ['manage_job_profiles'], requiredFeature: 'RECRUITMENT', allowedRoles: ['ADMIN', 'HR_MANAGER', 'LINE_MANAGER'] },
-  { id: 'requisitions', label: 'Requisitions', href: '/requisitions', icon: ClipboardDocumentListIcon, section: 'recruitment', requiredPermissions: ['manage_requisitions'], requiredFeature: 'RECRUITMENT' },
+  { id: 'requisitions', label: 'Requisitions', href: '/requisitions', icon: ClipboardDocumentListIcon, section: 'recruitment', requiredPermissions: ['view_requisitions'], requiredFeature: 'RECRUITMENT' },
   { id: 'internal-jobs', label: 'Internal Jobs', href: '/internal/jobs', icon: BuildingOfficeIcon, section: 'recruitment', requiredPermissions: ['view_internal_jobs'], requiredFeature: 'RECRUITMENT' },
 
   // Candidates — people and pipeline

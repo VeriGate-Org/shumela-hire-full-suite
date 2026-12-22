@@ -17,6 +17,7 @@ import ReportsPage from '../page';
 const pageHeading = new Proxy({} as Record<string, jest.Mock>, {
   get: (target, key: string) => (target[key] ??= jest.fn()),
 });
+jest.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { role: 'HR_MANAGER' } }) }));
 jest.mock('@/contexts/PageHeadingContext', () => ({
   usePageHeading: () => pageHeading,
 }));

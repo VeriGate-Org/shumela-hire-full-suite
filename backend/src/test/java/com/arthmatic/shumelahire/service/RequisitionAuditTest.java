@@ -75,7 +75,7 @@ class RequisitionAuditTest {
         // The real delegation matrix, not a mock: the routing rationale it produces is the
         // governance content of the submit entry, and a stub would assert nothing about it.
         ReflectionTestUtils.setField(service, "delegationMatrixService",
-                new DelegationMatrixService(new BigDecimal("1000000")));
+                new DelegationMatrixService());
 
         when(requisitionRepository.save(any(Requisition.class)))
                 .thenAnswer(inv -> inv.getArgument(0));
@@ -145,9 +145,7 @@ class RequisitionAuditTest {
         assertEquals("REQUISITION_SUBMITTED", call.action());
         assertEquals(ACTOR_ID, call.userId());
         assertTrue(call.details().contains("Yolanda Gaba"), "the entry should name the actor");
-        // A R1.1m ceiling is above the R1m delegation threshold. That the entry says so is the
-        // point of auditing a submission at all — the escalation is the governance event.
-        assertTrue(call.details().contains("1000000") || call.details().toLowerCase().contains("executive"),
+        assertTrue(call.details().contains("HR Manager approval is final"),
                 "the entry must carry the routing rationale, not just the fact of submission: " + call.details());
     }
 
@@ -163,7 +161,7 @@ class RequisitionAuditTest {
         assertAddressable(call);
         assertEquals("REQUISITION_APPROVED", call.action());
         assertTrue(call.details().contains("PENDING_HR_APPROVAL"), "the status before the approval");
-        assertTrue(call.details().contains("PENDING_EXECUTIVE_APPROVAL"), "the status after it");
+        assertTrue(call.details().contains("-> APPROVED"), "the status after it");
         assertTrue(call.details().contains("Band confirmed"), "the approver's comment");
     }
 
@@ -171,14 +169,14 @@ class RequisitionAuditTest {
     @DisplayName("A rejection is recorded, with the stage it was rejected at")
     void rejectIsAudited() {
         when(requisitionRepository.findById(REQ_ID))
-                .thenReturn(Optional.of(requisition("1100000", RequisitionStatus.PENDING_EXECUTIVE_APPROVAL)));
+                .thenReturn(Optional.of(requisition("1100000", RequisitionStatus.PENDING_HR_APPROVAL)));
 
         service.reject(REQ_ID, ACTOR_ID, "Thabo Molefe", "Not funded this cycle.");
 
         AuditCall call = captureAudit();
         assertAddressable(call);
         assertEquals("REQUISITION_REJECTED", call.action());
-        assertTrue(call.details().contains("EXECUTIVE"), "the stage it was rejected at");
+        assertTrue(call.details().contains("HR_MANAGER"), "the stage it was rejected at");
         assertTrue(call.details().contains("Not funded"), "the reason given");
     }
 
@@ -252,7 +250,7 @@ class RequisitionAuditTest {
         Requisition result = service.approve(REQ_ID, ACTOR_ID, "Thandi Nkosi", null);
 
         assertNotNull(result, "the approval must stand even when its record could not be written");
-        assertEquals(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL, result.getStatus());
+        assertEquals(RequisitionStatus.APPROVED, result.getStatus());
         verify(requisitionRepository, times(1)).save(any(Requisition.class));
     }
 

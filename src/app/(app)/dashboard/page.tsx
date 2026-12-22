@@ -2,12 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import RoleDashboard from '@/components/dashboard/RoleDashboard';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/Toast';
 
 export default function DashboardPage() {
+  const viewOnly = useViewOnly();
   const [selectedTimeframe, setSelectedTimeframe] = useState('30days');
   const { user, isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
@@ -57,12 +59,14 @@ export default function DashboardPage() {
       >
         Export Data
       </button>
-      <button
-        onClick={() => router.push('/job-postings?action=create')}
-        className="inline-flex items-center px-4 py-2 border-2 border-gold-500 text-sm font-medium rounded-full shadow-sm bg-transparent text-gold-500 hover:bg-gold-500 hover:text-violet-950 uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gold-500/60"
-      >
-        Create Position
-      </button>
+      {!viewOnly && (
+        <button
+          onClick={() => router.push('/job-postings?action=create')}
+          className="inline-flex items-center px-4 py-2 border-2 border-gold-500 text-sm font-medium rounded-full shadow-sm bg-transparent text-gold-500 hover:bg-gold-500 hover:text-violet-950 uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gold-500/60"
+        >
+          Create Position
+        </button>
+      )}
     </div>
   );
 

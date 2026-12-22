@@ -20,8 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class RequisitionRoutingResponseTest {
 
-    private static final BigDecimal THRESHOLD = new BigDecimal("1000000");
-    private final DelegationMatrixService delegation = new DelegationMatrixService(THRESHOLD);
+    private final DelegationMatrixService delegation = new DelegationMatrixService();
 
     private RequisitionRoutingResponse routingFor(BigDecimal ceiling,
                                                   Requisition.RequisitionStatus status) {
@@ -32,8 +31,7 @@ class RequisitionRoutingResponseTest {
                 requisition,
                 delegation.requiredChain(requisition),
                 delegation.routingRationale(requisition),
-                delegation.pendingStages(requisition),
-                delegation.isParallel(requisition));
+                delegation.pendingStage(requisition));
     }
 
     @Test
@@ -45,41 +43,29 @@ class RequisitionRoutingResponseTest {
         assertEquals(List.of("HR_MANAGER"), routing.getChain());
         assertFalse(routing.isEscalated());
         assertEquals("HR_MANAGER", routing.getCurrentStage());
-        assertTrue(routing.getRationale().contains("within"), routing.getRationale());
+        assertTrue(routing.getRationale().contains("final"), routing.getRationale());
     }
 
     @Test
-    @DisplayName("Above the threshold: the executive joins, and escalated is true")
+    @DisplayName("A band above R1m routes exactly the same way")
     void aboveThreshold() {
         RequisitionRoutingResponse routing =
-                routingFor(new BigDecimal("1100000"), Requisition.RequisitionStatus.PENDING_EXECUTIVE_APPROVAL);
-
-        assertEquals(List.of("HR_MANAGER", "EXECUTIVE"), routing.getChain());
-        assertTrue(routing.isEscalated());
-        assertEquals("EXECUTIVE", routing.getCurrentStage());
-        assertTrue(routing.getRationale().contains("exceeds"), routing.getRationale());
-    }
-
-    @Test
-    @DisplayName("Exactly on the threshold does not escalate")
-    void exactlyOnThreshold() {
-        RequisitionRoutingResponse routing =
-                routingFor(THRESHOLD, Requisition.RequisitionStatus.PENDING_HR_APPROVAL);
+                routingFor(new BigDecimal("1100000"), Requisition.RequisitionStatus.PENDING_HR_APPROVAL);
 
         assertEquals(List.of("HR_MANAGER"), routing.getChain());
         assertFalse(routing.isEscalated());
+        assertEquals("HR_MANAGER", routing.getCurrentStage());
     }
 
     @Test
-    @DisplayName("An unpriced requisition takes the full chain and reports no measured value")
-    void unpricedTakesFullChain() {
+    @DisplayName("An unpriced requisition also needs only HR, and reports no measured value")
+    void unpricedNeedsOnlyHr() {
         RequisitionRoutingResponse routing =
                 routingFor(null, Requisition.RequisitionStatus.PENDING_HR_APPROVAL);
 
-        assertEquals(List.of("HR_MANAGER", "EXECUTIVE"), routing.getChain());
-        assertTrue(routing.isEscalated());
+        assertEquals(List.of("HR_MANAGER"), routing.getChain());
+        assertFalse(routing.isEscalated());
         assertNull(routing.getMeasuredValue(), "no band recorded must not surface as zero");
-        assertTrue(routing.getRationale().contains("No salary band"), routing.getRationale());
     }
 
     @Test
@@ -100,7 +86,7 @@ class RequisitionRoutingResponseTest {
     @DisplayName("The measured value is the band ceiling, which is what routing was decided on")
     void measuredValueIsTheCeiling() {
         RequisitionRoutingResponse routing =
-                routingFor(new BigDecimal("1450000"), Requisition.RequisitionStatus.PENDING_EXECUTIVE_APPROVAL);
+                routingFor(new BigDecimal("1450000"), Requisition.RequisitionStatus.PENDING_HR_APPROVAL);
 
         assertEquals(0, new BigDecimal("1450000").compareTo(routing.getMeasuredValue()));
     }

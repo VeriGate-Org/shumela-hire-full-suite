@@ -109,11 +109,9 @@ public class SalaryRecommendationController {
      * HIRING_MANAGER and RECRUITER are therefore excluded here while retaining access to the rest
      * of the controller.</p>
      *
-     * <p>EXECUTIVE is <em>added</em>. The role was previously unable to approve a salary
-     * recommendation at all, which contradicted how the delegation is described: an amount above
-     * the band escalates to the executive, and the executive then approves it.</p>
+     * <p>EXECUTIVE is excluded too: Executives approve nothing. They keep read access.</p>
      */
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     @PostMapping("/{id}/approve")
     public ResponseEntity<?> approve(@PathVariable String id,
                                      @RequestBody(required = false) Map<String, String> body,
@@ -127,7 +125,7 @@ public class SalaryRecommendationController {
     }
 
     /** Same authority as approving — declining is a decision of equal weight. */
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     @PostMapping("/{id}/reject")
     public ResponseEntity<?> reject(@PathVariable String id,
                                     @RequestBody Map<String, String> body,
@@ -148,7 +146,7 @@ public class SalaryRecommendationController {
      * back. {@code submitForReview} already accepts a returned recommendation, so this closes a
      * loop that was built with one end missing.
      */
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     @PostMapping("/{id}/return")
     public ResponseEntity<?> returnForRework(@PathVariable String id,
                                              @RequestBody Map<String, String> body,

@@ -311,11 +311,7 @@ export class WorkflowEngine {
 
   private getNextApprovalStatus(currentStatus: RequisitionStatus): RequisitionStatus | null {
     switch (currentStatus) {
-      case RequisitionStatus.SUBMITTED:
-        return RequisitionStatus.PENDING_HIRING_MANAGER_APPROVAL;
-      case RequisitionStatus.PENDING_HIRING_MANAGER_APPROVAL:
-        return RequisitionStatus.PENDING_EXECUTIVE_APPROVAL;
-      case RequisitionStatus.PENDING_EXECUTIVE_APPROVAL:
+      case RequisitionStatus.PENDING_HR_APPROVAL:
         return RequisitionStatus.APPROVED;
       default:
         return null;

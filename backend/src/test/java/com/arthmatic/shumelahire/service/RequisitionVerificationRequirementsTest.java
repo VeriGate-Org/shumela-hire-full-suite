@@ -67,7 +67,7 @@ class RequisitionVerificationRequirementsTest {
         approved = new Requisition();
         approved.setId("req-1");
         approved.setJobTitle("Project Manager");
-        approved.setStatus(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL);
+        approved.setStatus(RequisitionStatus.PENDING_HR_APPROVAL);
         approved.setEnforceCheckCompletion(false);
 
         when(requisitionRepository.findById("req-1")).thenReturn(Optional.of(approved));

@@ -77,11 +77,6 @@ describe('requisitionToFormData', () => {
     expect(mapped.contractDuration).toBe('12 months');
   });
 
-  it('carries parallelApproval through, defaulting to false rather than undefined (register #49)', () => {
-    expect(requisitionToFormData(requisition({ parallelApproval: true })).parallelApproval).toBe(true);
-    expect(requisitionToFormData(requisition({ parallelApproval: undefined })).parallelApproval).toBe(false);
-  });
-
   it('carries timeToHireTargetWorkingDays through, defaulting to 45 rather than undefined (register #40)', () => {
     expect(requisitionToFormData(requisition({ timeToHireTargetWorkingDays: 60 })).timeToHireTargetWorkingDays).toBe(60);
     expect(requisitionToFormData(requisition({ timeToHireTargetWorkingDays: undefined })).timeToHireTargetWorkingDays).toBe(45);

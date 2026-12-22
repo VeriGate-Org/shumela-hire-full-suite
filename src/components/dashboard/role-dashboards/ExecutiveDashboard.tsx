@@ -9,7 +9,6 @@ import {
   ArrowTrendingUpIcon,
   ArrowTrendingDownIcon,
   ChartBarIcon,
-  ClipboardDocumentCheckIcon,
   DocumentChartBarIcon,
   CurrencyDollarIcon,
   CheckCircleIcon,
@@ -134,7 +133,6 @@ export default function ExecutiveDashboard({ selectedTimeframe: _selectedTimefra
   const [departmentCounts, setDepartmentCounts] = useState<Record<string, number>>({});
   const [leadership, setLeadership] = useState<LeadershipMember[]>([]);
   const [openRequisitions, setOpenRequisitions] = useState<Requisition[]>([]);
-  const [pendingRequisitions, setPendingRequisitions] = useState<Requisition[]>([]);
   // Whole-set counts from GET /api/requisitions/summary. The two paged reads below stay because
   // the lists need rows, but the FIGURES came from those pages: openRequisitions.length against a
   // ?size=10 fetch, so an organisation with 19 open requisitions read 10 with nothing saying so.
@@ -153,14 +151,12 @@ export default function ExecutiveDashboard({ selectedTimeframe: _selectedTimefra
         deptCountsRes,
         leadershipRes,
         openReqsRes,
-        pendingReqsRes,
         reqSummaryRes,
       ] = await Promise.allSettled([
         apiFetch('/api/analytics/hr-overview'),
         apiFetch('/api/employees/department-counts'),
         apiFetch('/api/executive/leadership/team'),
         apiFetch('/api/requisitions?status=APPROVED&size=10'),
-        apiFetch('/api/requisitions?status=PENDING_APPROVAL&size=10'),
         apiFetch('/api/requisitions/summary'),
       ]);
 
@@ -203,14 +199,6 @@ export default function ExecutiveDashboard({ selectedTimeframe: _selectedTimefra
           const data = await openReqsRes.value.json();
           const items = Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [];
           setOpenRequisitions(items);
-        } catch { /* keep empty */ }
-      }
-
-      if (pendingReqsRes.status === 'fulfilled' && pendingReqsRes.value.ok) {
-        try {
-          const data = await pendingReqsRes.value.json();
-          const items = Array.isArray(data?.content) ? data.content : Array.isArray(data) ? data : [];
-          setPendingRequisitions(items);
         } catch { /* keep empty */ }
       }
 
@@ -285,7 +273,7 @@ export default function ExecutiveDashboard({ selectedTimeframe: _selectedTimefra
         }
         figures={[
           ...(pendingRequisitionsCount
-            ? [{ label: 'Awaiting your approval', value: pendingRequisitionsCount, tone: 'warning' as const }]
+            ? [{ label: 'Awaiting HR approval', value: pendingRequisitionsCount, tone: 'warning' as const }]
             : []),
           {
             label: 'Annual turnover',
@@ -305,7 +293,7 @@ export default function ExecutiveDashboard({ selectedTimeframe: _selectedTimefra
       {!loading && requisitionSummary && (
         pendingRequisitionsCount ? (
           <DecisionBar
-            ask={`${pendingRequisitionsCount} ${pendingRequisitionsCount === 1 ? 'requisition is' : 'requisitions are'} waiting on an approval.`}
+            ask={`${pendingRequisitionsCount} ${pendingRequisitionsCount === 1 ? 'requisition is' : 'requisitions are'} waiting on HR approval.`}
             why={
               requisitionSummary.oldestWaitingDays
                 ? `The oldest has waited ${requisitionSummary.oldestWaitingDays} days.`
@@ -314,7 +302,7 @@ export default function ExecutiveDashboard({ selectedTimeframe: _selectedTimefra
             tone="owed"
           >
             <PrimaryAction onClick={() => (window.location.href = '/requisitions')}>
-              Review approvals
+              View requisitions
             </PrimaryAction>
           </DecisionBar>
         ) : (
@@ -446,39 +434,6 @@ export default function ExecutiveDashboard({ selectedTimeframe: _selectedTimefra
 
         <div className="lg:col-span-1 space-y-6 min-w-0 max-w-full">
           <DashboardWidget
-            id="executive-pending-approvals"
-            title="Pending Approvals"
-            subtitle="Requisitions awaiting your sign-off"
-            size="small"
-          >
-            {pendingRequisitions.length === 0 ? (
-              <div className="py-6 text-center text-sm text-muted-foreground">
-                You&apos;re all caught up.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {pendingRequisitions.slice(0, 5).map((req) => (
-                  <button
-                    key={req.id}
-                    onClick={() => router.push(`/requisitions/${req.id}`)}
-                    className="w-full text-left flex items-start gap-3 p-3 hover:bg-muted rounded-control"
-                  >
-                    <ClipboardDocumentCheckIcon className="h-4 w-4 text-gold-600 mt-0.5 flex-shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-foreground truncate">
-                        {req.title || req.jobTitle || 'Untitled requisition'}
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {req.department || ''} {req.createdAt ? `· ${formatDate(req.createdAt)}` : ''}
-                      </p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-          </DashboardWidget>
-
-          <DashboardWidget
             id="executive-leadership"
             title="Leadership Team"
             subtitle={`${leadership.length} leader${leadership.length === 1 ? '' : 's'}`}
@@ -530,7 +485,6 @@ export default function ExecutiveDashboard({ selectedTimeframe: _selectedTimefra
           >
             <div className="grid grid-cols-1 gap-2">
               {[
-                { label: 'Approve Requisitions', href: '/requisitions', color: 'bg-gold-500 text-violet-950', icon: ClipboardDocumentCheckIcon },
                 { label: 'Strategic Reports', href: '/reports', color: 'bg-violet-700 text-white', icon: DocumentChartBarIcon },
                 { label: 'Budget Planning', href: '/executive/budget', color: 'bg-orange-600 text-white', icon: CurrencyDollarIcon },
                 { label: 'Leadership Pipeline', href: '/executive/leadership', color: 'bg-green-600 text-white', icon: UserGroupIcon },

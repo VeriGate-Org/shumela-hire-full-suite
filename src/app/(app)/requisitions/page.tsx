@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import EmptyState from '@/components/EmptyState';
 import ErrorState from '@/components/ErrorState';
@@ -36,6 +37,7 @@ function formatDate(value: string | Date): string {
 }
 
 export default function RequisitionsPage() {
+  const viewOnly = useViewOnly();
   const { toast } = useToast();
   const { user } = useAuth();
   const [requisitions, setRequisitions] = useState<RequisitionData[]>([]);
@@ -118,12 +120,6 @@ export default function RequisitionsPage() {
           tone: 'warning' as const,
         },
         {
-          label: 'Awaiting executive',
-          count: summary.countsByStatus[RequisitionStatus.PENDING_EXECUTIVE_APPROVAL] ?? 0,
-          detail: 'Above the delegation',
-          tone: 'warning' as const,
-        },
-        {
           label: 'Approved',
           count: summary.countsByStatus[RequisitionStatus.APPROVED] ?? 0,
           detail: 'Cleared for advertising',
@@ -145,9 +141,11 @@ export default function RequisitionsPage() {
     <PageWrapper>
       <IdentityBand
         actions={
-          <Link href="/requisitions/new">
-            <PrimaryAction>New requisition</PrimaryAction>
-          </Link>
+          viewOnly ? undefined : (
+            <Link href="/requisitions/new">
+              <PrimaryAction>New requisition</PrimaryAction>
+            </Link>
+          )
         }
         eyebrow="Approval queue"
         title="Requisitions"
@@ -200,7 +198,7 @@ export default function RequisitionsPage() {
         >
           {summary.oldestWaitingId && (
             <Link href={`/requisitions/${summary.oldestWaitingId}`}>
-              <PrimaryAction>Review the oldest</PrimaryAction>
+              <PrimaryAction>{viewOnly ? 'View the oldest' : 'Review the oldest'}</PrimaryAction>
             </Link>
           )}
         </DecisionBar>
@@ -279,7 +277,7 @@ export default function RequisitionsPage() {
                   ? 'No requisitions have been raised yet.'
                   : 'No requisitions match this filter.'
               }
-              action={activeFilter === 'all' ? { label: 'New requisition', href: '/requisitions/new' } : undefined}
+              action={activeFilter === 'all' && !viewOnly ? { label: 'New requisition', href: '/requisitions/new' } : undefined}
             />
           </div>
         ) : (

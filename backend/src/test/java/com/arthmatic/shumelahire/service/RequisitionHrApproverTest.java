@@ -63,7 +63,7 @@ class RequisitionHrApproverTest {
         ReflectionTestUtils.setField(service, "userRepository", userRepository);
         ReflectionTestUtils.setField(service, "notificationService", notificationService);
         ReflectionTestUtils.setField(service, "delegationMatrixService",
-                new DelegationMatrixService(new BigDecimal("1000000")));
+                new DelegationMatrixService());
         when(requisitionRepository.save(any(Requisition.class))).thenAnswer(inv -> inv.getArgument(0));
 
         hrFinance = user("hr-finance", User.Role.HR_MANAGER);

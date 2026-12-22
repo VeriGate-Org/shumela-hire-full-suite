@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import { FeatureGate } from '@/components/FeatureGate';
@@ -11,6 +12,7 @@ import { aiPerformanceService } from '@/services/aiPerformanceService';
 import { FeedbackSummaryResult } from '@/types/ai';
 
 export default function FeedbackPage() {
+  const viewOnly = useViewOnly();
   const [requests, setRequests] = useState<FeedbackRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>('all');
@@ -105,16 +107,20 @@ export default function FeedbackPage() {
           subtitle="Multi-source performance feedback management"
           actions={
           <div className="flex gap-2">
-            <button onClick={generateAiSummary}
-              disabled={aiLoading || requests.length === 0}
-              className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 text-sm disabled:opacity-50 flex items-center gap-1">
-              <SparklesIcon className="h-4 w-4" />
-              {aiLoading ? 'Analysing...' : 'AI Summary'}
-            </button>
-            <button onClick={() => setShowCreateModal(true)}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">
-              Request Feedback
-            </button>
+            {!viewOnly && (
+              <button onClick={generateAiSummary}
+                disabled={aiLoading || requests.length === 0}
+                className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 text-sm disabled:opacity-50 flex items-center gap-1">
+                <SparklesIcon className="h-4 w-4" />
+                {aiLoading ? 'Analysing...' : 'AI Summary'}
+              </button>
+            )}
+            {!viewOnly && (
+              <button onClick={() => setShowCreateModal(true)}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">
+                Request Feedback
+              </button>
+            )}
           </div>
         }
         />

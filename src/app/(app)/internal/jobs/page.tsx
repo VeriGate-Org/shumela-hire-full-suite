@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import EmptyState from '@/components/EmptyState';
@@ -81,6 +82,7 @@ const isJobClosingSoon = (closingDate?: string): boolean => {
 };
 
 export default function InternalJobsBoard() {
+  const viewOnly = useViewOnly();
   const { user: _user, isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
 
@@ -334,7 +336,7 @@ export default function InternalJobsBoard() {
             View Details
           </Link>
 
-          {daysLeft > 0 && (
+          {daysLeft > 0 && !viewOnly && (
             <button
               onClick={() => handleApply(job)}
               className="btn-primary"
@@ -399,7 +401,7 @@ export default function InternalJobsBoard() {
                       : '—'}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    {daysLeft > 0 && (
+                    {daysLeft > 0 && !viewOnly && (
                       <button onClick={() => handleApply(job)} className="btn-primary text-xs px-3 py-1.5">
                         Apply
                       </button>

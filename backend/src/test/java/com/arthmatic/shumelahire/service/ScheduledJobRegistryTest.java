@@ -8,7 +8,6 @@ import com.arthmatic.shumelahire.scheduler.JobAdExpirationScheduler;
 import com.arthmatic.shumelahire.scheduler.MetricsComputationScheduler;
 import com.arthmatic.shumelahire.scheduler.SapTransmissionRetryScheduler;
 import com.arthmatic.shumelahire.scheduler.TalentPoolRetentionScheduler;
-import com.arthmatic.shumelahire.service.approval.RequisitionEscalationService;
 import com.arthmatic.shumelahire.service.kpi.RequisitionKpiWarningService;
 import com.arthmatic.shumelahire.service.compliance.ComplianceReminderScheduler;
 import com.arthmatic.shumelahire.service.integration.sage.SageSyncEngine;
@@ -50,7 +49,6 @@ class ScheduledJobRegistryTest {
             "leaveescalation",
             "metricscomputation",
             "reportschedules",
-            "requisitionescalation",
             "requisitionkpiwarning",
             "sagesync",
             "sapstaletransmissions",
@@ -101,7 +99,6 @@ class ScheduledJobRegistryTest {
                 compliance,
                 sage,
                 mock(LeaveEscalationService.class),
-                mock(RequisitionEscalationService.class),
                 mock(RequisitionKpiWarningService.class),
                 mock(LeaveBalanceService.class),
                 mock(CertificationRenewalService.class),

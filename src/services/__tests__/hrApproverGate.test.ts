@@ -9,8 +9,6 @@ describe('isHrStageAssignedElsewhere', () => {
   it('shuts out an HR Manager when the HR stage is assigned to someone else', () => {
     expect(isHrStageAssignedElsewhere(
       RequisitionStatus.PENDING_HR_APPROVAL, ApprovalRole.HR, 'hr-1', 'hr-2')).toBe(true);
-    expect(isHrStageAssignedElsewhere(
-      RequisitionStatus.PENDING_HR_AND_EXECUTIVE_APPROVAL, ApprovalRole.HR, 'hr-1', 'hr-2')).toBe(true);
   });
 
   it('lets the assigned HR Manager decide', () => {
@@ -27,7 +25,16 @@ describe('isHrStageAssignedElsewhere', () => {
     expect(isHrStageAssignedElsewhere(
       RequisitionStatus.PENDING_HR_APPROVAL, ApprovalRole.RECRUITER, 'hr-1', 'rec-1')).toBe(false);
     expect(isHrStageAssignedElsewhere(
-      RequisitionStatus.PENDING_EXECUTIVE_APPROVAL, ApprovalRole.HR, 'hr-1', 'hr-2')).toBe(false);
+      RequisitionStatus.APPROVED, ApprovalRole.HR, 'hr-1', 'hr-2')).toBe(false);
+  });
+});
+
+describe('HR approval is final', () => {
+  it('takes a requisition straight to approved, and an Executive can neither approve nor reject', () => {
+    const approve = getAllowedTransitions(RequisitionStatus.PENDING_HR_APPROVAL, ApprovalRole.HR)
+      .find((t) => t.action === WorkflowAction.APPROVE);
+    expect(approve?.to).toBe(RequisitionStatus.APPROVED);
+    expect(getAllowedTransitions(RequisitionStatus.PENDING_HR_APPROVAL, ApprovalRole.EXECUTIVE)).toEqual([]);
   });
 });
 

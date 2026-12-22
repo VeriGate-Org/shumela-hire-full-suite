@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/api-fetch';
 import { sanitizeHtmlForRender, wrapLegacyPlainText } from '@/lib/richText';
 import { includesInflatedViews } from '@/components/job-postings/views';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import DecisionBar, { PrimaryAction } from '@/components/record/DecisionBar';
@@ -78,6 +79,7 @@ const isJobClosingSoon = (closingDate?: string): boolean => {
 };
 
 export default function InternalJobDetailPage() {
+  const viewOnly = useViewOnly();
   // This is a static export: the page is pre-rendered once at build time
   // with a placeholder id ("_" — see generateStaticParams in page.tsx and
   // the CloudFront "/internal/jobs/*" rewrite behavior in
@@ -364,7 +366,7 @@ export default function InternalJobDetailPage() {
 
         {/* Apply is the decision this page exists for, so it uses the bar the rest of the
             product uses for exactly that, rather than a bespoke gold panel. */}
-        {isActive && (
+        {isActive && !viewOnly && (
           <DecisionBar
             ask="Ready to apply?"
             why={

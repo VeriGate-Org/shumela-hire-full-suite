@@ -58,7 +58,8 @@ export interface ReportConfig {
 }
 
 interface ReportBuilderProps {
-  onSave: (config: ReportConfig) => void;
+  /** Omit to hide Save, for someone who may run reports but not keep them. */
+  onSave?: (config: ReportConfig) => void;
   onRun: (config: ReportConfig) => void;
   onExport: (config: ReportConfig, format: 'csv') => void;
   initialConfig?: ReportConfig;
@@ -328,13 +329,15 @@ export default function ReportBuilder({
       >
         {isRunning ? 'Running…' : 'Run report'}
       </button>
-      <button
-        type="button"
-        onClick={() => onSave(config)}
-        className="rounded-button border border-border px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
-      >
-        Save
-      </button>
+      {onSave && (
+        <button
+          type="button"
+          onClick={() => onSave(config)}
+          className="rounded-button border border-border px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+        >
+          Save
+        </button>
+      )}
       <button
         type="button"
         onClick={() => onExport(config, 'csv')}

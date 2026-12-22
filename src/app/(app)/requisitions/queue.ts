@@ -23,7 +23,6 @@ export const QUEUE_SORT = 'updatedAt,asc';
 export const AWAITING: RequisitionStatus[] = [
   RequisitionStatus.SUBMITTED,
   RequisitionStatus.PENDING_HR_APPROVAL,
-  RequisitionStatus.PENDING_EXECUTIVE_APPROVAL,
 ];
 
 export interface QueueFilter {
@@ -44,7 +43,6 @@ export interface QueueFilter {
 export const QUEUE_FILTERS: QueueFilter[] = [
   { key: 'all', label: 'All', statuses: [] },
   { key: 'hr', label: 'Awaiting HR', statuses: [RequisitionStatus.PENDING_HR_APPROVAL] },
-  { key: 'exec', label: 'Awaiting executive', statuses: [RequisitionStatus.PENDING_EXECUTIVE_APPROVAL] },
   { key: 'draft', label: 'Draft', statuses: [RequisitionStatus.DRAFT] },
   { key: 'approved', label: 'Approved', statuses: [RequisitionStatus.APPROVED] },
   { key: 'rejected', label: 'Rejected', statuses: [RequisitionStatus.REJECTED] },
@@ -77,8 +75,6 @@ export function waitingOn(status: RequisitionStatus): string | null {
       return 'Submitted';
     case RequisitionStatus.PENDING_HR_APPROVAL:
       return 'HR Manager';
-    case RequisitionStatus.PENDING_EXECUTIVE_APPROVAL:
-      return 'Executive';
     default:
       return null;
   }
@@ -113,10 +109,8 @@ export function byLongestWait<T extends { status: RequisitionStatus; updatedAt?:
 /**
  * Which waiting status this role is the one to clear.
  *
- * <p>Mirrors DelegationMatrixService.statusForStage on the server — the only two approval stages
- * that exist — plus the fact that RequisitionController authorises ADMIN to approve at either
- * stage without checking which one. That is the whole authority; nothing here is inferred from
- * what a role sounds like it ought to do.
+ * <p>HR approval is the only stage, and RequisitionController lets HR_MANAGER and ADMIN decide it.
+ * That is the whole authority; nothing here is inferred from what a role sounds like it ought to do.
  *
  * <p>Returns null for every other role, and null means <b>omit the figure</b>, not show zero. A
  * recruiter has no approval stage, so "0 on you" would be true in the same empty way that "0
@@ -125,11 +119,8 @@ export function byLongestWait<T extends { status: RequisitionStatus; updatedAt?:
 export function stagesOwnedBy(role: string | undefined): RequisitionStatus[] | null {
   switch (role) {
     case 'HR_MANAGER':
-      return [RequisitionStatus.PENDING_HR_APPROVAL];
-    case 'EXECUTIVE':
-      return [RequisitionStatus.PENDING_EXECUTIVE_APPROVAL];
     case 'ADMIN':
-      return [RequisitionStatus.PENDING_HR_APPROVAL, RequisitionStatus.PENDING_EXECUTIVE_APPROVAL];
+      return [RequisitionStatus.PENDING_HR_APPROVAL];
     default:
       return null;
   }

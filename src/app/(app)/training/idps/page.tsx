@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import { FeatureGate } from '@/components/FeatureGate';
@@ -32,6 +33,7 @@ function formatDate(dateStr: string | null): string {
 }
 
 export default function IDPsPage() {
+  const viewOnly = useViewOnly();
   const { user, hasPermission } = useAuth();
   const canViewTraining = hasPermission('view_training');
   const employeeId = user?.employeeId || null;
@@ -129,7 +131,7 @@ export default function IDPsPage() {
           title="Development Plans"
           subtitle="Create and manage employee development plans"
           actions={
-          <button
+          viewOnly ? undefined : <button
             onClick={() => setShowForm(!showForm)}
             className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700"
           >
@@ -213,7 +215,7 @@ export default function IDPsPage() {
             <div className="text-center py-12 text-gray-500 enterprise-card">
               <ClipboardDocumentListIcon className="w-12 h-12 text-gray-300 mx-auto mb-4" />
               <p className="text-sm font-medium text-gray-900 mb-1">No development plans yet</p>
-              <p className="text-sm text-gray-500">Create your first IDP to start tracking your development goals.</p>
+              <p className="text-sm text-gray-500">{viewOnly ? 'Development plans will appear here.' : 'Create your first IDP to start tracking your development goals.'}</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

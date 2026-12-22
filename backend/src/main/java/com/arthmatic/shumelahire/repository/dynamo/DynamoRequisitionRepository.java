@@ -85,8 +85,7 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
 
     @Override
     public List<Requisition> findByStatusOrderByCreatedAtDesc(RequisitionStatus status) {
-        String tenantId = currentTenantId();
-        return queryGsiAll("GSI1", "REQ_STATUS#" + tenantId + "#" + status.name()).stream()
+        return storedUnder(status).stream()
                 .sorted(Comparator.comparing(Requisition::getCreatedAt, Comparator.reverseOrder()))
                 .collect(Collectors.toList());
     }
@@ -106,8 +105,26 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
 
     @Override
     public long countByStatus(RequisitionStatus status) {
-        String tenantId = currentTenantId();
-        return queryGsiAll("GSI1", "REQ_STATUS#" + tenantId + "#" + status.name()).size();
+        return storedUnder(status).size();
+    }
+
+    /**
+     * Statuses written while an Executive also had to approve. HR approval is now final, so a
+     * requisition stored under one of these is waiting on HR. Reading them that way needs no
+     * migration: each is stored as PENDING_HR_APPROVAL, or its outcome, the next time it is saved.
+     */
+    private static final List<String> RETIRED_PENDING_STATUSES =
+            List.of("PENDING_EXECUTIVE_APPROVAL", "PENDING_HR_AND_EXECUTIVE_APPROVAL");
+
+    private List<Requisition> storedUnder(RequisitionStatus status) {
+        String prefix = "REQ_STATUS#" + currentTenantId() + "#";
+        List<Requisition> found = new java.util.ArrayList<>(queryGsiAll("GSI1", prefix + status.name()));
+        if (status == RequisitionStatus.PENDING_HR_APPROVAL) {
+            for (String retired : RETIRED_PENDING_STATUSES) {
+                found.addAll(queryGsiAll("GSI1", prefix + retired));
+            }
+        }
+        return found;
     }
 
     // ── Page-based queries (JPA compatibility) ───────────────────────────────
@@ -215,14 +232,18 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         entity.setDescription(item.getDescription());
         entity.setJustification(item.getJustification());
         if (item.getStatus() != null) {
-            entity.setStatus(RequisitionStatus.valueOf(item.getStatus()));
+            entity.setStatus(RETIRED_PENDING_STATUSES.contains(item.getStatus())
+                    ? RequisitionStatus.PENDING_HR_APPROVAL
+                    : RequisitionStatus.valueOf(item.getStatus()));
         }
         if (item.getCreatedBy() != null) {
             entity.setCreatedBy(item.getCreatedBy());
         }
         entity.setHiringManagerId(item.getHiringManagerId());
         entity.setAssignedRecruiterIds(item.getAssignedRecruiterIds());
-        entity.setPendingApproverId(item.getPendingApproverId());
+        // Under a retired status this names the Executive it was forwarded to, who can no longer act.
+        entity.setPendingApproverId(RETIRED_PENDING_STATUSES.contains(item.getStatus())
+                ? null : item.getPendingApproverId());
         entity.setHrApproverId(item.getHrApproverId());
         entity.setJobProfileDocumentKey(item.getJobProfileDocumentKey());
         entity.setJobProfileDocumentFilename(item.getJobProfileDocumentFilename());

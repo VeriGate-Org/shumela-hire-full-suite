@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import { FeatureGate } from '@/components/FeatureGate';
@@ -22,6 +23,7 @@ const RATING_CATEGORIES = [
 type RatingCategory = (typeof RATING_CATEGORIES)[number];
 
 export default function ProvideFeedbackPage() {
+  const viewOnly = useViewOnly();
   const params = useParams();
   const router = useRouter();
   const { user } = useAuth();
@@ -213,7 +215,11 @@ export default function ProvideFeedbackPage() {
         </div>
 
         {/* Feedback Form (PENDING only) */}
-        {request.status === 'PENDING' ? (
+        {request.status === 'PENDING' && viewOnly ? (
+          <p className="py-10 text-center text-sm text-gray-500">
+            This feedback has not been submitted yet. Your role has view-only access.
+          </p>
+        ) : request.status === 'PENDING' ? (
           <form onSubmit={handleSubmit}>
             {/* Rating Categories */}
             <div className="bg-white rounded-[10px] border border-gray-200 p-6 mb-6">

@@ -13,7 +13,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'manage_applications', 'manage_workflow', 'view_salary_data',
     'view_analytics', 'view_recruiter_analytics', 'view_reports',
     'manage_permissions', 'view_audit_logs', 'manage_departments',
-    'view_training', 'manage_training', 'manage_integrations', 'manage_requisitions',
+    'view_training', 'manage_training', 'manage_integrations', 'view_requisitions', 'manage_requisitions',
     'manage_job_profiles',
     // HR module permissions
     'manage_leave', 'view_attendance', 'manage_attendance', 'manage_documents',
@@ -28,7 +28,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
   EXECUTIVE: [
     'view_approvals',
     'view_dashboard', 'view_internal_jobs',
-    'view_analytics', 'view_reports', 'manage_requisitions',
+    'view_analytics', 'view_reports', 'view_requisitions',
     // Read-only HR analytics access
     'view_performance', 'view_training',
   ],
@@ -39,7 +39,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'manage_pipeline', 'view_interviews', 'manage_offers', 'view_internal_jobs',
     'manage_applications', 'manage_workflow', 'view_salary_data',
     'view_analytics', 'view_recruiter_analytics', 'view_reports',
-    'view_training', 'manage_training', 'manage_departments', 'manage_integrations', 'manage_requisitions',
+    'view_training', 'manage_training', 'manage_departments', 'manage_integrations', 'view_requisitions', 'manage_requisitions',
     'manage_job_profiles',
     // HR module permissions
     'manage_leave', 'view_attendance', 'manage_attendance', 'manage_documents',
@@ -65,7 +65,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'view_approvals',
     'view_dashboard', 'manage_jobs', 'view_applications',
     'manage_pipeline', 'view_interviews', 'manage_offers', 'view_internal_jobs',
-    'view_analytics', 'manage_requisitions',
+    'view_analytics', 'view_requisitions', 'manage_requisitions',
     // Reports: a hiring manager runs and reads recruitment reports on their own
     // vacancies. Granted alongside ReportingController, which class-level
     // restricted /api/reports to ADMIN/HR_MANAGER/EXECUTIVE — without that
@@ -88,9 +88,9 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'manage_applications', 'view_salary_data', 'manage_offers',
     'view_analytics', 'view_recruiter_analytics',
     // Raising requisitions is the recruiter's job. RequisitionController admits RECRUITER to
-    // create/edit/submit and the reads; approve, reject and delete stay with ADMIN/HR_MANAGER/
-    // EXECUTIVE, so whoever raises a requisition still cannot approve it.
-    'manage_requisitions',
+    // create/edit/submit and the reads; approve, reject and delete stay with ADMIN and
+    // HR_MANAGER, so whoever raises a requisition still cannot approve it.
+    'view_requisitions', 'manage_requisitions',
   ],
   INTERVIEWER: [
     'view_dashboard', 'view_interviews', 'view_internal_jobs',
@@ -151,6 +151,7 @@ export const PERMISSION_CATALOGUE: PermissionDefinition[] = [
   { id: 'view_salary_data', name: 'View salary data', description: 'See pay ranges and offer amounts', category: 'analytics', level: 'read' },
 
   { id: 'manage_jobs', name: 'Manage vacancies', description: 'Create, edit and publish job postings', category: 'recruitment', level: 'write' },
+  { id: 'view_requisitions', name: 'View requisitions', description: 'See requisitions and where each one is in approval', category: 'recruitment', level: 'read' },
   { id: 'manage_requisitions', name: 'Manage requisitions', description: 'Raise and progress requisitions', category: 'recruitment', level: 'write' },
   { id: 'manage_job_profiles', name: 'Manage job profile library', description: 'Create, edit, archive and reactivate entries in the job profile library', category: 'recruitment', level: 'write' },
   { id: 'view_approvals', name: 'View approvals', description: 'See items awaiting an approval decision', category: 'recruitment', level: 'read' },
@@ -233,12 +234,24 @@ export const ROLE_GATED_PERMISSIONS: Record<string, UserRole[]> = {
 };
 
 /**
+ * Roles that may look but not change anything. The server refuses their writes
+ * (ViewOnlyRoleMatcher), so no screen should offer them one.
+ */
+export function isViewOnlyRole(role: string | undefined | null): boolean {
+  return role === 'EXECUTIVE';
+}
+
+/**
  * Whether this role could hold this permission at all.
  *
  * <p>True for everything not role-gated: most endpoints check the permission, not the role, and
  * this must not quietly narrow them.
  */
 export function canRoleHold(role: UserRole, permissionId: string): boolean {
+  if (isViewOnlyRole(role)) {
+    const permission = PERMISSION_CATALOGUE.find((p) => p.id === permissionId);
+    if (permission && permission.level !== 'read') return false;
+  }
   const admitted = ROLE_GATED_PERMISSIONS[permissionId];
   return admitted === undefined || admitted.includes(role);
 }

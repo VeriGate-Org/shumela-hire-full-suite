@@ -179,7 +179,6 @@ export const ENUM_LABELS: Record<string, Record<string, string>> = {
     SUBMITTED: 'Submitted',
     PENDING_HR_APPROVAL: 'Pending HR Approval',
     PENDING_HIRING_MANAGER_APPROVAL: 'Pending Manager Approval',
-    PENDING_EXECUTIVE_APPROVAL: 'Pending Executive Approval',
     APPROVED: 'Approved',
     REJECTED: 'Rejected',
   },

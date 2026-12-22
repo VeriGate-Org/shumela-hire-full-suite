@@ -44,8 +44,6 @@ function pendingRoleForStatus(status?: string): string | null {
   switch (status) {
     case 'PENDING_HR_APPROVAL':
       return 'HR_MANAGER';
-    case 'PENDING_EXECUTIVE_APPROVAL':
-      return 'EXECUTIVE';
     default:
       return null;
   }

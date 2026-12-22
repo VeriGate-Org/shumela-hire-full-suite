@@ -17,8 +17,7 @@ const summary: RequisitionSummary = {
   countsByStatus: {
     DRAFT: 7,
     SUBMITTED: 0,
-    PENDING_HR_APPROVAL: 8,
-    PENDING_EXECUTIVE_APPROVAL: 4,
+    PENDING_HR_APPROVAL: 12,
     APPROVED: 12,
     REJECTED: 3,
   },
@@ -31,7 +30,7 @@ const summary: RequisitionSummary = {
 describe('filterCount', () => {
   it('reads each filter from the summary, not from a page of rows', () => {
     const hr = QUEUE_FILTERS.find((f) => f.key === 'hr')!;
-    expect(filterCount(hr, summary)).toBe(8);
+    expect(filterCount(hr, summary)).toBe(12);
   });
 
   it('All is the whole set', () => {
@@ -83,7 +82,6 @@ describe('waitingDays', () => {
 describe('waitingOn', () => {
   it('names the approver from the status alone — no routing call needed', () => {
     expect(waitingOn(RequisitionStatus.PENDING_HR_APPROVAL)).toBe('HR Manager');
-    expect(waitingOn(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL)).toBe('Executive');
   });
 
   it('is null for a requisition nobody owes a decision on', () => {
@@ -97,7 +95,6 @@ describe('isAwaiting', () => {
   it('covers every pending status and nothing else', () => {
     expect(isAwaiting(RequisitionStatus.SUBMITTED)).toBe(true);
     expect(isAwaiting(RequisitionStatus.PENDING_HR_APPROVAL)).toBe(true);
-    expect(isAwaiting(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL)).toBe(true);
     expect(isAwaiting(RequisitionStatus.DRAFT)).toBe(false);
     expect(isAwaiting(RequisitionStatus.APPROVED)).toBe(false);
   });
@@ -112,7 +109,7 @@ describe('byLongestWait', () => {
       [
         row('recent', RequisitionStatus.PENDING_HR_APPROVAL, '2026-08-22T12:00:00Z'),
         row('stale', RequisitionStatus.PENDING_HR_APPROVAL, '2026-08-05T12:00:00Z'),
-        row('middling', RequisitionStatus.PENDING_EXECUTIVE_APPROVAL, '2026-08-13T12:00:00Z'),
+        row('middling', RequisitionStatus.PENDING_HR_APPROVAL, '2026-08-13T12:00:00Z'),
       ],
       NOW
     );
@@ -161,20 +158,14 @@ describe('byLongestWait', () => {
 describe('stagesOwnedBy', () => {
   it('gives each approving role the stage the server says it clears', () => {
     expect(stagesOwnedBy('HR_MANAGER')).toEqual([RequisitionStatus.PENDING_HR_APPROVAL]);
-    expect(stagesOwnedBy('EXECUTIVE')).toEqual([RequisitionStatus.PENDING_EXECUTIVE_APPROVAL]);
-  });
-
-  it('gives an administrator both, because the controller lets them approve either', () => {
-    expect(stagesOwnedBy('ADMIN')).toEqual([
-      RequisitionStatus.PENDING_HR_APPROVAL,
-      RequisitionStatus.PENDING_EXECUTIVE_APPROVAL,
-    ]);
+    expect(stagesOwnedBy('ADMIN')).toEqual([RequisitionStatus.PENDING_HR_APPROVAL]);
   });
 
   it('returns null — not an empty list — for a role with no approval stage', () => {
     // Null is "there is no such figure for you"; an empty list would render as a truthful zero,
     // which is the thing this is avoiding.
     expect(stagesOwnedBy('RECRUITER')).toBeNull();
+    expect(stagesOwnedBy('EXECUTIVE')).toBeNull();
     expect(stagesOwnedBy('HIRING_MANAGER')).toBeNull();
     expect(stagesOwnedBy(undefined)).toBeNull();
   });
@@ -184,24 +175,20 @@ describe('onYouCount', () => {
   const summary = {
     countsByStatus: {
       [RequisitionStatus.PENDING_HR_APPROVAL]: 4,
-      [RequisitionStatus.PENDING_EXECUTIVE_APPROVAL]: 3,
       [RequisitionStatus.APPROVED]: 11,
     },
-    total: 18,
-    awaitingDecision: 7,
+    total: 15,
+    awaitingDecision: 4,
   };
 
   it('counts only the stage the role clears', () => {
     expect(onYouCount(summary, 'HR_MANAGER')).toBe(4);
-    expect(onYouCount(summary, 'EXECUTIVE')).toBe(3);
-  });
-
-  it('sums both stages for an administrator', () => {
-    expect(onYouCount(summary, 'ADMIN')).toBe(7);
+    expect(onYouCount(summary, 'ADMIN')).toBe(4);
   });
 
   it('is null for a role that approves nothing', () => {
     expect(onYouCount(summary, 'RECRUITER')).toBeNull();
+    expect(onYouCount(summary, 'EXECUTIVE')).toBeNull();
   });
 
   it('is null before the summary loads, rather than zero', () => {

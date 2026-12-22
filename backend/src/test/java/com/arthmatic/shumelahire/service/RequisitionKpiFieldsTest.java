@@ -61,7 +61,7 @@ class RequisitionKpiFieldsTest {
         ReflectionTestUtils.setField(service, "userRepository", userRepository);
         ReflectionTestUtils.setField(service, "notificationService", notificationService);
         ReflectionTestUtils.setField(service, "delegationMatrixService",
-                new DelegationMatrixService(new BigDecimal("1000000")));
+                new DelegationMatrixService());
 
         when(requisitionRepository.save(any(Requisition.class))).thenAnswer(inv -> inv.getArgument(0));
         when(userRepository.findByRole(any())).thenReturn(List.of());
@@ -93,18 +93,6 @@ class RequisitionKpiFieldsTest {
 
         assertEquals(RequisitionStatus.APPROVED, result.getStatus());
         assertNotNull(result.getApprovedAt());
-    }
-
-    @Test
-    @DisplayName("approve() does not stamp approvedAt while escalating to a further stage, only on actual approval")
-    void approveDoesNotStampWhenStillPending() {
-        when(requisitionRepository.findById(REQ_ID))
-                .thenReturn(Optional.of(requisition("1100000", RequisitionStatus.PENDING_HR_APPROVAL)));
-
-        Requisition result = service.approve(REQ_ID, "hr-1", "HR Person", null);
-
-        assertEquals(RequisitionStatus.PENDING_EXECUTIVE_APPROVAL, result.getStatus());
-        assertNull(result.getApprovedAt(), "not yet APPROVED — the clock must not start early");
     }
 
     @Test

@@ -65,7 +65,7 @@ class RequisitionApprovalForwardTest {
         ReflectionTestUtils.setField(service, "userRepository", userRepository);
         ReflectionTestUtils.setField(service, "notificationService", notificationService);
         ReflectionTestUtils.setField(service, "delegationMatrixService",
-                new DelegationMatrixService(new BigDecimal("1000000")));
+                new DelegationMatrixService());
 
         when(requisitionRepository.save(any(Requisition.class))).thenAnswer(inv -> inv.getArgument(0));
     }
@@ -103,20 +103,6 @@ class RequisitionApprovalForwardTest {
     }
 
     @Test
-    @DisplayName("Advancing to the executive stage notifies executives, not the HR manager who just approved")
-    void approveAdvancingStageNotifiesTheNextStagesRole() {
-        when(requisitionRepository.findById(REQ_ID))
-                .thenReturn(Optional.of(requisition("1100000", RequisitionStatus.PENDING_HR_APPROVAL)));
-        User exec = userWithRole("exec-1", User.Role.EXECUTIVE);
-        when(userRepository.findByRole(User.Role.EXECUTIVE)).thenReturn(List.of(exec));
-
-        service.approve(REQ_ID, "hr-actor", "HR Person", null);
-
-        verify(notificationService).notifyApprovalRequired("exec-1", "Requisition", "Risk Manager");
-        verify(notificationService, never()).notifyApprovalRequired(eq("hr-actor"), any(), any());
-    }
-
-    @Test
     @DisplayName("A requisition that terminates at APPROVED sends no further approval notification")
     void finalApprovalSendsNoMoreNotifications() {
         when(requisitionRepository.findById(REQ_ID))
@@ -151,20 +137,6 @@ class RequisitionApprovalForwardTest {
 
         assertThrows(IllegalStateException.class,
                 () -> service.resendApprovalNotification(REQ_ID, "actor-1", "Actor One"));
-    }
-
-    @Test
-    @DisplayName("eligibleApprovers lists the users holding the pending stage's required role")
-    void eligibleApproversListsPendingStageRole() {
-        when(requisitionRepository.findById(REQ_ID))
-                .thenReturn(Optional.of(requisition("1100000", RequisitionStatus.PENDING_EXECUTIVE_APPROVAL)));
-        User exec = userWithRole("exec-1", User.Role.EXECUTIVE);
-        when(userRepository.findByRole(User.Role.EXECUTIVE)).thenReturn(List.of(exec));
-
-        List<User> approvers = service.eligibleApprovers(REQ_ID);
-
-        assertEquals(1, approvers.size());
-        assertEquals("exec-1", approvers.get(0).getId());
     }
 
     @Test
@@ -215,25 +187,28 @@ class RequisitionApprovalForwardTest {
     }
 
     @Test
-    @DisplayName("A forward made at HR stage does not carry over once approval advances to executive")
-    void forwardDoesNotLeakIntoTheNextStage() {
+    @DisplayName("eligibleApprovers lists HR Managers, whatever the band")
+    void eligibleApproversAreHrManagers() {
+        when(requisitionRepository.findById(REQ_ID))
+                .thenReturn(Optional.of(requisition("1100000", RequisitionStatus.PENDING_HR_APPROVAL)));
+        User hr = userWithRole("hr-1", User.Role.HR_MANAGER);
+        when(userRepository.findByRole(User.Role.HR_MANAGER)).thenReturn(List.of(hr));
+
+        assertEquals(List.of(hr), service.eligibleApprovers(REQ_ID));
+    }
+
+    @Test
+    @DisplayName("HR approval is final above R1m too: no Executive is asked, and a forward is cleared")
+    void hrApprovalIsFinalForAnyBand() {
         Requisition req = requisition("1100000", RequisitionStatus.PENDING_HR_APPROVAL);
+        req.setPendingApproverId("hr-2");
         when(requisitionRepository.findById(REQ_ID)).thenReturn(Optional.of(req));
-        User hr = userWithRole("hr-2", User.Role.HR_MANAGER);
-        when(userRepository.findById("hr-2")).thenReturn(Optional.of(hr));
 
-        Requisition forwarded = service.forwardApproval(REQ_ID, "hr-2", "actor-1", "Actor One", null);
-        assertEquals("hr-2", forwarded.getPendingApproverId());
-        org.mockito.Mockito.clearInvocations(notificationService);
+        Requisition result = service.approve(REQ_ID, "hr-2", "HR Person", null);
 
-        User exec = userWithRole("exec-1", User.Role.EXECUTIVE);
-        when(userRepository.findByRole(User.Role.EXECUTIVE)).thenReturn(List.of(exec));
-
-        Requisition approved = service.approve(REQ_ID, "hr-2", "HR Person", null);
-
-        assertNull(approved.getPendingApproverId(),
-                "the assignment was scoped to the HR stage that just ended");
-        verify(notificationService).notifyApprovalRequired("exec-1", "Requisition", "Risk Manager");
-        verify(notificationService, never()).notifyApprovalRequired(eq("hr-2"), any(), any());
+        assertEquals(RequisitionStatus.APPROVED, result.getStatus());
+        assertNull(result.getPendingApproverId());
+        verify(userRepository, never()).findByRole(User.Role.EXECUTIVE);
+        verify(notificationService, never()).notifyApprovalRequired(any(), any(), any());
     }
 }

@@ -1,11 +1,8 @@
 package com.arthmatic.shumelahire.approval;
 
-import com.arthmatic.shumelahire.entity.Requisition;
-import com.arthmatic.shumelahire.service.DelegationMatrixService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -25,7 +22,7 @@ class ApprovalPolicyEngineTest {
 
     private ApprovalPolicyEngine engine;
 
-    /** Requisitions: R1 000 000, from {@code shumelahire.requisition.executive-approval-threshold}. */
+    /** An example two-stage policy. Live requisitions no longer escalate: HR approval is final. */
     private static final BigDecimal REQUISITION_THRESHOLD = new BigDecimal("1000000");
     /** Salary recommendations: {@code SalaryRecommendationService.EXECUTIVE_APPROVAL_THRESHOLD}. */
     private static final BigDecimal SALARY_THRESHOLD = new BigDecimal("200000");
@@ -54,64 +51,6 @@ class ApprovalPolicyEngineTest {
         policy.setBaseChain(List.of("LEVEL_1"));
         policy.setEscalations(List.of(new ApprovalPolicy.Escalation(threshold, List.of("LEVEL_2"))));
         return policy;
-    }
-
-    private static Requisition requisitionWithCeiling(BigDecimal ceiling) {
-        Requisition requisition = new Requisition();
-        requisition.setSalaryMax(ceiling);
-        return requisition;
-    }
-
-    // ── Equivalence with the live requisition implementation ────────────────
-
-    @Nested
-    @DisplayName("Reproduces DelegationMatrixService exactly")
-    class RequisitionEquivalence {
-
-        private final DelegationMatrixService live = new DelegationMatrixService(REQUISITION_THRESHOLD);
-
-        private List<String> liveChain(BigDecimal ceiling) {
-            return live.requiredChain(requisitionWithCeiling(ceiling)).stream()
-                    .map(Enum::name)
-                    .toList();
-        }
-
-        @Test
-        @DisplayName("Below, on and above the threshold all agree")
-        void agreesAcrossTheThreshold() {
-            List<BigDecimal> values = List.of(
-                    new BigDecimal("0"),
-                    new BigDecimal("200000"),
-                    new BigDecimal("999999"),
-                    new BigDecimal("1000000"),   // exactly on — must NOT escalate
-                    new BigDecimal("1000001"),
-                    new BigDecimal("1100000"),
-                    new BigDecimal("50000000"));
-
-            for (BigDecimal value : values) {
-                assertEquals(liveChain(value),
-                        engine.evaluate(requisitionPolicy(), value).getChain(),
-                        "chains diverged at " + value);
-            }
-        }
-
-        @Test
-        @DisplayName("A requisition with no band takes the full chain, in both")
-        void agreesOnUnpricedRoles() {
-            assertEquals(liveChain(null),
-                    engine.evaluate(requisitionPolicy(), null).getChain(),
-                    "an unpriced role must route identically under both");
-        }
-
-        @Test
-        @DisplayName("Exactly on the threshold does not escalate — the boundary the live service sets")
-        void boundaryIsExclusive() {
-            ApprovalDecision decision = engine.evaluate(requisitionPolicy(), REQUISITION_THRESHOLD);
-
-            assertEquals(List.of("HR_MANAGER"), decision.getChain());
-            assertFalse(decision.isEscalated());
-            assertEquals(liveChain(REQUISITION_THRESHOLD), decision.getChain());
-        }
     }
 
     // ── Equivalence with the two level-based implementations ────────────────
