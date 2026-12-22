@@ -10,9 +10,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import com.arthmatic.shumelahire.dto.RecruiterDashboardResponse;
+import com.arthmatic.shumelahire.security.ActorResolver;
 import com.arthmatic.shumelahire.service.RecruiterDashboardService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -30,6 +32,9 @@ public class AnalyticsController {
     @Autowired
     private RecruiterDashboardService recruiterDashboardService;
 
+    @Autowired
+    private ActorResolver actorResolver;
+
     // Dashboard endpoints
     /**
      * The recruitment overview this dashboard actually needs.
@@ -44,11 +49,18 @@ public class AnalyticsController {
      *
      * <p>Rather than widen {@code /dashboard} and leave two overlapping contracts, this is the one
      * the page is built against.
+     *
+     * <p>{@code mine=true} limits it to vacancies the caller raised or is assigned to. A caller who cannot be matched to a
+     * user is refused rather than shown zeros, or everyone's figures under the wrong heading.
      */
     @GetMapping("/recruiter-overview")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
-    public ResponseEntity<RecruiterDashboardResponse> getRecruiterOverview() {
-        return ResponseEntity.ok(recruiterDashboardService.overview());
+    public ResponseEntity<RecruiterDashboardResponse> getRecruiterOverview(
+            @RequestParam(defaultValue = "false") boolean mine, Authentication authentication) {
+        String ownerId = actorResolver.ownerFilter(mine, authentication);
+        return ResponseEntity.ok(ownerId == null
+                ? recruiterDashboardService.overview()
+                : recruiterDashboardService.overviewFor(ownerId));
     }
 
     @GetMapping("/dashboard")

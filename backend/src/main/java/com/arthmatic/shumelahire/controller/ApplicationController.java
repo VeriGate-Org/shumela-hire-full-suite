@@ -227,7 +227,10 @@ public class ApplicationController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "submittedAt") String sort,
-            @RequestParam(defaultValue = "desc") String direction) {
+            @RequestParam(defaultValue = "desc") String direction,
+            @RequestParam(defaultValue = "false") boolean mine,
+            Authentication authentication) {
+        String ownerId = actorResolver.ownerFilter(mine, authentication);
         try {
             Sort.Direction sortDirection = Sort.Direction.fromString(direction);
             Pageable pageable = PageRequest.of(page, size, Sort.by(sortDirection, sort));
@@ -263,7 +266,7 @@ public class ApplicationController {
             }
 
             Page<ApplicationResponse> results =
-                    applicationService.searchApplications(search, statuses, departments, pageable);
+                    applicationService.searchApplications(search, statuses, departments, pageable, ownerId);
             return ResponseEntity.ok(results);
         } catch (Exception e) {
             logger.error("Error searching applications", e);
@@ -574,8 +577,9 @@ public class ApplicationController {
      */
     @GetMapping("/summary")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
-    public ResponseEntity<ApplicationSummaryResponse> summary() {
-        return ResponseEntity.ok(applicationService.summary());
+    public ResponseEntity<ApplicationSummaryResponse> summary(
+            @RequestParam(defaultValue = "false") boolean mine, Authentication authentication) {
+        return ResponseEntity.ok(applicationService.summary(actorResolver.ownerFilter(mine, authentication)));
     }
 
     /**

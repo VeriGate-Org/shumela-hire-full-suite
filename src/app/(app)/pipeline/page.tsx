@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
+import OwnWorkFilter from '@/components/record/OwnWorkFilter';
+import { useOwnWork, withOwnWork } from '@/hooks/useOwnWork';
 import { apiFetch, refusalMessage } from '@/lib/api-fetch';
 import {
   BOARD_FILTERS,
@@ -259,6 +261,11 @@ export default function PipelinePage() {
   const router = useRouter();
   const { toast } = useToast();
   const { user } = useAuth();
+  const own = useOwnWork();
+  const { ready, mine } = own;
+  // Only the newest request may fill the board: a slower answer to a filter since changed is dropped.
+  const latestBoard = useRef(0);
+  const latestAnalytics = useRef(0);
   const [applications, setApplications] = useState<Application[]>([]);
   const [selectedStage, setSelectedStage] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -478,12 +485,14 @@ export default function PipelinePage() {
   }, []);
 
   const loadPipelineData = useCallback(async () => {
+    const request = ++latestBoard.current;
     setLoading(true);
     setError(null);
     try {
-      const response = await apiFetch('/api/applications/manage/search?size=200');
+      const response = await apiFetch(withOwnWork('/api/applications/manage/search?size=200', mine));
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const result = await response.json();
+      if (request !== latestBoard.current) return;
       const items = result.content || result.data || result || [];
       const mapped: Application[] = items.map((a: any) => {
         // Handle both DTO shape (applicantName) and raw entity shape (applicant.firstName)
@@ -568,14 +577,15 @@ export default function PipelinePage() {
       // loadVerificationSummaries already did it correctly with a batched applicationIds call.
       loadBoardCards(mapped);
     } catch (err) {
+      if (request !== latestBoard.current) return;
       console.error('Failed to load pipeline data:', err);
       const msg = err instanceof Error ? err.message : 'Failed to load pipeline data';
       setError(msg);
       toast(msg, 'error');
     } finally {
-      setLoading(false);
+      if (request === latestBoard.current) setLoading(false);
     }
-  }, [loadVerificationSummaries, loadReferenceCheckSummaries, loadPsychometricSummaries, loadDelinquentSummaries, loadShortlistStates, loadBoardCards]);
+  }, [mine, loadVerificationSummaries, loadReferenceCheckSummaries, loadPsychometricSummaries, loadDelinquentSummaries, loadShortlistStates, loadBoardCards]);
 
   // P5: Fetch backend analytics
   // Note: the backend /api/pipeline/analytics returns { funnel, averageStageDurations, conversions, ... }
@@ -594,14 +604,17 @@ export default function PipelinePage() {
    * read as unavailable, not as zero.
    */
   const loadAnalytics = useCallback(async () => {
+    const request = ++latestAnalytics.current;
     try {
-      const response = await apiFetch('/api/pipeline/analytics');
+      const response = await apiFetch(withOwnWork('/api/pipeline/analytics', mine));
+      if (request !== latestAnalytics.current) return;
       if (!response.ok) {
         setAnalytics(null);
         setAnalyticsFailed(true);
         return;
       }
       const payload = await response.json();
+      if (request !== latestAnalytics.current) return;
       if (isPipelineAnalytics(payload)) {
         setAnalytics(payload);
         setAnalyticsFailed(false);
@@ -610,15 +623,23 @@ export default function PipelinePage() {
         setAnalyticsFailed(true);
       }
     } catch {
+      if (request !== latestAnalytics.current) return;
       setAnalytics(null);
       setAnalyticsFailed(true);
     }
-  }, []);
+  }, [mine]);
 
   useEffect(() => {
+    if (!ready) return;
     loadPipelineData();
     loadAnalytics();
-  }, [loadPipelineData, loadAnalytics]);
+  }, [ready, loadPipelineData, loadAnalytics]);
+
+  const changeOwn = (next: boolean) => {
+    own.setMine(next);
+    // Ticked cards may not be on the board that comes next.
+    setSelectedIds(new Set());
+  };
 
   // P4: Fetch timeline when selectedApplication changes
   useEffect(() => {
@@ -1100,6 +1121,8 @@ export default function PipelinePage() {
       />
 
       <div className="space-y-6">
+        <OwnWorkFilter own={{ ...own, setMine: changeOwn }} shows="candidates" />
+
         {/* Stats Bar */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {[

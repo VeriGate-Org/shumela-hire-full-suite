@@ -42,6 +42,8 @@ public class OfferService {
 
   @Autowired private AuditLogService auditLogService;
 
+  @Autowired private OwnWork ownWork;
+
   @Autowired private NotificationService notificationService;
 
   @Autowired private UserDataRepository userRepository;
@@ -549,7 +551,8 @@ public class OfferService {
       BigDecimal maxSalary,
       LocalDateTime startDate,
       LocalDateTime endDate,
-      Pageable pageable) {
+      Pageable pageable,
+      String ownerId) {
     Page<Offer> page = offerRepository.searchOffers(
         status,
         offerType,
@@ -560,7 +563,10 @@ public class OfferService {
         maxSalary,
         startDate,
         endDate,
-        pageable);
+        ownerId == null ? pageable : OwnWork.EVERYTHING);
+    if (ownerId != null) {
+      page = OwnWork.page(page.getContent(), ownWork.offersOf(ownerId), pageable);
+    }
     hydrateOffers(page.getContent());
     return page;
   }
@@ -639,7 +645,17 @@ public class OfferService {
    */
   @Transactional(readOnly = true)
   public OfferSummaryResponse summary() {
-    return OfferSummaryResponse.from(offerRepository.findAll(), LocalDateTime.now());
+    return summary(null);
+  }
+
+  /** The same counts, over one person's own work when {@code ownerId} is given. */
+  @Transactional(readOnly = true)
+  public OfferSummaryResponse summary(String ownerId) {
+    List<Offer> offers = offerRepository.findAll();
+    if (ownerId != null) {
+      offers = offers.stream().filter(ownWork.offersOf(ownerId)).toList();
+    }
+    return OfferSummaryResponse.from(offers, LocalDateTime.now());
   }
 
   // Dashboard queries

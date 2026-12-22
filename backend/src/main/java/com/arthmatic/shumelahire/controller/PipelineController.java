@@ -158,11 +158,19 @@ public class PipelineController {
         return ResponseEntity.ok(activity);
     }
 
+    @Autowired
+    private com.arthmatic.shumelahire.security.ActorResolver actorResolver;
+
+    @Autowired
+    private com.arthmatic.shumelahire.service.OwnWork ownWork;
+
     // Analytics endpoints
     @GetMapping("/analytics")
     public ResponseEntity<PipelineAnalyticsResponse> getPipelineAnalytics(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate,
+            @RequestParam(defaultValue = "false") boolean mine,
+            org.springframework.security.core.Authentication authentication) {
         
         // Default to last 30 days if no dates provided
         if (startDate == null) {
@@ -172,7 +180,10 @@ public class PipelineController {
             endDate = LocalDateTime.now();
         }
         
-        PipelineAnalyticsResponse analytics = pipelineService.getPipelineAnalytics(startDate, endDate);
+        String ownerId = actorResolver.ownerFilter(mine, authentication);
+        PipelineAnalyticsResponse analytics = ownerId == null
+                ? pipelineService.getPipelineAnalytics(startDate, endDate)
+                : pipelineService.getPipelineAnalytics(startDate, endDate, ownWork.applicationIdsOf(ownerId));
         return ResponseEntity.ok(analytics);
     }
 

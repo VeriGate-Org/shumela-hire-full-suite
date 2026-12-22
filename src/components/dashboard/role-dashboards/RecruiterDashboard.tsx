@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { apiFetch } from '@/lib/api-fetch';
+import React from 'react';
+import OwnWorkFilter from '@/components/record/OwnWorkFilter';
+import { useOwnWork, withOwnWork } from '@/hooks/useOwnWork';
 import IdentityBand from '@/components/record/IdentityBand';
 import DistributionStrip from '@/components/record/DistributionStrip';
 import {
@@ -13,7 +14,7 @@ import {
   FUNNEL_STAGES,
   STAGE_LABELS,
 } from '../overview';
-import { DutyDecisionBar, ListCard, PanelGrid, candidateNameOf } from '../desk';
+import { DutyDecisionBar, ListCard, PanelGrid, candidateNameOf, listOf, useReading } from '../desk';
 import type { Duty, RoleDashboardViewProps } from '../desk';
 import { useApprovals } from '../useApprovals';
 import { getStatusLabel } from '@/utils/enumLabels';
@@ -35,6 +36,8 @@ import { getStatusLabel } from '@/utils/enumLabels';
  *
  * <p>Now: the band, bar and strip the rest of the product uses, over the real overview. Everything
  * on this screen is either sourced or absent with its reason given.
+ *
+ * <p>It opens on what this recruiter raised or is assigned to. Removing the filter shows everyone's.
  */
 
 /** A recent application, as the management search returns it. */
@@ -57,43 +60,19 @@ function relativeDay(iso?: string): string {
 }
 
 export default function RecruiterDashboard({ actions, roleLabel }: RoleDashboardViewProps) {
-  const [overview, setOverview] = useState<RecruiterOverview | null>(null);
-  const [recent, setRecent] = useState<RecentApplication[] | null | undefined>(undefined);
+  const own = useOwnWork();
+  const mineOnly = own.mine;
+  // Carried into the pages these figures link to, so they open on the same records.
+  const page = (href: string) => (mineOnly ? href : `${href}?everyone=1`);
+  // Guarded rather than trusted: an error body is an object too, and reading .applications off it
+  // would render a desk that looks real and empty.
+  const reading = useReading<RecruiterOverview>(own.ready ? withOwnWork('/api/analytics/recruiter-overview', mineOnly) : null, (body) =>
+    isRecruiterOverview(body) ? body : null);
+  const overview = reading ?? null;
+  const loading = reading === undefined;
+  const recent = useReading<RecentApplication[]>(
+    own.ready ? withOwnWork('/api/applications/manage/search?size=5&sortBy=submittedAt&sortDirection=desc', mineOnly) : null, listOf);
   const { raised } = useApprovals();
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    (async () => {
-      // The whole-set figures. Guarded rather than trusted: an error body is an object too, and
-      // reading .applications off it would render a desk that looks real and empty.
-      try {
-        const response = await apiFetch('/api/analytics/recruiter-overview');
-        const payload = response.ok ? await response.json() : null;
-        if (!cancelled) setOverview(isRecruiterOverview(payload) ? payload : null);
-      } catch {
-        if (!cancelled) setOverview(null);
-      }
-
-      try {
-        const response = await apiFetch(
-          '/api/applications/manage/search?size=5&sortBy=submittedAt&sortDirection=desc',
-        );
-        const payload = response.ok ? await response.json() : null;
-        const rows = Array.isArray(payload?.content) ? payload.content : null;
-        if (!cancelled) setRecent(rows);
-      } catch {
-        if (!cancelled) setRecent(null);
-      }
-
-      if (!cancelled) setLoading(false);
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const acceptance = acceptanceTile(overview);
   // One source answers all four, so it is named once when it fails.
@@ -102,7 +81,7 @@ export default function RecruiterDashboard({ actions, roleLabel }: RoleDashboard
     one: string, many: string, action: string, href: string,
   ): Duty => ({
     count: overview ? overview[key] : loading ? undefined : null,
-    source: 'your recruitment figures', one, many, action, href,
+    source: 'the recruitment figures', one, many, action, href,
   });
   const stages = funnelAvailable(overview) ? funnel(overview, FUNNEL_STAGES) : [];
 
@@ -142,13 +121,15 @@ export default function RecruiterDashboard({ actions, roleLabel }: RoleDashboard
        actions={actions}
       />
 
+      <OwnWorkFilter own={own} shows="figures and applications" />
+
       <DutyDecisionBar
         duties={[
           duty('advertsPastDeadline', 'advert is past its closing date', 'adverts are past their closing date', 'Open job postings', '/job-postings'),
-          duty('offersLapsed', 'offer expired without an answer', 'offers expired without an answer', 'Open offers', '/offers'),
-          duty('offersExpiringSoon', 'offer expires soon', 'offers expire soon', 'Open offers', '/offers'),
-          duty('interviewsAwaitingFeedback', 'interview has no feedback', 'interviews have no feedback', 'Open interviews', '/interviews'),
-          duty('unscreened', 'application has not been screened', 'applications have not been screened', 'Open pipeline', '/pipeline'),
+          duty('offersLapsed', 'offer expired without an answer', 'offers expired without an answer', 'Open offers', page('/offers')),
+          duty('offersExpiringSoon', 'offer expires soon', 'offers expire soon', 'Open offers', page('/offers')),
+          duty('interviewsAwaitingFeedback', 'interview has no feedback', 'interviews have no feedback', 'Open interviews', page('/interviews')),
+          duty('unscreened', 'application has not been screened', 'applications have not been screened', 'Open pipeline', page('/pipeline')),
         ]}
         settled="No unscreened applications, no interviews without feedback, and no offers expiring."
       />
@@ -159,14 +140,14 @@ export default function RecruiterDashboard({ actions, roleLabel }: RoleDashboard
             label: STAGE_LABELS[stage.stage] ?? stage.stage,
             count: stage.reached,
           }))}
-          footnote="Candidates who reached each stage, across every open advert."
+          footnote={`Candidates who reached each stage in the last 90 days, ${mineOnly ? 'on your vacancies' : 'on every vacancy'}.`}
         />
       )}
 
       <PanelGrid>
         <ListCard
-          title="Raised by you"
-          note="Waiting on others"
+          title="Waiting on others"
+          note="Raised by you"
           rows={raised}
           empty="Nothing you raised is waiting on someone else."
           href="/approvals"
@@ -181,8 +162,8 @@ export default function RecruiterDashboard({ actions, roleLabel }: RoleDashboard
             badge: application.status ? getStatusLabel(application.status) : undefined,
             href: `/applications/${application.id}`,
           }))}
-          empty="No applications have been submitted yet."
-          href="/applications"
+          empty={mineOnly ? 'No applications yet on your vacancies.' : 'No applications have been submitted yet.'}
+          href={page('/applications')}
           action="Open applications"
         />
       </PanelGrid>

@@ -44,6 +44,9 @@ public class ApplicationService {
     private final AuditLogService auditLogService;
     private final NotificationService notificationService;
 
+    @Autowired
+    private OwnWork ownWork;
+
     public ApplicationService(ApplicationDataRepository applicationRepository,
                              ApplicantDataRepository applicantRepository,
                              AuditLogService auditLogService,
@@ -284,6 +287,15 @@ public class ApplicationService {
     @Transactional(readOnly = true)
     public Page<ApplicationResponse> searchApplications(String searchTerm, List<ApplicationStatus> statuses,
                                                         List<String> departments, Pageable pageable) {
+        return searchApplications(searchTerm, statuses, departments, pageable, null);
+    }
+
+    /** As above, and when {@code ownerId} is given, only that person's own work (see {@link OwnWork}). */
+    @Transactional(readOnly = true)
+    public Page<ApplicationResponse> searchApplications(String searchTerm, List<ApplicationStatus> statuses,
+                                                        List<String> departments, Pageable requested,
+                                                        String ownerId) {
+        Pageable pageable = ownerId == null ? requested : OwnWork.EVERYTHING;
         Page<Application> applications;
 
         boolean filtered = (statuses != null && !statuses.isEmpty())
@@ -304,6 +316,9 @@ public class ApplicationService {
             applications = applicationRepository.searchApplications(searchTerm, pageable);
         } else {
             applications = applicationRepository.findAll(pageable);
+        }
+        if (ownerId != null) {
+            applications = OwnWork.page(applications.getContent(), ownWork.applicationsOf(ownerId), requested);
         }
 
         hydrateApplicants(applications.getContent());
@@ -507,9 +522,16 @@ public class ApplicationService {
      * index query as fetching and calls {@code size()}, so counting is not the cheaper operation.
      */
     public ApplicationSummaryResponse summary() {
+        return summary(null);
+    }
+
+    /** The same counts, over one person's own work when {@code ownerId} is given. */
+    public ApplicationSummaryResponse summary(String ownerId) {
+        java.util.function.Predicate<Application> own = ownerId == null ? a -> true : ownWork.applicationsOf(ownerId);
         Map<ApplicationStatus, List<Application>> byStatus = new EnumMap<>(ApplicationStatus.class);
         for (ApplicationStatus status : ApplicationStatus.values()) {
-            byStatus.put(status, applicationRepository.findByStatusOrderBySubmittedAtDesc(status));
+            byStatus.put(status, applicationRepository.findByStatusOrderBySubmittedAtDesc(status).stream()
+                    .filter(own).toList());
         }
         return ApplicationSummaryResponse.from(byStatus, LocalDateTime.now());
     }

@@ -37,6 +37,9 @@ public class OfferController {
     private static final Logger log = LoggerFactory.getLogger(OfferController.class);
 
     @Autowired
+    private com.arthmatic.shumelahire.security.ActorResolver actorResolver;
+
+    @Autowired
     private OfferService offerService;
 
     @Autowired
@@ -373,7 +376,8 @@ public class OfferController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
-            @RequestParam(defaultValue = "desc") String sortDir) {
+            @RequestParam(defaultValue = "desc") String sortDir,
+            @RequestParam(defaultValue = "false") boolean mine) {
 
         Sort sort = sortDir.equalsIgnoreCase("desc") ?
                    Sort.by(sortBy).descending() :
@@ -383,7 +387,8 @@ public class OfferController {
 
         Page<Offer> offers = offerService.searchOffers(
             status, offerType, negotiationStatus, department, jobTitle,
-            minSalary, maxSalary, startDate, endDate, pageable
+            minSalary, maxSalary, startDate, endDate, pageable,
+            actorResolver.ownerFilter(mine, authentication())
         );
 
         return ResponseEntity.ok(offers);
@@ -406,8 +411,8 @@ public class OfferController {
      * GET /api/offers/summary
      */
     @GetMapping("/summary")
-    public ResponseEntity<OfferSummaryResponse> summary() {
-        return ResponseEntity.ok(offerService.summary());
+    public ResponseEntity<OfferSummaryResponse> summary(@RequestParam(defaultValue = "false") boolean mine) {
+        return ResponseEntity.ok(offerService.summary(actorResolver.ownerFilter(mine, authentication())));
     }
 
     @GetMapping("/dashboard")

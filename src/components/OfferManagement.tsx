@@ -1,7 +1,7 @@
 'use client';
 
 import { isHrAdministrator } from '@/config/permissions';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/api-fetch';
 import { useToast } from '@/components/Toast';
@@ -12,6 +12,8 @@ import IdentityBand from '@/components/record/IdentityBand';
 import DecisionBar, { PrimaryAction, SecondaryAction } from '@/components/record/DecisionBar';
 import DistributionStrip from '@/components/record/DistributionStrip';
 import FilterChips from '@/components/record/FilterChips';
+import OwnWorkFilter from '@/components/record/OwnWorkFilter';
+import { useOwnWork, withOwnWork } from '@/hooks/useOwnWork';
 import {
   OfferSummary,
   QUEUE_FILTERS,
@@ -247,6 +249,11 @@ export default function OfferManagement() {
   const { user } = useAuth();
   const { toast } = useToast();
   const currentRole = user?.role || 'RECRUITER';
+  const own = useOwnWork();
+  const { ready, mine } = own;
+  // Only the newest request may fill the page: a slower answer to a filter since changed is dropped.
+  const latestList = useRef(0);
+  const latestSummary = useRef(0);
   const canManageOffers = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR'].includes(currentRole);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(false);
@@ -339,6 +346,7 @@ export default function OfferManagement() {
   }, [computeClientSideCounts]);
 
   const loadOffers = useCallback(async () => {
+    const request = ++latestList.current;
     try {
       setLoading(true);
       const queryParams = new URLSearchParams({
@@ -349,9 +357,11 @@ export default function OfferManagement() {
         )
       });
 
-      const response = await apiFetch(`/api/offers/search?${queryParams}`);
+      const response = await apiFetch(withOwnWork(`/api/offers/search?${queryParams}`, mine));
+      if (request !== latestList.current) return;
       if (response.ok) {
         const data = await response.json();
+        if (request !== latestList.current) return;
         const loadedOffers = data.content || [];
         setOffers(loadedOffers);
         setTotalPages(data.totalPages || 0);
@@ -361,9 +371,9 @@ export default function OfferManagement() {
     } catch (error) {
       console.error('Error loading offers:', error);
     } finally {
-      setLoading(false);
+      if (request === latestList.current) setLoading(false);
     }
-  }, [filters, currentPage, loadDashboardCounts]);
+  }, [filters, currentPage, loadDashboardCounts, mine]);
 
   const loadESignStatuses = useCallback(async (offersList: Offer[]) => {
     // AWAITING_SIGNATURE and SIGNED are the states an offer lands in once it has
@@ -402,23 +412,29 @@ export default function OfferManagement() {
    * because "0 expiring" against a failed request is a lie somebody acts on by doing nothing.
    */
   const loadSummary = useCallback(async () => {
+    const request = ++latestSummary.current;
     try {
-      const response = await apiFetch('/api/offers/summary');
+      const response = await apiFetch(withOwnWork('/api/offers/summary', mine));
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const payload = await response.json();
       // A payload that is not a summary is treated as no summary, not as an empty one.
-      setSummary(isOfferSummary(payload) ? payload : null);
+      if (request === latestSummary.current) setSummary(isOfferSummary(payload) ? payload : null);
     } catch {
-      setSummary(null);
+      if (request === latestSummary.current) setSummary(null);
     }
-  }, []);
+  }, [mine]);
+
+  const changeOwn = (next: boolean) => {
+    own.setMine(next);
+    setCurrentPage(0);
+  };
 
   useEffect(() => {
-    if (canManageOffers) {
+    if (canManageOffers && ready) {
       loadOffers();
       void loadSummary();
     }
-  }, [canManageOffers, loadOffers, loadSummary]);
+  }, [canManageOffers, ready, loadOffers, loadSummary]);
 
   /* Applications the backend will actually accept an offer for. Anything else
      is rejected by OfferService with "Cannot create offer for application in
@@ -901,6 +917,8 @@ export default function OfferManagement() {
             : []
         }
       />
+
+      <OwnWorkFilter own={{ ...own, setMine: changeOwn }} shows="offers" />
 
       {summary && summary.expiringImminently > 0 && (
         <DecisionBar

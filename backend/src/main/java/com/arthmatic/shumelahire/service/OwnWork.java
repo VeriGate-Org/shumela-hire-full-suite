@@ -1,0 +1,111 @@
+package com.arthmatic.shumelahire.service;
+
+import com.arthmatic.shumelahire.entity.Application;
+import com.arthmatic.shumelahire.entity.Interview;
+import com.arthmatic.shumelahire.entity.JobPosting;
+import com.arthmatic.shumelahire.entity.Offer;
+import com.arthmatic.shumelahire.entity.Requisition;
+import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
+import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
+import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
+
+/**
+ * What counts as one person's own work, for the "Your vacancies" filter on the recruiter dashboard
+ * and the Applications, Pipeline, Interviews and Offers pages. One definition, so the dashboard and
+ * the pages it links to cannot disagree.
+ *
+ * <p>A vacancy is theirs when they posted or submitted it, or when it is advertised from a
+ * requisition they raised or are assigned to (as a recruiter or on its team), whoever then posted
+ * it. Applications, interviews and offers follow the vacancy; an interview or offer they created,
+ * or an interview they lead, is theirs on any vacancy.
+ *
+ * <p>This narrows a view. It is not an access rule.
+ */
+@Component
+public class OwnWork {
+
+    /** Reads everything a paged query matches, so ownership is applied before the page is cut. */
+    static final Pageable EVERYTHING = PageRequest.of(0, Integer.MAX_VALUE);
+
+    private final JobPostingDataRepository jobPostings;
+    private final RequisitionDataRepository requisitions;
+    private final ApplicationDataRepository applications;
+
+    public OwnWork(JobPostingDataRepository jobPostings, RequisitionDataRepository requisitions,
+                   ApplicationDataRepository applications) {
+        this.jobPostings = jobPostings;
+        this.requisitions = requisitions;
+        this.applications = applications;
+    }
+
+    public List<JobPosting> postingsOf(String userId) {
+        Set<String> requisitionIds = requisitions.findAll().stream()
+                .filter(requisition -> userId.equals(requisition.getCreatedBy())
+                        || contains(requisition.getAssignedRecruiterIds(), userId)
+                        || contains(requisition.getTeamMemberIds(), userId))
+                .map(Requisition::getId)
+                .collect(Collectors.toSet());
+        return jobPostings.findAll().stream()
+                .filter(posting -> posting.isRaisedBy(userId)
+                        || (posting.getRequisitionId() != null && requisitionIds.contains(posting.getRequisitionId())))
+                .toList();
+    }
+
+    public Set<String> applicationIdsOf(String userId) {
+        return postingsOf(userId).stream()
+                .flatMap(posting -> applications.findByJobPostingIdOrderBySubmittedAtDesc(posting.getId()).stream())
+                .map(Application::getId)
+                .collect(Collectors.toSet());
+    }
+
+    public Predicate<Application> applicationsOf(String userId) {
+        Set<String> postingIds = postingsOf(userId).stream().map(JobPosting::getId).collect(Collectors.toSet());
+        return application -> {
+            String postingId = application.getJobPostingId() != null ? application.getJobPostingId()
+                    : application.getJobPosting() != null ? application.getJobPosting().getId() : null;
+            return postingId != null && postingIds.contains(postingId);
+        };
+    }
+
+    public Predicate<Interview> interviewsOf(String userId) {
+        return interviewsOf(userId, applicationIdsOf(userId));
+    }
+
+    public Predicate<Offer> offersOf(String userId) {
+        return offersOf(userId, applicationIdsOf(userId));
+    }
+
+    static Predicate<Interview> interviewsOf(String userId, Set<String> applicationIds) {
+        return interview -> userId.equals(interview.getCreatedBy())
+                || userId.equals(interview.getInterviewerId())
+                || (interview.getApplicationId() != null && applicationIds.contains(interview.getApplicationId()));
+    }
+
+    static Predicate<Offer> offersOf(String userId, Set<String> applicationIds) {
+        return offer -> userId.equals(offer.getCreatedBy())
+                || (offer.getApplication() != null && offer.getApplication().getId() != null
+                        && applicationIds.contains(offer.getApplication().getId()));
+    }
+
+    /** One page of the records that pass, with the total counted over all of them. */
+    static <T> Page<T> page(List<T> all, Predicate<T> own, Pageable pageable) {
+        List<T> kept = all.stream().filter(own).toList();
+        int start = (int) Math.min(pageable.getOffset(), kept.size());
+        int end = Math.min(start + pageable.getPageSize(), kept.size());
+        return new PageImpl<>(new java.util.ArrayList<>(kept.subList(start, end)), pageable, kept.size());
+    }
+
+    private static boolean contains(List<String> ids, String userId) {
+        return ids != null && ids.contains(userId);
+    }
+}

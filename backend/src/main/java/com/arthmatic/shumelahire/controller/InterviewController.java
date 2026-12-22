@@ -151,13 +151,16 @@ public class InterviewController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "scheduledAt") String sortBy,
-            @RequestParam(defaultValue = "desc") String sortDirection) {
+            @RequestParam(defaultValue = "desc") String sortDirection,
+            @RequestParam(defaultValue = "false") boolean mine,
+            Authentication authentication) {
 
         Sort sort = Sort.by(Sort.Direction.fromString(sortDirection), sortBy);
         Pageable pageable = PageRequest.of(page, size, sort);
 
         Page<Interview> interviews = interviewService.searchInterviews(
-                searchTerm, status, type, round, interviewerId, startDate, endDate, pageable);
+                searchTerm, status, type, round, interviewerId, startDate, endDate, pageable,
+                actorResolver.ownerFilter(mine, authentication));
 
         return ResponseEntity.ok(interviews);
     }
@@ -503,8 +506,9 @@ public class InterviewController {
      * entire set. The page derived its figures from one unparameterised fetch of the list.
      */
     @GetMapping("/summary")
-    public ResponseEntity<InterviewSummaryResponse> summary() {
-        return ResponseEntity.ok(interviewService.summary());
+    public ResponseEntity<InterviewSummaryResponse> summary(
+            @RequestParam(defaultValue = "false") boolean mine, Authentication authentication) {
+        return ResponseEntity.ok(interviewService.summary(actorResolver.ownerFilter(mine, authentication)));
     }
 
     // Get interviews requiring feedback

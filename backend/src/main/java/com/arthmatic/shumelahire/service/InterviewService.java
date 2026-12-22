@@ -61,6 +61,9 @@ public class InterviewService {
     @Autowired
     private ApplicationLifecycleGuard applicationLifecycleGuard;
 
+    @Autowired
+    private OwnWork ownWork;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     // Core CRUD operations
@@ -407,12 +410,16 @@ public class InterviewService {
     }
 
     // Search and retrieval
+    /** When {@code ownerId} is given, only that person's own work (see {@link OwnWork}). */
     public Page<Interview> searchInterviews(String searchTerm, InterviewStatus status,
                                           InterviewType type, InterviewRound round,
                                           String interviewerId, LocalDateTime startDate,
-                                          LocalDateTime endDate, Pageable pageable) {
+                                          LocalDateTime endDate, Pageable pageable, String ownerId) {
         Page<Interview> page = interviewRepository.searchInterviews(searchTerm, status, type, round,
-                                                   interviewerId, startDate, endDate, pageable);
+                interviewerId, startDate, endDate, ownerId == null ? pageable : OwnWork.EVERYTHING);
+        if (ownerId != null) {
+            page = OwnWork.page(page.getContent(), ownWork.interviewsOf(ownerId), pageable);
+        }
         hydrateInterviews(page.getContent());
         return page;
     }
@@ -791,7 +798,16 @@ public class InterviewService {
     }
 
     public InterviewSummaryResponse summary() {
-        return InterviewSummaryResponse.from(interviewRepository.findAll(), LocalDateTime.now());
+        return summary(null);
+    }
+
+    /** The same counts, over one person's own work when {@code ownerId} is given. */
+    public InterviewSummaryResponse summary(String ownerId) {
+        List<Interview> interviews = interviewRepository.findAll();
+        if (ownerId != null) {
+            interviews = interviews.stream().filter(ownWork.interviewsOf(ownerId)).toList();
+        }
+        return InterviewSummaryResponse.from(interviews, LocalDateTime.now());
     }
 
     public List<Interview> getInterviewsRequiringFeedback() {

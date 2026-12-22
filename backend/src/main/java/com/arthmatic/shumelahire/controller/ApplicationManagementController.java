@@ -59,7 +59,8 @@ public class ApplicationManagementController {
 
     /**
      * Advanced search for applications with filtering
-     * GET /api/applications/manage/search
+     * GET /api/applications/manage/search. {@code mine=true} keeps only applications to vacancies
+     * the caller raised or is assigned to.
      */
     @GetMapping("/search")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
@@ -72,11 +73,14 @@ public class ApplicationManagementController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime dateTo,
             @RequestParam(required = false) Integer minRating,
             @RequestParam(required = false) Integer maxRating,
+            @RequestParam(defaultValue = "false") boolean mine,
+            Authentication authentication,
             @RequestParam(defaultValue = "submittedAt") String sortBy,
             @RequestParam(defaultValue = "desc") String sortDirection,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
 
+        String ownerId = actorResolver.ownerFilter(mine, authentication);
         try {
             Sort.Direction direction = Sort.Direction.fromString(sortDirection);
             Sort sort = Sort.by(direction, sortBy);
@@ -85,7 +89,7 @@ public class ApplicationManagementController {
             var searchResults = applicationManagementService.searchApplications(
                 searchTerm, statuses, departments, jobTitle,
                 dateFrom, dateTo, minRating, maxRating,
-                sortBy, sortDirection, pageable
+                sortBy, sortDirection, pageable, ownerId
             );
 
             Map<String, Object> response = new HashMap<>();
