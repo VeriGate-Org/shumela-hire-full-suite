@@ -70,14 +70,13 @@ export default function VacancyReportActions({ jobId, showDemographics = false }
         </button>
 
         {showDemographics && (
-          <a
-            href="/reports/demographics-ee-report.pdf"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center px-3 py-2 text-sm font-medium text-violet-700 bg-gold-50 border border-violet-200 rounded-control hover:bg-gold-100"
+          <button
+            onClick={() => handleDownload('demographics')}
+            disabled={downloading !== null}
+            className="inline-flex items-center px-3 py-2 text-sm font-medium text-violet-700 bg-gold-50 border border-violet-200 rounded-control hover:bg-gold-100 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Demographics / EE
-          </a>
+            {downloading === 'demographics' ? 'Generating...' : 'Demographics / EE'}
+          </button>
         )}
       </div>
 

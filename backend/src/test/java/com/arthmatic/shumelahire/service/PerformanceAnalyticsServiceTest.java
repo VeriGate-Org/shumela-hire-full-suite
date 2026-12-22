@@ -8,7 +8,6 @@ import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.entity.PipelineTransition;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
-import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,9 +31,6 @@ class PerformanceAnalyticsServiceTest {
 
     @Mock
     private InterviewDataRepository interviewRepository;
-
-    @Mock
-    private ApplicantDataRepository applicantRepository;
 
     @InjectMocks
     private PerformanceAnalyticsService performanceAnalyticsService;

@@ -5,12 +5,10 @@ import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.AuditLogDataRepository;
 import com.arthmatic.shumelahire.repository.JobBoardPostingDataRepository;
 import com.arthmatic.shumelahire.repository.ShortlistScoreDataRepository;
+import com.arthmatic.shumelahire.service.pdf.ReportBrandKit;
 import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
-import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
-import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +26,10 @@ public class VacancyReportService {
 
     private static final String POPIA_NOTICE = "This report contains personal information processed in accordance with the Protection of Personal Information Act (POPIA). Distribution is restricted to authorised personnel only.";
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd MMM yyyy");
+
+    // ShumelaHire's only live tenant at the time this brand treatment was added — see
+    // ReportBrandKit's own note on what a genuinely multi-tenant version would need.
+    private static final String PREPARED_FOR = "IDC";
 
     private final ApplicationDataRepository applicationRepository;
     private final JobBoardPostingDataRepository jobBoardPostingRepository;
@@ -98,44 +100,25 @@ public class VacancyReportService {
         String jobTitle = applications.isEmpty() ? "Unknown Position" : applications.get(0).getJobTitle();
 
         try (PDDocument document = new PDDocument()) {
-            PDPage page = new PDPage(PDRectangle.A4);
-            document.addPage(page);
+            ReportBrandKit brand = new ReportBrandKit(document, PREPARED_FOR);
+            float margin = ReportBrandKit.MARGIN;
 
-            PDType1Font fontBold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
-            PDType1Font fontRegular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
-            PDType1Font fontItalic = new PDType1Font(Standard14Fonts.FontName.HELVETICA_OBLIQUE);
-
-            try (PDPageContentStream cs = new PDPageContentStream(document, page)) {
-                float y = 780;
-                float margin = 50;
-                // Title
-                cs.beginText();
-                cs.setFont(fontBold, 18);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Vacancy Summary Report");
-                cs.endText();
-                y -= 25;
+            ReportBrandKit.Header header = brand.newPage(document, "Recruitment Report", "Vacancy Summary Report",
+                    "Position: " + jobTitle + "  |  Job ID: " + jobId);
+            try (PDPageContentStream cs = header.contentStream) {
+                float y = header.y;
 
                 cs.beginText();
-                cs.setFont(fontRegular, 11);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Position: " + jobTitle + "  |  Job ID: " + jobId);
-                cs.endText();
-                y -= 15;
-
-                cs.beginText();
-                cs.setFont(fontRegular, 9);
+                cs.setFont(brand.regular, 9);
+                cs.setNonStrokingColor(ReportBrandKit.GRAY);
                 cs.newLineAtOffset(margin, y);
                 cs.showText("Generated: " + data.get("reportGeneratedAt"));
                 cs.endText();
-                y -= 30;
+                cs.setNonStrokingColor(ReportBrandKit.BLACK);
+                y -= 28;
 
                 // Summary stats
-                cs.beginText();
-                cs.setFont(fontBold, 13);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Application Summary");
-                cs.endText();
+                brand.sectionHeading(cs, "Application Summary", y);
                 y -= 20;
 
                 String[] stats = {
@@ -144,7 +127,7 @@ public class VacancyReportService {
                 };
                 for (String stat : stats) {
                     cs.beginText();
-                    cs.setFont(fontRegular, 10);
+                    cs.setFont(brand.regular, 10);
                     cs.newLineAtOffset(margin + 10, y);
                     cs.showText(stat);
                     cs.endText();
@@ -156,16 +139,12 @@ public class VacancyReportService {
                 @SuppressWarnings("unchecked")
                 Map<String, Long> byStatus = (Map<String, Long>) data.get("applicationsByStatus");
                 if (byStatus != null && !byStatus.isEmpty()) {
-                    cs.beginText();
-                    cs.setFont(fontBold, 13);
-                    cs.newLineAtOffset(margin, y);
-                    cs.showText("Applications by Status");
-                    cs.endText();
+                    brand.sectionHeading(cs, "Applications by Status", y);
                     y -= 20;
 
                     for (Map.Entry<String, Long> entry : byStatus.entrySet()) {
                         cs.beginText();
-                        cs.setFont(fontRegular, 10);
+                        cs.setFont(brand.regular, 10);
                         cs.newLineAtOffset(margin + 10, y);
                         // The grouping key is ApplicationStatus.name(), so this printed
                         // "INTERVIEW_SCHEDULED: 4" in a document that goes to a client.
@@ -180,16 +159,12 @@ public class VacancyReportService {
                 @SuppressWarnings("unchecked")
                 Map<String, Long> bySource = (Map<String, Long>) data.get("applicationsBySource");
                 if (bySource != null && !bySource.isEmpty()) {
-                    cs.beginText();
-                    cs.setFont(fontBold, 13);
-                    cs.newLineAtOffset(margin, y);
-                    cs.showText("Applications by Source");
-                    cs.endText();
+                    brand.sectionHeading(cs, "Applications by Source", y);
                     y -= 20;
 
                     for (Map.Entry<String, Long> entry : bySource.entrySet()) {
                         cs.beginText();
-                        cs.setFont(fontRegular, 10);
+                        cs.setFont(brand.regular, 10);
                         cs.newLineAtOffset(margin + 10, y);
                         cs.showText(entry.getKey() + ": " + entry.getValue());
                         cs.endText();
@@ -197,13 +172,7 @@ public class VacancyReportService {
                     }
                 }
 
-                // POPIA footer
-                y = 40;
-                cs.beginText();
-                cs.setFont(fontItalic, 7);
-                cs.newLineAtOffset(margin, y);
-                cs.showText(POPIA_NOTICE);
-                cs.endText();
+                brand.footer(cs, POPIA_NOTICE, 1, 1);
             }
 
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -221,71 +190,46 @@ public class VacancyReportService {
                              a.getStatus() == ApplicationStatus.OFFERED ||
                              a.getStatus() == ApplicationStatus.OFFER_ACCEPTED)
                 .collect(Collectors.toList());
+        int totalPages = 1 + shortlisted.size();
 
         try (PDDocument document = new PDDocument()) {
-            PDType1Font fontBold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
-            PDType1Font fontRegular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
-            PDType1Font fontItalic = new PDType1Font(Standard14Fonts.FontName.HELVETICA_OBLIQUE);
+            ReportBrandKit brand = new ReportBrandKit(document, PREPARED_FOR);
+            float margin = ReportBrandKit.MARGIN;
 
             // Cover page
-            PDPage coverPage = new PDPage(PDRectangle.A4);
-            document.addPage(coverPage);
-
-            try (PDPageContentStream cs = new PDPageContentStream(document, coverPage)) {
-                float margin = 50;
-                float y = 780;
+            ReportBrandKit.Header cover = brand.newPage(document, "Recruitment Report", "Shortlist Pack",
+                    "Position: " + jobTitle);
+            try (PDPageContentStream cs = cover.contentStream) {
+                float y = cover.y;
 
                 cs.beginText();
-                cs.setFont(fontBold, 20);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Shortlist Pack");
-                cs.endText();
-                y -= 25;
-
-                cs.beginText();
-                cs.setFont(fontRegular, 12);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Position: " + jobTitle);
-                cs.endText();
-                y -= 20;
-
-                cs.beginText();
-                cs.setFont(fontRegular, 10);
+                cs.setFont(brand.regular, 10);
                 cs.newLineAtOffset(margin, y);
                 cs.showText("Shortlisted Candidates: " + shortlisted.size());
                 cs.endText();
                 y -= 15;
 
                 cs.beginText();
-                cs.setFont(fontRegular, 9);
+                cs.setFont(brand.regular, 9);
+                cs.setNonStrokingColor(ReportBrandKit.GRAY);
                 cs.newLineAtOffset(margin, y);
                 cs.showText("Generated: " + LocalDateTime.now().format(DATE_FORMAT));
                 cs.endText();
+                cs.setNonStrokingColor(ReportBrandKit.BLACK);
 
-                // POPIA footer
-                cs.beginText();
-                cs.setFont(fontItalic, 7);
-                cs.newLineAtOffset(margin, 40);
-                cs.showText(POPIA_NOTICE);
-                cs.endText();
+                brand.footer(cs, POPIA_NOTICE, 1, totalPages);
             }
 
             // One page per candidate
+            int pageNumber = 1;
             for (Application app : shortlisted) {
-                PDPage candidatePage = new PDPage(PDRectangle.A4);
-                document.addPage(candidatePage);
+                pageNumber++;
+                ReportBrandKit.Header candidateHeader = brand.newPage(document, "Shortlist Pack", "Candidate Profile",
+                        "Position: " + jobTitle);
 
-                try (PDPageContentStream cs = new PDPageContentStream(document, candidatePage)) {
-                    float margin = 50;
-                    float y = 780;
+                try (PDPageContentStream cs = candidateHeader.contentStream) {
+                    float y = candidateHeader.y;
                     Applicant applicant = app.getApplicant();
-
-                    cs.beginText();
-                    cs.setFont(fontBold, 14);
-                    cs.newLineAtOffset(margin, y);
-                    cs.showText("Candidate Profile");
-                    cs.endText();
-                    y -= 25;
 
                     String[][] fields = {
                         {"Name", applicant != null ? applicant.getFullName() : "N/A"},
@@ -300,10 +244,10 @@ public class VacancyReportService {
 
                     for (String[] field : fields) {
                         cs.beginText();
-                        cs.setFont(fontBold, 10);
+                        cs.setFont(brand.bold, 10);
                         cs.newLineAtOffset(margin, y);
                         cs.showText(field[0] + ": ");
-                        cs.setFont(fontRegular, 10);
+                        cs.setFont(brand.regular, 10);
                         cs.showText(field[1]);
                         cs.endText();
                         y -= 16;
@@ -314,11 +258,7 @@ public class VacancyReportService {
                     // section, so a line manager reading the pack knows the absence is a fact about
                     // the candidate's record, not a missing page.
                     y -= 10;
-                    cs.beginText();
-                    cs.setFont(fontBold, 11);
-                    cs.newLineAtOffset(margin, y);
-                    cs.showText("Match Score");
-                    cs.endText();
+                    brand.sectionHeading(cs, "Match Score", y);
                     y -= 16;
 
                     Optional<ShortlistScore> score = shortlistScoreRepository.findByApplicationId(app.getId());
@@ -332,10 +272,10 @@ public class VacancyReportService {
                         };
                         for (String[] field : scoreFields) {
                             cs.beginText();
-                            cs.setFont(fontBold, 9);
+                            cs.setFont(brand.bold, 9);
                             cs.newLineAtOffset(margin + 10, y);
                             cs.showText(field[0] + ": ");
-                            cs.setFont(fontRegular, 9);
+                            cs.setFont(brand.regular, 9);
                             cs.showText(field[1]);
                             cs.endText();
                             y -= 14;
@@ -344,7 +284,7 @@ public class VacancyReportService {
                             String summary = s.getAiSummary();
                             if (summary.length() > 200) summary = summary.substring(0, 200) + "...";
                             cs.beginText();
-                            cs.setFont(fontRegular, 9);
+                            cs.setFont(brand.regular, 9);
                             cs.newLineAtOffset(margin + 10, y);
                             cs.showText(summary);
                             cs.endText();
@@ -352,7 +292,7 @@ public class VacancyReportService {
                         }
                     } else {
                         cs.beginText();
-                        cs.setFont(fontRegular, 9);
+                        cs.setFont(brand.regular, 9);
                         cs.newLineAtOffset(margin + 10, y);
                         cs.showText("Not yet scored");
                         cs.endText();
@@ -361,15 +301,11 @@ public class VacancyReportService {
 
                     if (app.getScreeningNotes() != null && !app.getScreeningNotes().isEmpty()) {
                         y -= 10;
-                        cs.beginText();
-                        cs.setFont(fontBold, 11);
-                        cs.newLineAtOffset(margin, y);
-                        cs.showText("Screening Notes");
-                        cs.endText();
+                        brand.sectionHeading(cs, "Screening Notes", y);
                         y -= 16;
 
                         cs.beginText();
-                        cs.setFont(fontRegular, 9);
+                        cs.setFont(brand.regular, 9);
                         cs.newLineAtOffset(margin + 10, y);
                         String notes = app.getScreeningNotes();
                         if (notes.length() > 200) notes = notes.substring(0, 200) + "...";
@@ -377,12 +313,7 @@ public class VacancyReportService {
                         cs.endText();
                     }
 
-                    // POPIA footer
-                    cs.beginText();
-                    cs.setFont(fontItalic, 7);
-                    cs.newLineAtOffset(margin, 40);
-                    cs.showText(POPIA_NOTICE);
-                    cs.endText();
+                    brand.footer(cs, POPIA_NOTICE, pageNumber, totalPages);
                 }
             }
 
@@ -398,69 +329,49 @@ public class VacancyReportService {
         Map<String, Object> demographics = getDemographicsBreakdown(applications);
 
         try (PDDocument document = new PDDocument()) {
-            PDPage page = new PDPage(PDRectangle.A4);
-            document.addPage(page);
+            ReportBrandKit brand = new ReportBrandKit(document, PREPARED_FOR);
+            float margin = ReportBrandKit.MARGIN;
 
-            PDType1Font fontBold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
-            PDType1Font fontRegular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
-            PDType1Font fontItalic = new PDType1Font(Standard14Fonts.FontName.HELVETICA_OBLIQUE);
-
-            try (PDPageContentStream cs = new PDPageContentStream(document, page)) {
-                float margin = 50;
-                float y = 780;
+            ReportBrandKit.Header header = brand.newPage(document, "Recruitment Report", "Employment Equity Report",
+                    "Position: " + jobTitle + "  |  Job ID: " + jobId);
+            try (PDPageContentStream cs = header.contentStream) {
+                float y = header.y;
 
                 cs.beginText();
-                cs.setFont(fontBold, 18);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Employment Equity Report");
-                cs.endText();
-                y -= 25;
-
-                cs.beginText();
-                cs.setFont(fontRegular, 11);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Position: " + jobTitle + "  |  Job ID: " + jobId);
-                cs.endText();
-                y -= 15;
-
-                cs.beginText();
-                cs.setFont(fontRegular, 9);
+                cs.setFont(brand.regular, 9);
+                cs.setNonStrokingColor(ReportBrandKit.GRAY);
                 cs.newLineAtOffset(margin, y);
                 cs.showText("Generated: " + LocalDateTime.now().format(DATE_FORMAT));
                 cs.endText();
-                y -= 10;
+                cs.setNonStrokingColor(ReportBrandKit.BLACK);
+                y -= 15;
 
                 int totalWithConsent = (int) demographics.getOrDefault("totalWithConsent", 0);
                 int totalApplicants = (int) demographics.getOrDefault("totalApplicants", 0);
 
                 cs.beginText();
-                cs.setFont(fontRegular, 9);
+                cs.setFont(brand.regular, 9);
                 cs.newLineAtOffset(margin, y);
                 cs.showText("Applicants with demographics consent: " + totalWithConsent + " of " + totalApplicants);
                 cs.endText();
                 y -= 30;
 
                 // Gender breakdown
-                y = writeDemographicSection(cs, fontBold, fontRegular, "Gender Distribution", demographics, "genderBreakdown", margin, y, totalWithConsent);
+                y = writeDemographicSection(cs, brand.bold, brand.regular, "Gender Distribution", demographics, "genderBreakdown", margin, y, totalWithConsent);
                 y -= 10;
 
                 // Race breakdown
-                y = writeDemographicSection(cs, fontBold, fontRegular, "Race Distribution (Employment Equity Act)", demographics, "raceBreakdown", margin, y, totalWithConsent);
+                y = writeDemographicSection(cs, brand.bold, brand.regular, "Race Distribution (Employment Equity Act)", demographics, "raceBreakdown", margin, y, totalWithConsent);
                 y -= 10;
 
                 // Disability breakdown
-                y = writeDemographicSection(cs, fontBold, fontRegular, "Disability Status", demographics, "disabilityBreakdown", margin, y, totalWithConsent);
+                y = writeDemographicSection(cs, brand.bold, brand.regular, "Disability Status", demographics, "disabilityBreakdown", margin, y, totalWithConsent);
                 y -= 10;
 
                 // Citizenship breakdown
-                y = writeDemographicSection(cs, fontBold, fontRegular, "Citizenship Status", demographics, "citizenshipBreakdown", margin, y, totalWithConsent);
+                y = writeDemographicSection(cs, brand.bold, brand.regular, "Citizenship Status", demographics, "citizenshipBreakdown", margin, y, totalWithConsent);
 
-                // POPIA footer
-                cs.beginText();
-                cs.setFont(fontItalic, 7);
-                cs.newLineAtOffset(margin, 40);
-                cs.showText(POPIA_NOTICE);
-                cs.endText();
+                brand.footer(cs, POPIA_NOTICE, 1, 1);
             }
 
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -476,52 +387,28 @@ public class VacancyReportService {
         List<AuditLog> auditLogs = auditLogRepository.findByEntityTypeAndEntityIdOrderByTimestampDesc("JOB_POSTING", jobId);
 
         try (PDDocument document = new PDDocument()) {
-            PDType1Font fontBold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
-            PDType1Font fontRegular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
-            PDType1Font fontItalic = new PDType1Font(Standard14Fonts.FontName.HELVETICA_OBLIQUE);
+            ReportBrandKit brand = new ReportBrandKit(document, PREPARED_FOR);
+            int totalPages = 4;
 
             // Page 1 — Cover & Timeline
-            PDPage coverPage = new PDPage(PDRectangle.A4);
-            document.addPage(coverPage);
+            ReportBrandKit.Header cover = brand.newPage(document, "Recruitment Report", "Response Handling Report",
+                    "Position: " + jobTitle + "  |  Job ID: " + jobId);
 
-            try (PDPageContentStream cs = new PDPageContentStream(document, coverPage)) {
-                float margin = 50;
-                float y = 780;
-
-                cs.beginText();
-                cs.setFont(fontBold, 20);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Response Handling Report");
-                cs.endText();
-                y -= 25;
+            try (PDPageContentStream cs = cover.contentStream) {
+                float margin = ReportBrandKit.MARGIN;
+                float y = cover.y;
 
                 cs.beginText();
-                cs.setFont(fontRegular, 12);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Position: " + jobTitle);
-                cs.endText();
-                y -= 20;
-
-                cs.beginText();
-                cs.setFont(fontRegular, 10);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Job ID: " + jobId);
-                cs.endText();
-                y -= 15;
-
-                cs.beginText();
-                cs.setFont(fontRegular, 9);
+                cs.setFont(brand.regular, 9);
+                cs.setNonStrokingColor(ReportBrandKit.GRAY);
                 cs.newLineAtOffset(margin, y);
                 cs.showText("Generated: " + LocalDateTime.now().format(DATE_FORMAT));
                 cs.endText();
-                y -= 30;
+                cs.setNonStrokingColor(ReportBrandKit.BLACK);
+                y -= 28;
 
                 // Key milestone dates
-                cs.beginText();
-                cs.setFont(fontBold, 13);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Recruitment Timeline");
-                cs.endText();
+                brand.sectionHeading(cs, "Recruitment Timeline", y);
                 y -= 20;
 
                 // Derive dates from applications and audit logs
@@ -555,111 +442,100 @@ public class VacancyReportService {
 
                 for (String[] milestone : milestones) {
                     cs.beginText();
-                    cs.setFont(fontBold, 10);
+                    cs.setFont(brand.bold, 10);
                     cs.newLineAtOffset(margin + 10, y);
                     cs.showText(milestone[0] + ": ");
-                    cs.setFont(fontRegular, 10);
+                    cs.setFont(brand.regular, 10);
                     cs.showText(milestone[1]);
                     cs.endText();
                     y -= 16;
                 }
 
-                // POPIA footer
-                cs.beginText();
-                cs.setFont(fontItalic, 7);
-                cs.newLineAtOffset(margin, 40);
-                cs.showText(POPIA_NOTICE);
-                cs.endText();
+                brand.footer(cs, POPIA_NOTICE, 1, totalPages);
             }
 
             // Page 2 — Advertising Channels
-            PDPage channelsPage = new PDPage(PDRectangle.A4);
-            document.addPage(channelsPage);
+            ReportBrandKit.Header channels = brand.newPage(document, "Recruitment Report", "Advertising Channels",
+                    "Position: " + jobTitle);
 
-            try (PDPageContentStream cs = new PDPageContentStream(document, channelsPage)) {
-                float margin = 50;
-                float y = 780;
-
-                cs.beginText();
-                cs.setFont(fontBold, 16);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Advertising Channels");
-                cs.endText();
-                y -= 25;
+            try (PDPageContentStream cs = channels.contentStream) {
+                float margin = ReportBrandKit.MARGIN;
+                float y = channels.y;
 
                 if (boardPostings.isEmpty()) {
                     cs.beginText();
-                    cs.setFont(fontRegular, 10);
+                    cs.setFont(brand.regular, 10);
                     cs.newLineAtOffset(margin, y);
                     cs.showText("No job board postings recorded.");
                     cs.endText();
                 } else {
                     // Table header
                     cs.beginText();
-                    cs.setFont(fontBold, 9);
+                    cs.setFont(brand.bold, 9);
                     cs.newLineAtOffset(margin, y);
                     cs.showText("Board");
                     cs.endText();
                     cs.beginText();
-                    cs.setFont(fontBold, 9);
+                    cs.setFont(brand.bold, 9);
                     cs.newLineAtOffset(margin + 120, y);
                     cs.showText("Posted");
                     cs.endText();
                     cs.beginText();
-                    cs.setFont(fontBold, 9);
+                    cs.setFont(brand.bold, 9);
                     cs.newLineAtOffset(margin + 210, y);
                     cs.showText("Status");
                     cs.endText();
                     cs.beginText();
-                    cs.setFont(fontBold, 9);
+                    cs.setFont(brand.bold, 9);
                     cs.newLineAtOffset(margin + 290, y);
                     cs.showText("Views");
                     cs.endText();
                     cs.beginText();
-                    cs.setFont(fontBold, 9);
+                    cs.setFont(brand.bold, 9);
                     cs.newLineAtOffset(margin + 340, y);
                     cs.showText("Clicks");
                     cs.endText();
                     cs.beginText();
-                    cs.setFont(fontBold, 9);
+                    cs.setFont(brand.bold, 9);
                     cs.newLineAtOffset(margin + 390, y);
                     cs.showText("Apps");
                     cs.endText();
                     y -= 16;
 
                     // Draw header line
+                    cs.setStrokingColor(ReportBrandKit.GRAY_BORDER);
                     cs.moveTo(margin, y + 4);
                     cs.lineTo(margin + 440, y + 4);
                     cs.stroke();
 
                     for (JobBoardPosting posting : boardPostings) {
                         cs.beginText();
-                        cs.setFont(fontRegular, 9);
+                        cs.setFont(brand.regular, 9);
                         cs.newLineAtOffset(margin, y);
                         cs.showText(posting.getBoardType().getDisplayName());
                         cs.endText();
                         cs.beginText();
-                        cs.setFont(fontRegular, 9);
+                        cs.setFont(brand.regular, 9);
                         cs.newLineAtOffset(margin + 120, y);
                         cs.showText(posting.getPostedAt() != null ? posting.getPostedAt().format(DATE_FORMAT) : "N/A");
                         cs.endText();
                         cs.beginText();
-                        cs.setFont(fontRegular, 9);
+                        cs.setFont(brand.regular, 9);
                         cs.newLineAtOffset(margin + 210, y);
                         cs.showText(posting.getStatus().name());
                         cs.endText();
                         cs.beginText();
-                        cs.setFont(fontRegular, 9);
+                        cs.setFont(brand.regular, 9);
                         cs.newLineAtOffset(margin + 290, y);
                         cs.showText(String.valueOf(posting.getViewCount() != null ? posting.getViewCount() : 0));
                         cs.endText();
                         cs.beginText();
-                        cs.setFont(fontRegular, 9);
+                        cs.setFont(brand.regular, 9);
                         cs.newLineAtOffset(margin + 340, y);
                         cs.showText(String.valueOf(posting.getClickCount() != null ? posting.getClickCount() : 0));
                         cs.endText();
                         cs.beginText();
-                        cs.setFont(fontRegular, 9);
+                        cs.setFont(brand.regular, 9);
                         cs.newLineAtOffset(margin + 390, y);
                         cs.showText(String.valueOf(posting.getApplicationCount() != null ? posting.getApplicationCount() : 0));
                         cs.endText();
@@ -667,35 +543,19 @@ public class VacancyReportService {
                     }
                 }
 
-                // POPIA footer
-                cs.beginText();
-                cs.setFont(fontItalic, 7);
-                cs.newLineAtOffset(margin, 40);
-                cs.showText(POPIA_NOTICE);
-                cs.endText();
+                brand.footer(cs, POPIA_NOTICE, 2, totalPages);
             }
 
             // Page 3 — Screening & Ranking
-            PDPage screeningPage = new PDPage(PDRectangle.A4);
-            document.addPage(screeningPage);
+            ReportBrandKit.Header screening = brand.newPage(document, "Recruitment Report", "Screening & Ranking",
+                    "Position: " + jobTitle);
 
-            try (PDPageContentStream cs = new PDPageContentStream(document, screeningPage)) {
-                float margin = 50;
-                float y = 780;
-
-                cs.beginText();
-                cs.setFont(fontBold, 16);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Screening & Ranking");
-                cs.endText();
-                y -= 25;
+            try (PDPageContentStream cs = screening.contentStream) {
+                float margin = ReportBrandKit.MARGIN;
+                float y = screening.y;
 
                 // Applications by status
-                cs.beginText();
-                cs.setFont(fontBold, 12);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Applications by Status");
-                cs.endText();
+                brand.sectionHeading(cs, "Applications by Status", y);
                 y -= 18;
 
                 Map<String, Long> byStatus = applications.stream()
@@ -703,7 +563,7 @@ public class VacancyReportService {
 
                 for (Map.Entry<String, Long> entry : byStatus.entrySet()) {
                     cs.beginText();
-                    cs.setFont(fontRegular, 10);
+                    cs.setFont(brand.regular, 10);
                     cs.newLineAtOffset(margin + 10, y);
                     cs.showText(entry.getKey() + ": " + entry.getValue());
                     cs.endText();
@@ -712,11 +572,7 @@ public class VacancyReportService {
                 y -= 10;
 
                 // Shortlisted candidates sorted by rating
-                cs.beginText();
-                cs.setFont(fontBold, 12);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Shortlisted Candidates");
-                cs.endText();
+                brand.sectionHeading(cs, "Shortlisted Candidates", y);
                 y -= 18;
 
                 List<Application> shortlisted = applications.stream()
@@ -732,7 +588,7 @@ public class VacancyReportService {
 
                 if (shortlisted.isEmpty()) {
                     cs.beginText();
-                    cs.setFont(fontRegular, 10);
+                    cs.setFont(brand.regular, 10);
                     cs.newLineAtOffset(margin + 10, y);
                     cs.showText("No shortlisted candidates.");
                     cs.endText();
@@ -746,10 +602,10 @@ public class VacancyReportService {
                         if (notes.length() > 80) notes = notes.substring(0, 80) + "...";
 
                         cs.beginText();
-                        cs.setFont(fontBold, 9);
+                        cs.setFont(brand.bold, 9);
                         cs.newLineAtOffset(margin + 10, y);
                         cs.showText(name);
-                        cs.setFont(fontRegular, 9);
+                        cs.setFont(brand.regular, 9);
                         cs.showText("  |  Rating: " + rating);
                         if (!notes.isEmpty()) {
                             cs.showText("  |  " + notes);
@@ -759,28 +615,16 @@ public class VacancyReportService {
                     }
                 }
 
-                // POPIA footer
-                cs.beginText();
-                cs.setFont(fontItalic, 7);
-                cs.newLineAtOffset(margin, 40);
-                cs.showText(POPIA_NOTICE);
-                cs.endText();
+                brand.footer(cs, POPIA_NOTICE, 3, totalPages);
             }
 
             // Page 4 — Regret & Audit Trail
-            PDPage auditPage = new PDPage(PDRectangle.A4);
-            document.addPage(auditPage);
+            ReportBrandKit.Header auditHeader = brand.newPage(document, "Recruitment Report", "Regret & Audit Trail",
+                    "Position: " + jobTitle);
 
-            try (PDPageContentStream cs = new PDPageContentStream(document, auditPage)) {
-                float margin = 50;
-                float y = 780;
-
-                cs.beginText();
-                cs.setFont(fontBold, 16);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Regret & Audit Trail");
-                cs.endText();
-                y -= 25;
+            try (PDPageContentStream cs = auditHeader.contentStream) {
+                float margin = ReportBrandKit.MARGIN;
+                float y = auditHeader.y;
 
                 // Rejected/withdrawn counts
                 long rejected = applications.stream()
@@ -790,31 +634,23 @@ public class VacancyReportService {
                         .filter(a -> a.getStatus() == ApplicationStatus.WITHDRAWN)
                         .count();
 
-                cs.beginText();
-                cs.setFont(fontBold, 12);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Regret Summary");
-                cs.endText();
+                brand.sectionHeading(cs, "Regret Summary", y);
                 y -= 18;
 
                 cs.beginText();
-                cs.setFont(fontRegular, 10);
+                cs.setFont(brand.regular, 10);
                 cs.newLineAtOffset(margin + 10, y);
                 cs.showText("Rejected: " + rejected + "  |  Withdrawn: " + withdrawn);
                 cs.endText();
                 y -= 25;
 
                 // Audit trail
-                cs.beginText();
-                cs.setFont(fontBold, 12);
-                cs.newLineAtOffset(margin, y);
-                cs.showText("Audit Trail");
-                cs.endText();
+                brand.sectionHeading(cs, "Audit Trail", y);
                 y -= 18;
 
                 if (auditLogs.isEmpty()) {
                     cs.beginText();
-                    cs.setFont(fontRegular, 10);
+                    cs.setFont(brand.regular, 10);
                     cs.newLineAtOffset(margin + 10, y);
                     cs.showText("No audit log entries found.");
                     cs.endText();
@@ -828,7 +664,7 @@ public class VacancyReportService {
                         if (details.length() > 60) details = details.substring(0, 60) + "...";
 
                         cs.beginText();
-                        cs.setFont(fontRegular, 8);
+                        cs.setFont(brand.regular, 8);
                         cs.newLineAtOffset(margin + 10, y);
                         cs.showText(timestamp + "  |  " + action + "  |  User: " + userId);
                         if (!details.isEmpty()) {
@@ -839,12 +675,7 @@ public class VacancyReportService {
                     }
                 }
 
-                // POPIA footer
-                cs.beginText();
-                cs.setFont(fontItalic, 7);
-                cs.newLineAtOffset(margin, 40);
-                cs.showText(POPIA_NOTICE);
-                cs.endText();
+                brand.footer(cs, POPIA_NOTICE, 4, totalPages);
             }
 
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -854,14 +685,16 @@ public class VacancyReportService {
     }
 
     @SuppressWarnings("unchecked")
-    private float writeDemographicSection(PDPageContentStream cs, PDType1Font fontBold, PDType1Font fontRegular,
+    private float writeDemographicSection(PDPageContentStream cs, PDFont fontBold, PDFont fontRegular,
                                           String title, Map<String, Object> demographics, String key,
                                           float margin, float y, int total) throws IOException {
         cs.beginText();
         cs.setFont(fontBold, 12);
+        cs.setNonStrokingColor(ReportBrandKit.TEAL);
         cs.newLineAtOffset(margin, y);
         cs.showText(title);
         cs.endText();
+        cs.setNonStrokingColor(ReportBrandKit.BLACK);
         y -= 18;
 
         Map<String, Long> breakdown = (Map<String, Long>) demographics.getOrDefault(key, Collections.emptyMap());

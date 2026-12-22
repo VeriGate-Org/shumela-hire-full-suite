@@ -10,7 +10,8 @@ import ReferenceCheckForm from '@/components/referenceCheck/ReferenceCheckForm';
  * top-level route, outside the `(app)` route group: that group's layout mounts AuthProvider/
  * TenantProvider, which redirect an unauthenticated visitor (the same behaviour that sends
  * `/apply/{id}` to `/register` — register #61). A referee has no account and must never be asked
- * to create one. This page mounts only the root layout (global font/CSS), nothing else.
+ * to create one. `reference-check/layout.tsx` gives it the same IDC/ShumelaHire dual branding as
+ * `/apply` and `/jobs`, without pulling in either provider.
  * <p>
  * Reads the real token from the URL path client-side, same technique as
  * `/apply/[requisitionId]/ClientPage.tsx` — under static export every
@@ -73,15 +74,8 @@ export default function ClientPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-start justify-center px-4 py-12">
+    <div className="flex items-start justify-center px-4 py-12">
       <div className="w-full max-w-xl bg-white rounded-lg shadow-sm border border-gray-200 p-8">
-        <div className="mb-6">
-          <span className="text-lg font-bold">
-            <span className="text-[#05527E]">Shumela</span>
-            <span className="text-[#F1C54B]">Hire</span>
-          </span>
-        </div>
-
         {state === 'loading' && (
           <p className="text-sm text-gray-500">Loading…</p>
         )}

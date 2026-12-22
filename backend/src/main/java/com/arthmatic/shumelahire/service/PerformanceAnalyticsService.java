@@ -15,7 +15,6 @@ import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.entity.PipelineTransition;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
-import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -31,9 +30,6 @@ public class PerformanceAnalyticsService {
 
     @Autowired
     private InterviewDataRepository interviewRepository;
-
-    @Autowired
-    private ApplicantDataRepository applicantRepository;
 
     @Autowired(required = false)
     private AthenaQueryService athenaQueryService;
@@ -165,47 +161,19 @@ public class PerformanceAnalyticsService {
         return trends;
     }
 
-    public Map<String, Object> getCandidateQualityMetrics() {
-        Map<String, Object> quality = new HashMap<>();
-        
-        // Quality score distribution
-        Map<String, Integer> qualityDistribution = calculateQualityDistribution();
-        quality.put("qualityDistribution", qualityDistribution);
-        
-        // Skills gap analysis
-        List<Map<String, Object>> skillsGaps = calculateSkillsGapAnalysis();
-        quality.put("skillsGaps", skillsGaps);
-        
-        // Experience level breakdown
-        Map<String, Object> experienceBreakdown = calculateExperienceBreakdown();
-        quality.put("experienceBreakdown", experienceBreakdown);
-        
-        // Education background trends
-        Map<String, Object> educationTrends = calculateEducationTrends();
-        quality.put("educationTrends", educationTrends);
-        
-        return quality;
-    }
-
+    /**
+     * Register #70: this used to also return stageDurations/automationMetrics/resourceMetrics —
+     * three more fully hardcoded sub-sections (resourceMetrics included a fake systemUptime and
+     * processEfficiency), each reachable only through the dead /api/recruitment-analytics/*
+     * family this register item removed. Only bottlenecks is read by anything live
+     * (ReportingService's Executive Summary CSV).
+     */
     public Map<String, Object> getRecruitmentEfficiencyMetrics() {
         Map<String, Object> efficiency = new HashMap<>();
-        
-        // Process bottlenecks
+
         List<Map<String, Object>> bottlenecks = identifyProcessBottlenecks();
         efficiency.put("bottlenecks", bottlenecks);
-        
-        // Stage duration analysis
-        Map<String, Object> stageDurations = calculateStageDurations();
-        efficiency.put("stageDurations", stageDurations);
-        
-        // Automation impact
-        Map<String, Object> automationMetrics = calculateAutomationImpact();
-        efficiency.put("automationMetrics", automationMetrics);
-        
-        // Resource utilization
-        Map<String, Object> resourceMetrics = calculateResourceUtilization();
-        efficiency.put("resourceMetrics", resourceMetrics);
-        
+
         return efficiency;
     }
 
@@ -501,67 +469,6 @@ public class PerformanceAnalyticsService {
         };
     }
 
-    private Map<String, Integer> calculateQualityDistribution() {
-        // Simulated quality distribution based on interview scores
-        Map<String, Integer> distribution = new HashMap<>();
-        distribution.put("Excellent (4.5-5.0)", 12);
-        distribution.put("Good (3.5-4.4)", 28);
-        distribution.put("Average (2.5-3.4)", 35);
-        distribution.put("Below Average (1.5-2.4)", 18);
-        distribution.put("Poor (1.0-1.4)", 7);
-        
-        return distribution;
-    }
-
-    private List<Map<String, Object>> calculateSkillsGapAnalysis() {
-        List<Map<String, Object>> gaps = new ArrayList<>();
-        
-        // Simulated skills gap data
-        String[] skills = {"Java", "React", "Python", "AWS", "Machine Learning", "Data Analysis"};
-        int[] demand = {85, 78, 92, 67, 45, 56};
-        int[] supply = {72, 85, 78, 89, 23, 34};
-        
-        for (int i = 0; i < skills.length; i++) {
-            Map<String, Object> gap = new HashMap<>();
-            gap.put("skill", skills[i]);
-            gap.put("demand", demand[i]);
-            gap.put("supply", supply[i]);
-            gap.put("gap", demand[i] - supply[i]);
-            gaps.add(gap);
-        }
-        
-        return gaps;
-    }
-
-    private Map<String, Object> calculateExperienceBreakdown() {
-        Map<String, Object> breakdown = new HashMap<>();
-        
-        // Simulated experience data
-        Map<String, Integer> experienceCounts = new HashMap<>();
-        experienceCounts.put("Entry Level (0-2 years)", 45);
-        experienceCounts.put("Mid Level (3-5 years)", 67);
-        experienceCounts.put("Senior Level (6-10 years)", 34);
-        experienceCounts.put("Expert Level (10+ years)", 18);
-        
-        breakdown.put("byExperienceLevel", experienceCounts);
-        return breakdown;
-    }
-
-    private Map<String, Object> calculateEducationTrends() {
-        Map<String, Object> trends = new HashMap<>();
-        
-        // Simulated education data
-        Map<String, Integer> educationCounts = new HashMap<>();
-        educationCounts.put("High School", 23);
-        educationCounts.put("Bachelor's Degree", 89);
-        educationCounts.put("Master's Degree", 45);
-        educationCounts.put("PhD", 8);
-        educationCounts.put("Professional Certification", 67);
-        
-        trends.put("byEducationLevel", educationCounts);
-        return trends;
-    }
-
     /**
      * Register #67: this used to return three fixed records regardless of tenant data — every
      * Executive Summary asserted the same "findings" no matter what was really happening in the
@@ -608,44 +515,5 @@ public class PerformanceAnalyticsService {
                     return row;
                 })
                 .collect(Collectors.toList());
-    }
-
-    private Map<String, Object> calculateStageDurations() {
-        Map<String, Object> durations = new HashMap<>();
-        
-        Map<String, Double> stageDays = new HashMap<>();
-        stageDays.put("Application Review", 2.5);
-        stageDays.put("Phone Screening", 1.8);
-        stageDays.put("Technical Interview", 4.2);
-        stageDays.put("Final Interview", 3.1);
-        stageDays.put("Reference Check", 2.7);
-        stageDays.put("Offer Process", 1.9);
-        
-        durations.put("averageDurationByStage", stageDays);
-        return durations;
-    }
-
-    private Map<String, Object> calculateAutomationImpact() {
-        Map<String, Object> impact = new HashMap<>();
-        
-        impact.put("automatedScreeningRate", 78.5);
-        impact.put("timeReductionPercent", 35.2);
-        impact.put("costReductionPercent", 22.8);
-        impact.put("qualityImprovementPercent", 15.7);
-        
-        return impact;
-    }
-
-    private Map<String, Object> calculateResourceUtilization() {
-        Map<String, Object> utilization = new HashMap<>();
-        
-        Map<String, Double> resourceMetrics = new HashMap<>();
-        resourceMetrics.put("recruiterUtilization", 82.5);
-        resourceMetrics.put("interviewerAvailability", 67.3);
-        resourceMetrics.put("systemUptime", 99.2);
-        resourceMetrics.put("processEfficiency", 74.8);
-        
-        utilization.put("metrics", resourceMetrics);
-        return utilization;
     }
 }
