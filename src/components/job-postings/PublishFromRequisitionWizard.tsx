@@ -264,6 +264,13 @@ export default function PublishFromRequisitionWizard({ initialRequisitionId, onS
       <p className="text-sm text-muted-foreground">
         From requisition <span className="font-semibold text-foreground">{selectedRequisition?.jobTitle ?? p?.title}</span>. Read-only: change the requisition to change these.
       </p>
+      {renderDetailFields()}
+    </div>
+  );
+
+  /** Every job detail. Shared by the Details and Review steps, so both always say the same thing. */
+  const renderDetailFields = () => (
+    <div className="space-y-5">
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {details.map((d) => (
           <div key={d.label} className="bg-muted border border-border rounded-[2px] p-3">
@@ -336,14 +343,19 @@ export default function PublishFromRequisitionWizard({ initialRequisitionId, onS
   );
 
   const renderReview = () => (
-    <div className="space-y-6">
-      <section>
-        <h3 className="text-sm font-semibold text-foreground mb-2">Job</h3>
-        <p className="text-sm text-foreground">{p?.title} · {p?.department}{p?.location ? ` · ${p.location}` : ''}</p>
-        <p className="text-xs text-muted-foreground">Nothing is advertised yet. An HR Manager or Administrator other than you must approve it first.</p>
+    <div className="space-y-6" data-testid="posting-review">
+      <p className="text-sm text-muted-foreground">Nothing is advertised yet. An HR Manager or Administrator other than you must approve it first.</p>
+      <section aria-labelledby="review-details">
+        <h2 id="review-details" className="text-sm font-semibold text-foreground mb-2">Details</h2>
+        {renderDetailFields()}
       </section>
-      <section>
-        <h3 className="text-sm font-semibold text-foreground mb-2">Published to these channels on approval</h3>
+      <section aria-labelledby="review-channels" className="border-t border-border pt-5">
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <h2 id="review-channels" className="text-sm font-semibold text-foreground">Channels: published here on approval</h2>
+          <button type="button" onClick={() => setStep(2)} disabled={submitting} className="text-xs font-medium text-primary hover:underline">
+            Change channels
+          </button>
+        </div>
         {renderChannels(true)}
       </section>
       {problem && <p role="alert" className="text-sm text-red-600">{problem}</p>}
