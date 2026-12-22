@@ -28,6 +28,7 @@ public class JobPostingResponse {
     private String qualifications;
     private List<String> requiredSkills;
     private List<String> preferredSkills;
+    private List<String> sourcingKeywords;
     private EducationLevel minEducationLevel;
     /** Derived from experienceLevel — exposed so the UI need not repeat the mapping. */
     private int minExperienceYears;
@@ -105,6 +106,7 @@ public class JobPostingResponse {
         this.qualifications = jobPosting.getQualifications();
         this.requiredSkills = jobPosting.getRequiredSkills();
         this.preferredSkills = jobPosting.getPreferredSkills();
+        this.sourcingKeywords = jobPosting.getSourcingKeywords();
         this.minEducationLevel = jobPosting.getMinEducationLevel();
         this.minExperienceYears = jobPosting.getMinExperienceYears();
         this.benefits = jobPosting.getBenefits();
@@ -702,6 +704,9 @@ public class JobPostingResponse {
 
     public List<String> getPreferredSkills() { return preferredSkills; }
     public void setPreferredSkills(List<String> preferredSkills) { this.preferredSkills = preferredSkills; }
+
+    public List<String> getSourcingKeywords() { return sourcingKeywords; }
+    public void setSourcingKeywords(List<String> sourcingKeywords) { this.sourcingKeywords = sourcingKeywords; }
 
     public EducationLevel getMinEducationLevel() { return minEducationLevel; }
     public void setMinEducationLevel(EducationLevel minEducationLevel) { this.minEducationLevel = minEducationLevel; }

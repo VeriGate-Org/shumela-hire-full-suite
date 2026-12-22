@@ -49,6 +49,9 @@ public class JobPostingCreateRequest {
     /** Skills that improve a candidate without being disqualifying. */
     private List<String> preferredSkills;
 
+    /** Terms recruiters search external talent sources with; not shown to applicants. */
+    private List<String> sourcingKeywords;
+
     /** Minimum formal qualification; null means the role names none. */
     private EducationLevel minEducationLevel;
     
@@ -287,6 +290,9 @@ public class JobPostingCreateRequest {
 
     public List<String> getPreferredSkills() { return preferredSkills; }
     public void setPreferredSkills(List<String> preferredSkills) { this.preferredSkills = preferredSkills; }
+
+    public List<String> getSourcingKeywords() { return sourcingKeywords; }
+    public void setSourcingKeywords(List<String> sourcingKeywords) { this.sourcingKeywords = sourcingKeywords; }
 
     public EducationLevel getMinEducationLevel() { return minEducationLevel; }
     public void setMinEducationLevel(EducationLevel minEducationLevel) { this.minEducationLevel = minEducationLevel; }

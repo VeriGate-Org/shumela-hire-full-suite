@@ -710,6 +710,7 @@ public class JobPostingService {
         jobPosting.setQualifications(htmlSanitizerService.sanitize(request.getQualifications()));
         jobPosting.setRequiredSkills(request.getRequiredSkills());
         jobPosting.setPreferredSkills(request.getPreferredSkills());
+        jobPosting.setSourcingKeywords(request.getSourcingKeywords());
         jobPosting.setMinEducationLevel(request.getMinEducationLevel());
         jobPosting.setBenefits(htmlSanitizerService.sanitize(request.getBenefits()));
         jobPosting.setSalaryMin(request.getSalaryMin());

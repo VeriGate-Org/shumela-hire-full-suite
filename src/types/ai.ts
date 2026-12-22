@@ -202,6 +202,20 @@ export interface ReportNarrativeResult {
   recommendations: string[];
 }
 
+// --- Skill & Keyword Suggestion ---
+
+export interface SkillKeywordSuggestionRequest {
+  title: string;
+  description: string;
+  competencies: string[];
+}
+
+export interface SkillKeywordSuggestionResult {
+  suggestedRequiredSkills: string[];
+  suggestedPreferredSkills: string[];
+  sourcingKeywords: string[];
+}
+
 // --- Skill Gap Analysis ---
 
 export interface SkillGapAiRequest {

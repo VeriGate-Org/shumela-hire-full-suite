@@ -62,6 +62,7 @@ public class JobPostingItem {
     // Stored as native DynamoDB lists, following TrainingCourseItem — no JSON encoding.
     private List<String> requiredSkills;
     private List<String> preferredSkills;
+    private List<String> sourcingKeywords;
     private String minEducationLevel;
     private String benefits;
     private String salaryMin;
@@ -329,6 +330,9 @@ public class JobPostingItem {
 
     public List<String> getPreferredSkills() { return preferredSkills; }
     public void setPreferredSkills(List<String> preferredSkills) { this.preferredSkills = preferredSkills; }
+
+    public List<String> getSourcingKeywords() { return sourcingKeywords; }
+    public void setSourcingKeywords(List<String> sourcingKeywords) { this.sourcingKeywords = sourcingKeywords; }
 
     public String getMinEducationLevel() { return minEducationLevel; }
     public void setMinEducationLevel(String minEducationLevel) { this.minEducationLevel = minEducationLevel; }

@@ -13,6 +13,7 @@ import { departmentService } from '@/services/departmentService';
 import { requisitionService } from '@/services/requisitionService';
 import { jobProfileService } from '@/services/jobProfileService';
 import { JobProfile } from '@/types/jobProfile';
+import { RequisitionCompetency } from '@/types/workflow';
 import { flattenJobProfileToHtml } from './flattenJobProfile';
 import { CardSkeleton } from '@/components/LoadingComponents';
 import ErrorState from '@/components/ErrorState';
@@ -28,6 +29,7 @@ import WizardShell, { WizardStep } from '@/components/WizardShell';
 import RichTextEditor from '@/components/richtext/RichTextEditor';
 import { sanitizeHtmlForRender, stripHtmlToPlainText, wrapLegacyPlainText } from '@/lib/richText';
 import { useCheckTypeCatalogue } from '@/components/requisitions/VerificationRequirementsPanel';
+import CompetencyEditor from '@/components/requisitions/CompetencyEditor';
 
 interface RequisitionFormData {
   jobTitle: string;
@@ -48,6 +50,8 @@ interface RequisitionFormData {
   jobGrade?: string;
   occupationalLevel?: string;
   contractDuration?: string;
+  /** Leadership/technical/behavioural competencies — register #45. */
+  competencies?: RequisitionCompetency[];
   /** JSON array of check-type codes — the API stores it as a string. */
   requiredCheckTypes: string;
   enforceCheckCompletion: boolean;
@@ -110,6 +114,7 @@ const DEFAULT_REQUISITION_DATA: RequisitionFormData = {
   jobGrade: undefined,
   occupationalLevel: undefined,
   contractDuration: undefined,
+  competencies: [],
   requiredCheckTypes: '[]',
   enforceCheckCompletion: false,
   timeToHireTargetWorkingDays: 45,
@@ -166,6 +171,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     jobGrade: initialData.jobGrade || undefined,
     occupationalLevel: initialData.occupationalLevel || undefined,
     contractDuration: initialData.contractDuration || undefined,
+    competencies: initialData.competencies || [],
     requiredCheckTypes: initialData.requiredCheckTypes || '[]',
     enforceCheckCompletion: initialData.enforceCheckCompletion || false,
     timeToHireTargetWorkingDays: initialData.timeToHireTargetWorkingDays ?? 45,
@@ -233,6 +239,16 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
   const [profilesError, setProfilesError] = useState<string | null>(null);
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
   const [showProfilePicker, setShowProfilePicker] = useState(false);
+  // Register #45 — which competency names came from the linked profile's UCF list (for the "from
+  // job profile" badge) and which of the profile's own behavioural competencies this requisition
+  // is currently missing (the warning CompetencyEditor renders, not computed-and-never-shown).
+  const [profileCompetencyNames, setProfileCompetencyNames] = useState<Set<string>>(new Set());
+  const [missingCompetencies, setMissingCompetencies] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!requisitionId) return;
+    requisitionService.getCompetencyCheck(requisitionId).then(setMissingCompetencies).catch(() => {});
+  }, [requisitionId]);
 
   const loadJobProfiles = async () => {
     try {
@@ -272,7 +288,20 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
       jobProfileVersionNumber: profile.currentVersionNumber,
       jobGrade: profile.jobGrade,
       occupationalLevel: v.occupationalLevel,
+      // Register #45 — the one piece of "validated against the source job profile" that's
+      // mechanically checkable: pre-populate BEHAVIOURAL from the profile's own UCF list.
+      // LEADERSHIP/TECHNICAL entries (typed manually, if any) survive a profile pick unchanged —
+      // only the BEHAVIOURAL slice is profile-derived.
+      competencies: [
+        ...(prev.competencies ?? []).filter(c => c.category !== 'BEHAVIOURAL'),
+        ...(v.ucfCompetencyProfile ?? []).map((c): RequisitionCompetency => ({
+          category: 'BEHAVIOURAL',
+          competencyName: c.competencyName,
+          required: c.rating === 'ESSENTIAL',
+        })),
+      ],
     }));
+    setProfileCompetencyNames(new Set((v.ucfCompetencyProfile ?? []).map(c => c.competencyName)));
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -681,6 +710,20 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
         <p className="mt-1 text-xs text-gray-500">
           Select as many as you need. For cover and notifications — does not restrict who can
           already see this requisition.
+        </p>
+      </div>
+
+      <div>
+        <label className={labelClass}>Competencies</label>
+        <CompetencyEditor
+          value={formData.competencies ?? []}
+          onChange={(next) => setFormData((prev) => ({ ...prev, competencies: next }))}
+          fromJobProfile={profileCompetencyNames}
+          missingFromProfile={missingCompetencies}
+        />
+        <p className="mt-1 text-xs text-gray-500">
+          Behavioural entries pre-fill from the linked job profile&apos;s UCF list when you pick one
+          above. Leadership and technical entries are always entered here.
         </p>
       </div>
 

@@ -427,6 +427,7 @@ public class DynamoJobPostingRepository extends DynamoRepository<JobPostingItem,
         jp.setQualifications(item.getQualifications());
         jp.setRequiredSkills(item.getRequiredSkills());
         jp.setPreferredSkills(item.getPreferredSkills());
+        jp.setSourcingKeywords(item.getSourcingKeywords());
         if (item.getMinEducationLevel() != null && !item.getMinEducationLevel().isBlank()) {
             jp.setMinEducationLevel(EducationLevel.valueOf(item.getMinEducationLevel()));
         }
@@ -581,6 +582,8 @@ public class DynamoJobPostingRepository extends DynamoRepository<JobPostingItem,
                 ? null : entity.getRequiredSkills());
         item.setPreferredSkills(entity.getPreferredSkills() == null || entity.getPreferredSkills().isEmpty()
                 ? null : entity.getPreferredSkills());
+        item.setSourcingKeywords(entity.getSourcingKeywords() == null || entity.getSourcingKeywords().isEmpty()
+                ? null : entity.getSourcingKeywords());
         item.setMinEducationLevel(entity.getMinEducationLevel() == null
                 ? null : entity.getMinEducationLevel().name());
         item.setBenefits(entity.getBenefits());
