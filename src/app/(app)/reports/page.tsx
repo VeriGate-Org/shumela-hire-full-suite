@@ -10,6 +10,7 @@ import {
   ReportLibrary,
   ReportViewer,
   ReportScheduler,
+  QuickReports,
   type ReportConfig,
   type SavedReport,
   type ReportResult,
@@ -20,6 +21,7 @@ import {
   BookOpenIcon,
   PlayIcon,
   ClockIcon,
+  BoltIcon,
 } from '@heroicons/react/24/outline';
 import { useToast } from '@/components/Toast';
 import { apiFetch, refusalMessage } from '@/lib/api-fetch';
@@ -30,7 +32,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 
 // Mock data for available fields
 
-const TABS = ['create', 'library', 'results', 'scheduler'] as const;
+const TABS = ['quick', 'create', 'library', 'results', 'scheduler'] as const;
 type ReportTab = (typeof TABS)[number];
 
 export default function ReportsPage() {
@@ -453,6 +455,7 @@ export default function ReportsPage() {
   const hasResult = reportResults.length > 0;
 
   const tabs = [
+    { id: 'quick' as const, name: 'Quick', icon: BoltIcon, count: undefined, showZero: false },
     { id: 'create' as const, name: 'Build', icon: PlusIcon, count: undefined, showZero: false },
     { id: 'library' as const, name: 'Saved', icon: BookOpenIcon, count: savedReports.length, showZero: false },
     {
@@ -571,6 +574,8 @@ export default function ReportsPage() {
 
         {/* Tab Content */}
         <div>
+          {activeTab === 'quick' && <QuickReports />}
+
           {activeTab === 'create' && (
             <div className="space-y-6">
               <ReportBuilder
