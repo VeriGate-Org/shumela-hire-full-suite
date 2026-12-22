@@ -1,5 +1,7 @@
 'use client';
 
+import { useAuth } from '@/contexts/AuthContext';
+import { isHrAdministrator } from '@/config/permissions';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useViewOnly } from '@/hooks/useViewOnly';
@@ -12,7 +14,9 @@ import { requisitionToFormData } from './fromRequisition';
 
 /** `?edit=<id>` edits an existing DRAFT requisition — mirrors job-postings/new's `?edit=` convention. */
 function NewRequisitionPageInner() {
-  const viewOnly = useViewOnly();
+  const { user } = useAuth();
+  // An HR Administrator reads approved requisitions and raises none.
+  const viewOnly = useViewOnly() || isHrAdministrator(user?.role);
   const router = useRouter();
   const params = useSearchParams();
   const { toast } = useToast();

@@ -66,6 +66,8 @@ public class PermissionService {
                 "cand_view", "int_view", "int_manage")),
         Map.entry(User.Role.RECRUITER, List.of("dash_view", "recruit_view", "recruit_manage", "app_view", "app_manage",
                 "cand_view", "cand_manage", "int_view", "int_manage")),
+        Map.entry(User.Role.HR_ADMINISTRATOR, List.of("dash_view", "recruit_view", "app_view", "cand_view",
+                "int_view", "int_manage")),
         Map.entry(User.Role.INTERVIEWER, List.of("int_view", "int_manage", "cand_view")),
         Map.entry(User.Role.EMPLOYEE, List.of("dash_view", "train_view",
                 "leave_view", "attendance_view", "perf_view", "docs_manage")),
@@ -80,6 +82,7 @@ public class PermissionService {
         Map.entry(User.Role.LINE_MANAGER, "teal"),
         Map.entry(User.Role.HIRING_MANAGER, "green"),
         Map.entry(User.Role.RECRUITER, "yellow"),
+        Map.entry(User.Role.HR_ADMINISTRATOR, "orange"),
         Map.entry(User.Role.INTERVIEWER, "gray"),
         Map.entry(User.Role.EMPLOYEE, "gray"),
         Map.entry(User.Role.APPLICANT, "gray")

@@ -1,5 +1,7 @@
 'use client';
 
+import { useAuth } from '@/contexts/AuthContext';
+import { isHrAdministrator } from '@/config/permissions';
 import React, { useId, useState, ReactNode } from 'react';
 import { FeatureGate } from '@/components/FeatureGate';
 
@@ -53,6 +55,10 @@ export default function AiAssistPanel({
 }: AiAssistPanelProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const bodyId = useId();
+  const { user } = useAuth();
+
+  // The AI endpoints do not admit this role.
+  if (isHrAdministrator(user?.role)) return null;
 
   return (
     <FeatureGate feature="AI_ENABLED">

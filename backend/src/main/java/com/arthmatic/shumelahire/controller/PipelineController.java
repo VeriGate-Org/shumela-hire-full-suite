@@ -106,6 +106,7 @@ public class PipelineController {
 
     // Query operations
     @GetMapping("/applications/{applicationId}/timeline")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<List<PipelineTransition>> getApplicationTimeline(@PathVariable String applicationId) {
         List<PipelineTransition> timeline = pipelineService.getApplicationTimeline(applicationId);
         return ResponseEntity.ok(timeline);

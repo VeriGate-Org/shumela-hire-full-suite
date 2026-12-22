@@ -22,6 +22,12 @@ import java.util.Map;
 @RequestMapping("/api/esignature")
 public class ESignatureController {
 
+    /** Approved, and not yet answered by the candidate. */
+    private static final java.util.Set<com.arthmatic.shumelahire.entity.OfferStatus> SIGNABLE = java.util.EnumSet.of(
+            com.arthmatic.shumelahire.entity.OfferStatus.APPROVED,
+            com.arthmatic.shumelahire.entity.OfferStatus.SENT,
+            com.arthmatic.shumelahire.entity.OfferStatus.AWAITING_SIGNATURE);
+
     @Autowired
     private ESignatureService eSignatureService;
 
@@ -50,7 +56,7 @@ public class ESignatureController {
     }
 
     @PostMapping("/offers/{offerId}/send")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> sendForSignature(
             @PathVariable String offerId,
             @RequestBody Map<String, String> request) {
@@ -64,6 +70,13 @@ public class ESignatureController {
             return ResponseEntity.badRequest().body(Map.of("error", "signerEmail and signerName are required"));
         }
 
+        // Nothing below checks this, so without it an offer could reach the candidate unapproved.
+        if (!SIGNABLE.contains(offer.getStatus())) {
+            return ResponseEntity.badRequest().body(Map.of("error",
+                    "Only an approved offer can be sent for signature. This one is "
+                            + offer.getStatus().getDisplayName().toLowerCase() + "."));
+        }
+
         String envelopeId = eSignatureService.sendForSignature(offer, signerEmail, signerName);
         return ResponseEntity.ok(Map.of(
             "envelopeId", envelopeId,
@@ -73,7 +86,7 @@ public class ESignatureController {
     }
 
     @GetMapping("/offers/{offerId}/status")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getSignatureStatus(@PathVariable String offerId) {
         Offer offer = offerRepository.findById(offerId)
             .orElseThrow(() -> new RuntimeException("Offer not found: " + offerId));
@@ -91,7 +104,7 @@ public class ESignatureController {
     }
 
     @GetMapping("/offers/{offerId}/document")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<byte[]> getSignedDocument(@PathVariable String offerId) {
         Offer offer = offerRepository.findById(offerId)
             .orElseThrow(() -> new RuntimeException("Offer not found: " + offerId));

@@ -49,6 +49,8 @@ export default function ShortlistButton({
   const [saving, setSaving] = useState(false);
   const [isShortlisted, setIsShortlisted] = useState(Boolean(shortlisted));
 
+  const hidden = user?.role != null && !SHORTLIST_ROLES.includes(user.role);
+
   // Read the stored decision rather than assuming "not shortlisted" until clicked. Without this
   // an already-shortlisted candidate rendered "Shortlist", and a page refresh after shortlisting
   // someone reverted the label — which reads as the save having failed.
@@ -57,6 +59,7 @@ export default function ShortlistButton({
       setIsShortlisted(shortlisted);
       return;
     }
+    if (hidden) return;
     let cancelled = false;
     apiFetch(`/api/shortlisting/applications/${applicationId}/shortlist`)
       .then(res => (res.ok ? res.json() : null))
@@ -68,11 +71,11 @@ export default function ShortlistButton({
         // initial label is unknown, and "Shortlist" is the safe thing to show.
       });
     return () => { cancelled = true; };
-  }, [applicationId, shortlisted]);
+  }, [applicationId, shortlisted, hidden]);
 
   // Hide rather than refuse: the backend would reject the call anyway, and a button that always
   // errors is the dead-button problem again in a different costume.
-  if (user?.role != null && !SHORTLIST_ROLES.includes(user.role)) return null;
+  if (hidden) return null;
 
   const handleClick = async (e: React.MouseEvent) => {
     e.stopPropagation();

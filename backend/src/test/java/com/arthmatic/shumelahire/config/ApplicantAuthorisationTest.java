@@ -43,7 +43,7 @@ class ApplicantAuthorisationTest {
      * endpoints admit a candidate only for their own record.
      */
     private static final Set<String> EXPECTED_URL_RULE =
-            Set.of("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "APPLICANT", "EMPLOYEE");
+            Set.of("HR_ADMINISTRATOR", "ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "APPLICANT", "EMPLOYEE");
 
     private static final Path CONTROLLER =
             Path.of("src/main/java/com/arthmatic/shumelahire/controller/ApplicantController.java");

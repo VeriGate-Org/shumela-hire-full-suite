@@ -58,7 +58,39 @@ export interface ChecklistProgress {
   status: string;
 }
 
+/** Somebody who accepted an offer. The employee fields stay null until their record exists. */
+export interface NewStarter {
+  applicationId: string;
+  name: string | null;
+  jobTitle: string | null;
+  department: string | null;
+  startDate: string | null;
+  employeeId: string | null;
+  employeeNumber: string | null;
+  checklistId: string | null;
+}
+
 export const onboardingService = {
+  async getNewStarters(): Promise<NewStarter[]> {
+    const response = await apiFetch('/api/onboarding/new-starters');
+    if (!response.ok) throw new Error('Failed to load new starters');
+    return response.json();
+  },
+
+  async createEmployee(
+    applicationId: string,
+    data: { hireDate: string; jobTitle: string; department: string },
+  ): Promise<NewStarter> {
+    const response = await apiFetch(`/api/onboarding/new-starters/${applicationId}/employee`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(body?.error || 'Could not create the employee record');
+    return body;
+  },
+
   // Templates
   async getTemplates(): Promise<OnboardingTemplate[]> {
     const response = await apiFetch('/api/onboarding/templates');

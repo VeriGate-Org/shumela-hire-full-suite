@@ -33,7 +33,7 @@ public class ScreeningController {
     // --- Question endpoints ---
 
     @GetMapping("/questions/job-posting/{jobPostingId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'APPLICANT', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'APPLICANT', 'EMPLOYEE', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getQuestionsByJobPosting(@PathVariable String jobPostingId) {
         try {
             List<ScreeningQuestion> questions = screeningService.getQuestionsByJobPosting(jobPostingId);
@@ -53,7 +53,7 @@ public class ScreeningController {
      * the caller to the applicationId requested — left alone as out of scope for this change).
      */
     @GetMapping("/questions/job-posting/{jobPostingId}/export")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<String> exportAnswers(@PathVariable String jobPostingId) {
         try {
             String csv = screeningService.exportAnswersCsv(jobPostingId);
@@ -72,7 +72,7 @@ public class ScreeningController {
     }
 
     @PostMapping("/questions")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> createQuestion(@RequestBody ScreeningQuestion question, Authentication authentication) {
         try {
             question.setCreatedBy(authentication.getName());
@@ -88,7 +88,7 @@ public class ScreeningController {
     }
 
     @PutMapping("/questions/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> updateQuestion(@PathVariable String id, @RequestBody ScreeningQuestion question) {
         try {
             ScreeningQuestion updated = screeningService.updateQuestion(id, question);
@@ -120,7 +120,7 @@ public class ScreeningController {
     // --- Answer endpoints ---
 
     @GetMapping("/answers/application/{applicationId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'APPLICANT', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'APPLICANT', 'EMPLOYEE', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getAnswersByApplication(@PathVariable String applicationId) {
         try {
             List<ScreeningAnswer> answers = screeningService.getAnswersByApplication(applicationId);

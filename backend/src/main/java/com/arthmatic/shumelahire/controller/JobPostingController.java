@@ -82,7 +82,7 @@ public class JobPostingController {
      * GET /api/job-postings/from-requisition/{requisitionId}/preview
      */
     @GetMapping("/from-requisition/{requisitionId}/preview")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> previewFromRequisition(@PathVariable String requisitionId) {
         try {
             return ResponseEntity.ok(requisitionPublishingService.preview(requisitionId));
@@ -99,7 +99,7 @@ public class JobPostingController {
      * {@code RequisitionPublishingService.approve}.</p>
      */
     @PostMapping("/from-requisition")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> submitFromRequisition(org.springframework.security.core.Authentication authentication,
                                                     @RequestBody FromRequisitionRequest request) {
         if (request == null || request.requisitionId() == null || request.requisitionId().isBlank()) {
@@ -126,7 +126,7 @@ public class JobPostingController {
      * POST /api/job-postings
      */
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> createJobPosting(@Valid @RequestBody JobPostingCreateRequest request,
                                               @RequestParam(required = false) String createdBy,
                                                Authentication authentication) {
@@ -150,7 +150,7 @@ public class JobPostingController {
      * PUT /api/job-postings/{id}
      */
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> updateJobPosting(@PathVariable String id,
                                               @Valid @RequestBody JobPostingCreateRequest request,
                                               @RequestParam(required = false) String updatedBy,
@@ -175,7 +175,7 @@ public class JobPostingController {
      * GET /api/job-postings/{id}
      */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getJobPosting(@PathVariable String id, Authentication authentication) {
         try {
             JobPostingResponse response = jobPostingService.getJobPosting(id);
@@ -195,7 +195,7 @@ public class JobPostingController {
      * GET /api/job-postings/slug/{slug}
      */
     @GetMapping("/slug/{slug}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getJobPostingBySlug(@PathVariable String slug, Authentication authentication) {
         try {
             JobPostingResponse response = jobPostingService.getJobPostingBySlug(slug);
@@ -215,7 +215,7 @@ public class JobPostingController {
      * GET /api/job-postings?search={term}&page={page}&size={size}&sort={field}
      */
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> searchJobPostings(
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
@@ -241,7 +241,7 @@ public class JobPostingController {
      * GET /api/job-postings/search
      */
     @GetMapping("/search")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> searchJobPostingsWithFilters(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String department,
@@ -275,7 +275,7 @@ public class JobPostingController {
      * GET /api/job-postings/published
      */
     @GetMapping("/published")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getPublishedJobs(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -314,7 +314,7 @@ public class JobPostingController {
      * GET /api/job-postings/status/{status}
      */
     @GetMapping("/status/{status}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getJobPostingsByStatus(@PathVariable JobPostingStatus status,
                                                     Authentication authentication) {
         try {
@@ -332,7 +332,7 @@ public class JobPostingController {
      * GET /api/job-postings/creator/{createdBy}
      */
     @GetMapping("/creator/{createdBy}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getJobPostingsByCreator(
             @PathVariable String createdBy,
             @RequestParam(defaultValue = "0") int page,
@@ -358,7 +358,7 @@ public class JobPostingController {
      * POST /api/job-postings/{id}/submit-for-approval
      */
     @PostMapping("/{id}/submit-for-approval")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> submitForApproval(@PathVariable String id,
                                                @RequestParam(required = false) String submittedBy,
                                                Authentication authentication) {
@@ -544,7 +544,7 @@ public class JobPostingController {
      * GET /api/job-postings/featured
      */
     @GetMapping("/featured")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getFeaturedJobs() {
         try {
             List<JobPostingResponse> results = jobPostingService.getFeaturedJobs();
@@ -561,7 +561,7 @@ public class JobPostingController {
      * GET /api/job-postings/urgent
      */
     @GetMapping("/urgent")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> getUrgentJobs() {
         try {
             List<JobPostingResponse> results = jobPostingService.getUrgentJobs();

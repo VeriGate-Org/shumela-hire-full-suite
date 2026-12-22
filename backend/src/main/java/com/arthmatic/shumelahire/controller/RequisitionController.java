@@ -22,6 +22,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
+import com.arthmatic.shumelahire.security.RequisitionAccess;
+
 import java.util.Map;
 import java.util.Optional;
 
@@ -42,11 +44,19 @@ public class RequisitionController {
     private com.arthmatic.shumelahire.security.ActorResolver actorResolver;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE', 'HR_ADMINISTRATOR')")
     public ResponseEntity<Page<Requisition>> list(
+            Authentication authentication,
             @RequestParam(required = false) String status,
             @PageableDefault(size = 20, sort = "createdAt") Pageable pageable) {
 
+        // An HR Administrator prepares postings from approved requisitions and sees no others.
+        if (RequisitionAccess.seesOnlyApproved(authentication)) {
+            if (status != null && !RequisitionStatus.APPROVED.name().equals(status)) {
+                return ResponseEntity.ok(Page.empty(pageable));
+            }
+            return ResponseEntity.ok(requisitionService.findByStatus(RequisitionStatus.APPROVED, pageable));
+        }
         if (status != null) {
             try {
                 RequisitionStatus rs = RequisitionStatus.valueOf(status);
@@ -74,9 +84,10 @@ public class RequisitionController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
-    public ResponseEntity<Requisition> getById(@PathVariable String id) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE', 'HR_ADMINISTRATOR')")
+    public ResponseEntity<Requisition> getById(Authentication authentication, @PathVariable String id) {
         return requisitionService.findById(id)
+                .filter(requisition -> RequisitionAccess.mayRead(authentication, requisition))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -118,9 +129,10 @@ public class RequisitionController {
      * than stored, so it stays correct if the band or the configured threshold changes.
      */
     @GetMapping("/{id}/routing")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
-    public ResponseEntity<RequisitionRoutingResponse> getRouting(@PathVariable String id) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE', 'HR_ADMINISTRATOR')")
+    public ResponseEntity<RequisitionRoutingResponse> getRouting(Authentication authentication, @PathVariable String id) {
         return requisitionService.findById(id)
+                .filter(requisition -> RequisitionAccess.mayRead(authentication, requisition))
                 .map(requisition -> ResponseEntity.ok(RequisitionRoutingResponse.of(
                         requisition,
                         requisitionService.requiredChain(requisition),
@@ -187,10 +199,20 @@ public class RequisitionController {
         }
     }
 
+    private boolean isHiddenFrom(Authentication authentication, String id) {
+        return RequisitionAccess.seesOnlyApproved(authentication)
+                && requisitionService.findById(id)
+                        .filter(requisition -> RequisitionAccess.mayRead(authentication, requisition))
+                        .isEmpty();
+    }
+
     /** A signed URL to download the attached job profile document. */
     @GetMapping("/{id}/job-profile")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
-    public ResponseEntity<?> getJobProfile(@PathVariable String id) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE', 'HR_ADMINISTRATOR')")
+    public ResponseEntity<?> getJobProfile(Authentication authentication, @PathVariable String id) {
+        if (isHiddenFrom(authentication, id)) {
+            return ResponseEntity.notFound().build();
+        }
         try {
             String url = requisitionService.getJobProfileDownloadUrl(id);
             return ResponseEntity.ok(Map.of("url", url));
@@ -276,8 +298,11 @@ public class RequisitionController {
      * /api/requisitions/{id}/assigned-recruiters
      */
     @GetMapping("/{id}/assigned-recruiters")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
-    public ResponseEntity<List<EligibleApproverResponse>> assignedRecruiters(@PathVariable String id) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
+    public ResponseEntity<List<EligibleApproverResponse>> assignedRecruiters(Authentication authentication, @PathVariable String id) {
+        if (isHiddenFrom(authentication, id)) {
+            return ResponseEntity.notFound().build();
+        }
         return ResponseEntity.ok(requisitionService.getAssignedRecruiters(id).stream()
                 .map(EligibleApproverResponse::of)
                 .toList());

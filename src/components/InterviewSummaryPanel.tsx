@@ -1,5 +1,7 @@
 'use client';
 
+import { useAuth } from '@/contexts/AuthContext';
+import { isHrAdministrator } from '@/config/permissions';
 import React, { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/api-fetch';
 import { formatEnumValue } from '@/utils/enumLabels';
@@ -139,6 +141,9 @@ export default function InterviewSummaryPanel({
   jobTitle,
   onSchedule,
 }: InterviewSummaryPanelProps) {
+  const { user } = useAuth();
+  // Books and moves interviews; the panel runs and scores them.
+  const conducts = !isHrAdministrator(user?.role);
   const [interviews, setInterviews] = useState<InterviewData[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -420,7 +425,7 @@ export default function InterviewSummaryPanel({
 
                   {/* Quick Actions */}
                   <div className="flex items-center gap-1.5 flex-shrink-0 ml-2">
-                    {isActive && (
+                    {conducts && isActive && (
                       <button
                         onClick={() => doAction(`start-${interview.id}`, `/api/interviews/${interview.id}/start`)}
                         disabled={actionLoading !== null}
@@ -431,7 +436,7 @@ export default function InterviewSummaryPanel({
                         Start
                       </button>
                     )}
-                    {isInProgress && (
+                    {conducts && isInProgress && (
                       <button
                         onClick={() => doAction(`complete-${interview.id}`, `/api/interviews/${interview.id}/complete`)}
                         disabled={actionLoading !== null}
@@ -442,7 +447,7 @@ export default function InterviewSummaryPanel({
                         Complete
                       </button>
                     )}
-                    {isCompleted && feedbacks.length === 0 && (
+                    {conducts && isCompleted && feedbacks.length === 0 && (
                       <button
                         onClick={() => setFeedbackInterviewId(feedbackInterviewId === interview.id ? null : interview.id)}
                         className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100"

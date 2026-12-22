@@ -16,6 +16,7 @@ export type UserRole =
   | 'LINE_MANAGER'
   | 'HIRING_MANAGER'
   | 'RECRUITER'
+  | 'HR_ADMINISTRATOR'
   | 'INTERVIEWER'
   | 'EMPLOYEE'
   | 'APPLICANT';
@@ -28,6 +29,7 @@ export const ROLE_DISPLAY_NAMES: Record<UserRole, string> = {
   LINE_MANAGER: 'Line Manager',
   HIRING_MANAGER: 'Talent Acquisition',
   RECRUITER: 'Recruiter',
+  HR_ADMINISTRATOR: 'HR Administrator',
   INTERVIEWER: 'Interviewer',
   EMPLOYEE: 'Employee',
   APPLICANT: 'Applicant',
@@ -35,7 +37,7 @@ export const ROLE_DISPLAY_NAMES: Record<UserRole, string> = {
 
 export const ALL_ROLES: UserRole[] = [
   'PLATFORM_OWNER', 'ADMIN', 'EXECUTIVE', 'HR_MANAGER', 'LINE_MANAGER',
-  'HIRING_MANAGER', 'RECRUITER', 'INTERVIEWER', 'EMPLOYEE', 'APPLICANT',
+  'HIRING_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR', 'INTERVIEWER', 'EMPLOYEE', 'APPLICANT',
 ];
 
 interface User {

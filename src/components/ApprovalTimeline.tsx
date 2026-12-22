@@ -60,6 +60,7 @@ const ApprovalTimeline: React.FC<ApprovalTimelineProps> = ({ steps, className = 
       'ADMIN': '⚙️',
       'Administrator': '⚙️',
       'RECRUITER': '🔍',
+      'HR_ADMINISTRATOR': '📋',
       'INTERVIEWER': '🎤',
       'EMPLOYEE': '👤',
       'APPLICANT': '👤',

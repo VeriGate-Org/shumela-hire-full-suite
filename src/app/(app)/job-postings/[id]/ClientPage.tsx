@@ -1,5 +1,6 @@
 'use client';
 
+import { isHrAdministrator } from '@/config/permissions';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import PageWrapper from '@/components/PageWrapper';
@@ -115,9 +116,11 @@ export default function JobPostingWorkflowPage() {
   const [sourcingRequests, setSourcingRequests] = useState<SourcingRequest[]>([]);
   const [sourcingModalOpen, setSourcingModalOpen] = useState(false);
   const { user } = useAuth();
+  const signedIn = Boolean(user);
+  const preparesOnly = isHrAdministrator(user?.role);
 
   const loadSourcingRequests = useCallback(async () => {
-    if (!postingId || postingId === '_') return;
+    if (!signedIn || preparesOnly || !postingId || postingId === '_') return;
     try {
       const response = await apiFetch(`/api/agencies/job-postings/${postingId}/sourcing-requests`);
       const payload = response.ok ? await response.json() : [];
@@ -125,10 +128,10 @@ export default function JobPostingWorkflowPage() {
     } catch {
       setSourcingRequests([]);
     }
-  }, [postingId]);
+  }, [postingId, signedIn, preparesOnly]);
 
   const load = useCallback(async () => {
-    if (!postingId || postingId === '_') return;
+    if (!signedIn || !postingId || postingId === '_') return;
     setLoading(true);
 
     try {
@@ -144,6 +147,11 @@ export default function JobPostingWorkflowPage() {
     } catch {
       setPosting(null);
       setNotFound(true);
+    }
+
+    if (preparesOnly) {
+      setLoading(false);
+      return;
     }
 
     // The trail is a second call and a lesser one: a posting that loads without it is still a
@@ -167,7 +175,7 @@ export default function JobPostingWorkflowPage() {
     }
 
     setLoading(false);
-  }, [postingId]);
+  }, [postingId, signedIn, preparesOnly]);
 
   useEffect(() => {
     void load();
@@ -375,9 +383,11 @@ export default function JobPostingWorkflowPage() {
             why="Publishing puts this advert on the careers site and starts accepting applications."
             tone="owed"
           >
-            <PrimaryAction disabled={acting} onClick={() => void act('publish')}>
-              Publish
-            </PrimaryAction>
+            {!preparesOnly && (
+              <PrimaryAction disabled={acting} onClick={() => void act('publish')}>
+                Publish
+              </PrimaryAction>
+            )}
           </DecisionBar>
         )}
 
@@ -396,12 +406,12 @@ export default function JobPostingWorkflowPage() {
             }
             tone="settled"
           >
-            {posting.canBeUnpublished && (
+            {!preparesOnly && posting.canBeUnpublished && (
               <SecondaryAction disabled={acting} onClick={() => void act('unpublish')}>
                 Unpublish
               </SecondaryAction>
             )}
-            {posting.canBeClosed && (
+            {!preparesOnly && posting.canBeClosed && (
               <SecondaryAction disabled={acting} onClick={() => void act('close')}>
                 Close posting
               </SecondaryAction>
@@ -417,7 +427,7 @@ export default function JobPostingWorkflowPage() {
             }. It is not closed — it can be published again.`}
             tone="stopped"
           >
-            {posting.canBePublished && (
+            {!preparesOnly && posting.canBePublished && (
               <PrimaryAction disabled={acting} onClick={() => void act('publish')}>
                 Publish again
               </PrimaryAction>
@@ -474,7 +484,7 @@ export default function JobPostingWorkflowPage() {
           </div>
         </section>
 
-        <section aria-label="Agency sourcing" className="enterprise-card">
+        {!preparesOnly && <section aria-label="Agency sourcing" className="enterprise-card">
           <div className="flex items-center justify-between gap-3 px-5 py-4 flex-wrap">
             <div>
               <h2 className="text-[0.8125rem] font-extrabold tracking-[-0.01em] text-foreground">
@@ -507,7 +517,7 @@ export default function JobPostingWorkflowPage() {
               ))}
             </div>
           )}
-        </section>
+        </section>}
 
         <RequestAgencySourcingModal
           open={sourcingModalOpen}
@@ -636,7 +646,7 @@ export default function JobPostingWorkflowPage() {
           </section>
         )}
 
-        <section aria-label="Audit trail" className="enterprise-card">
+        {!preparesOnly && <section aria-label="Audit trail" className="enterprise-card">
           <div className="flex items-baseline justify-between gap-3 px-5 py-4 border-b border-border flex-wrap">
             <h2 className="text-[0.8125rem] font-extrabold tracking-[-0.01em] text-foreground">
               Audit trail
@@ -689,7 +699,7 @@ export default function JobPostingWorkflowPage() {
               </ol>
             )}
           </div>
-        </section>
+        </section>}
       </div>
     </PageWrapper>
   );

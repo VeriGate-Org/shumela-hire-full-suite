@@ -1,5 +1,6 @@
 'use client';
 
+import { isHrAdministrator } from '@/config/permissions';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/api-fetch';
@@ -680,7 +681,7 @@ export default function InterviewCalendar({ interviews, onInterviewSelect, onInt
                     Close
                   </button>
 
-                  {selectedInterview.canBeStarted && (
+                  {!isHrAdministrator(user?.role) && selectedInterview.canBeStarted && (
                     <button
                       onClick={handleStart}
                       className="px-3 py-2 btn-primary text-sm rounded-control disabled:opacity-60"
@@ -690,7 +691,7 @@ export default function InterviewCalendar({ interviews, onInterviewSelect, onInt
                     </button>
                   )}
 
-                  {selectedInterview.canBeCompleted && (
+                  {!isHrAdministrator(user?.role) && selectedInterview.canBeCompleted && (
                     <button
                       onClick={handleComplete}
                       className="px-3 py-2 bg-cta text-cta-foreground text-sm rounded-control hover:bg-cta-hover disabled:opacity-60"

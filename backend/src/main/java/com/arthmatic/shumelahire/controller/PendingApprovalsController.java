@@ -44,7 +44,7 @@ public class PendingApprovalsController {
      * {@code /pending} so a slow or failed history never holds up the queue.
      */
     @GetMapping("/history")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> history(Authentication viewer) {
         try {
             return ResponseEntity.ok(approvalHistoryService.historyFor(viewer));
@@ -77,7 +77,7 @@ public class PendingApprovalsController {
      * must not present as all five.
      */
     @GetMapping("/pending")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> pending(Authentication viewer) {
         try {
             PendingApprovalsResult result = pendingApprovalsService.pendingFor(viewer);

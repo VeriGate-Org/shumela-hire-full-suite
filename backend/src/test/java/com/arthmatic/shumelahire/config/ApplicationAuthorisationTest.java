@@ -41,7 +41,7 @@ class ApplicationAuthorisationTest {
      * pins that second half, which is the half that matters.
      */
     private static final Set<String> EXPECTED_URL_RULE =
-            Set.of("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "INTERVIEWER",
+            Set.of("HR_ADMINISTRATOR", "ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "INTERVIEWER",
                    "APPLICANT", "EMPLOYEE");
 
     /** The applicant-facing set: apply, see your own, withdraw, check eligibility. */
@@ -155,7 +155,7 @@ class ApplicationAuthorisationTest {
         String source = read(CONTROLLER);
         Set<String> roles = rolesFor(source, "@GetMapping(\"/applicant/{applicantId}\")\n");
 
-        assertEquals(new TreeSet<>(Set.of("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER")), roles);
+        assertEquals(new TreeSet<>(Set.of("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "HR_ADMINISTRATOR")), roles);
         assertTrue(source.contains("or @applicantAccess.isSelf(authentication, #applicantId)"),
                 "the ownership clause is what lets a candidate read their own applications");
     }

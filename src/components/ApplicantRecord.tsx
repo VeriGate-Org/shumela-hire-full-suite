@@ -1,5 +1,7 @@
 'use client';
 
+import { useAuth } from '@/contexts/AuthContext';
+import { isHrAdministrator } from '@/config/permissions';
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api-fetch';
@@ -112,6 +114,7 @@ function parseList<T>(raw?: string): T[] {
  * that cannot live on a single application.
  */
 export default function ApplicantRecord({ applicantId, onEdit, onBack }: ApplicantRecordProps) {
+  const { user } = useAuth();
   const [applicant, setApplicant] = useState<Applicant | null>(null);
   const [summary, setSummary] = useState<ApplicationSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -216,12 +219,14 @@ export default function ApplicantRecord({ applicantId, onEdit, onBack }: Applica
               <ChevronLeftIcon className="h-4 w-4" />
               Back to Applicants
             </button>
-            <button
-              onClick={onEdit}
-              className="rounded-full bg-band-accent px-4 py-2 text-xs font-extrabold uppercase tracking-[0.06em] text-band"
-            >
-              Edit details
-            </button>
+            {!isHrAdministrator(user?.role) && (
+              <button
+                onClick={onEdit}
+                className="rounded-full bg-band-accent px-4 py-2 text-xs font-extrabold uppercase tracking-[0.06em] text-band"
+              >
+                Edit details
+              </button>
+            )}
           </div>
         }
       />

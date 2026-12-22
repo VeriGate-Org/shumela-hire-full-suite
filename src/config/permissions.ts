@@ -92,6 +92,15 @@ export const rolePermissions: Record<UserRole, string[]> = {
     // HR_MANAGER, so whoever raises a requisition still cannot approve it.
     'view_requisitions', 'manage_requisitions',
   ],
+  // Supports talent acquisition with postings, interview scheduling, checks, offer packs and
+  // onboarding. Not ADMIN. Sees candidates and approved requisitions but decides nothing about
+  // either, so no manage_applications, manage_pipeline or manage_requisitions.
+  HR_ADMINISTRATOR: [
+    'view_approvals',
+    'view_dashboard', 'manage_jobs', 'view_requisitions', 'view_internal_jobs',
+    'view_applications', 'view_applicants',
+    'view_interviews', 'manage_offers', 'manage_onboarding',
+  ],
   INTERVIEWER: [
     'view_dashboard', 'view_interviews', 'view_internal_jobs',
   ],
@@ -230,7 +239,7 @@ export const LOCKED_PERMISSIONS: Partial<Record<UserRole, string[]>> = {
  * refuses, or forbidding something it would allow.
  */
 export const ROLE_GATED_PERMISSIONS: Record<string, UserRole[]> = {
-  view_approvals: ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE'],
+  view_approvals: ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE', 'HR_ADMINISTRATOR'],
 };
 
 /**
@@ -239,6 +248,15 @@ export const ROLE_GATED_PERMISSIONS: Record<string, UserRole[]> = {
  */
 export function isViewOnlyRole(role: string | undefined | null): boolean {
   return role === 'EXECUTIVE';
+}
+
+/**
+ * The role that prepares and coordinates but does not decide: it cannot move, rate or reject a
+ * candidate, conduct or score an interview, publish or close a posting, raise a requisition, or
+ * open the audit trail. The server refuses each of those, so screens use this to hide the control.
+ */
+export function isHrAdministrator(role: string | undefined | null): boolean {
+  return role === 'HR_ADMINISTRATOR';
 }
 
 /**

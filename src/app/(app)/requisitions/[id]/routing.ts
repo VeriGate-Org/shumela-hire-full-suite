@@ -1,4 +1,4 @@
-import { isViewOnlyRole } from '@/config/permissions';
+import { isHrAdministrator, isViewOnlyRole } from '@/config/permissions';
 import { RequisitionData, RequisitionStatus } from '@/types/workflow';
 import { ApprovalStep } from '@/components/ApprovalTimeline';
 import { Stage } from '@/components/record/StageRail';
@@ -221,7 +221,7 @@ export function decisionFor(
  * view role set (ADMIN/HR_MANAGER/HIRING_MANAGER/EXECUTIVE), which includes EXECUTIVE and excludes
  * RECRUITER. Pinned here, pure, so this can't silently drift from the backend list it mirrors.
  */
-const CAN_CREATE_JOB_POSTING_ROLES = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER'];
+const CAN_CREATE_JOB_POSTING_ROLES = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR'];
 
 export function canCreateJobPostingFromRequisition(
   status: RequisitionStatus,
@@ -232,5 +232,5 @@ export function canCreateJobPostingFromRequisition(
 
 /** Only a DRAFT requisition can be re-opened for editing — mirrors RequisitionService.update()'s own guard. */
 export function canEditRequisition(status: RequisitionStatus, role?: string): boolean {
-  return status === RequisitionStatus.DRAFT && !isViewOnlyRole(role);
+  return status === RequisitionStatus.DRAFT && !isViewOnlyRole(role) && !isHrAdministrator(role);
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { isHrAdministrator } from '@/config/permissions';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/api-fetch';
@@ -246,7 +247,7 @@ export default function OfferManagement() {
   const { user } = useAuth();
   const { toast } = useToast();
   const currentRole = user?.role || 'RECRUITER';
-  const canManageOffers = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER'].includes(currentRole);
+  const canManageOffers = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR'].includes(currentRole);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
@@ -677,7 +678,7 @@ export default function OfferManagement() {
                ['ADMIN', 'HR_MANAGER', 'HIRING_MANAGER'].includes(userRole);
       case 'send':
         return offer.status === 'APPROVED' &&
-               ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER'].includes(userRole);
+               ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR'].includes(userRole);
       case 'withdraw':
         // An offer awaiting signature or already signed can still be withdrawn; the narrower set
         // hid the control on exactly the offers most likely to need it.
@@ -1227,7 +1228,7 @@ export default function OfferManagement() {
                             E-Sign
                           </button>
                         )}
-                        {eSignSimulated && eSignEnvelopes[offer.id] && ['sent', 'delivered'].includes(eSignStatuses[offer.id]) && (
+                        {!isHrAdministrator(currentRole) && eSignSimulated && eSignEnvelopes[offer.id] && ['sent', 'delivered'].includes(eSignStatuses[offer.id]) && (
                           <button
                             onClick={() => handleSimulateSignature(offer.id)}
                             disabled={simulatingSign === offer.id}
@@ -1245,7 +1246,7 @@ export default function OfferManagement() {
                             Download
                           </button>
                         )}
-                        {offer.status === 'ACCEPTED' && !payrollSent[offer.id] && (
+                        {!isHrAdministrator(currentRole) && offer.status === 'ACCEPTED' && !payrollSent[offer.id] && (
                           <button
                             onClick={() => { setPayrollOffer(offer); setShowPayrollModal(true); }}
                             className="btn-primary px-3.5 py-1.5 text-xs"

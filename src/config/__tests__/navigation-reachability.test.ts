@@ -41,7 +41,7 @@ describe('the approvals queue is reachable', () => {
     // PendingApprovalsController: hasAnyRole('ADMIN','HR_MANAGER','RECRUITER','HIRING_MANAGER',
     // 'EXECUTIVE'). A menu entry wider than the endpoint sends people to a refusal; narrower, and
     // somebody who may approve cannot find their queue.
-    const admitted = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE'];
+    const admitted = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE', 'HR_ADMINISTRATOR'];
 
     for (const role of admitted) {
       expect(rolePermissions[role as keyof typeof rolePermissions]).toContain('view_approvals');

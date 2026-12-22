@@ -36,7 +36,7 @@ class OfferAuthorisationTest {
 
     /** Roles that may reach any offer endpoint. Per-endpoint narrowing is the annotation's job. */
     private static final Set<String> EXPECTED_URL_RULE =
-            Set.of("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "APPLICANT", "EMPLOYEE");
+            Set.of("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "HR_ADMINISTRATOR", "APPLICANT", "EMPLOYEE");
 
     /** Who decides an offer: approve, reject, withdraw, answer a counter-offer, escalate. */
     private static final Set<String> DECIDE =
@@ -44,7 +44,7 @@ class OfferAuthorisationTest {
 
     /** Who prepares an offer: create, edit, submit, send once approved, revise, search. */
     private static final Set<String> PREPARE =
-            Set.of("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER");
+            Set.of("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "HR_ADMINISTRATOR");
 
     /** Deciders plus the candidate's own respond endpoints (viewed, accept, decline, negotiate). */
     private static final Set<String> DECIDE_AND_CANDIDATE =
@@ -52,7 +52,7 @@ class OfferAuthorisationTest {
 
     /** Preparers plus the candidate: reading an offer and its option lists. */
     private static final Set<String> PREPARE_AND_CANDIDATE =
-            Set.of("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "APPLICANT", "EMPLOYEE");
+            Set.of("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "HR_ADMINISTRATOR", "APPLICANT", "EMPLOYEE");
 
     private static final List<Set<String>> VOCABULARIES =
             List.of(DECIDE, PREPARE, DECIDE_AND_CANDIDATE, PREPARE_AND_CANDIDATE);

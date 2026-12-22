@@ -34,7 +34,11 @@ public class RequisitionAccess {
 
     /** Roles that may see any application's documents, regardless of requisition ownership. */
     private static final Set<String> STAFF_ROLES = Set.of(
-            "ROLE_ADMIN", "ROLE_HR_MANAGER", "ROLE_RECRUITER");
+            "ROLE_ADMIN", "ROLE_HR_MANAGER", "ROLE_RECRUITER", "ROLE_HR_ADMINISTRATOR");
+
+    /** Roles that read requisitions at any status. */
+    private static final Set<String> ALL_STATUS_ROLES = Set.of(
+            "ROLE_ADMIN", "ROLE_HR_MANAGER", "ROLE_RECRUITER", "ROLE_HIRING_MANAGER", "ROLE_EXECUTIVE");
 
     private final RequisitionDataRepository requisitionRepository;
     private final ApplicationDataRepository applicationRepository;
@@ -59,6 +63,28 @@ public class RequisitionAccess {
         return authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .anyMatch(STAFF_ROLES::contains);
+    }
+
+    /**
+     * Whether this caller reads requisitions only once they are approved.
+     *
+     * <p>True for an HR Administrator, who needs one to prepare a job posting and has no part in
+     * raising or approving it. Somebody who also holds a wider role keeps the wider view.
+     */
+    public static boolean seesOnlyApproved(Authentication authentication) {
+        if (authentication == null || authentication.getAuthorities() == null) {
+            return false;
+        }
+        Set<String> held = authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(java.util.stream.Collectors.toSet());
+        return held.contains("ROLE_HR_ADMINISTRATOR") && held.stream().noneMatch(ALL_STATUS_ROLES::contains);
+    }
+
+    /** Whether this requisition is one the caller may read, given {@link #seesOnlyApproved}. */
+    public static boolean mayRead(Authentication authentication, Requisition requisition) {
+        return !seesOnlyApproved(authentication)
+                || requisition.getStatus() == Requisition.RequisitionStatus.APPROVED;
     }
 
     /** The caller's own user id, resolved by the email on their token. Empty if unresolvable. */

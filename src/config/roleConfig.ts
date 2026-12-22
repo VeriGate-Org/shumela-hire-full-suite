@@ -58,6 +58,13 @@ export const roleConfigurations: Record<UserRole, RoleConfig> = {
     welcomeMessage: 'Recruiter Dashboard',
     description: 'Source, screen, and manage candidates throughout the hiring process.',
   },
+  HR_ADMINISTRATOR: {
+    primaryColor: 'bg-violet-600',
+    secondaryColor: 'bg-gold-50',
+    logo: '📋',
+    welcomeMessage: 'HR Administrator Dashboard',
+    description: 'Coordinate postings, interviews, checks, offer packs, and onboarding.',
+  },
   INTERVIEWER: {
     primaryColor: 'bg-violet-600',
     secondaryColor: 'bg-gold-50',

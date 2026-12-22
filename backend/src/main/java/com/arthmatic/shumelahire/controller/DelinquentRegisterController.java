@@ -60,7 +60,7 @@ public class DelinquentRegisterController {
      * {@code IllegalArgumentException}, the same global-handler 400 every other refusal here uses.
      */
     @PostMapping("/check")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> check(Authentication authentication, @RequestBody Map<String, String> request) {
         String applicationId = request.get("applicationId");
         if (applicationId == null || applicationId.isBlank()) {
@@ -75,7 +75,7 @@ public class DelinquentRegisterController {
     /** Batched, for the pipeline board's Checks-stage card/modal signal — register #84. Mirrors
      *  {@code GET /api/background-checks/summary?applicationIds=...}. */
     @GetMapping("/summary")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<Map<String, DelinquentRegisterService.DelinquentCheckSummary>> getSummaries(
             @RequestParam List<String> applicationIds) {
         return ResponseEntity.ok(delinquentRegisterService.summaryFor(applicationIds));

@@ -1,5 +1,7 @@
 'use client';
 
+import { useAuth } from '@/contexts/AuthContext';
+import { isHrAdministrator } from '@/config/permissions';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
@@ -51,6 +53,9 @@ function formatDate(dateString: string): string {
 }
 
 export default function ApplicantsPage() {
+  const { user } = useAuth();
+  // An HR Administrator reads candidate records and does not change them.
+  const mayEdit = !isHrAdministrator(user?.role);
   const [view, setView] = useState<'list' | 'record' | 'create' | 'edit'>('list');
   const [selectedApplicantId, setSelectedApplicantId] = useState<string | number | undefined>();
   const { setCurrentRole } = useTheme();
@@ -282,7 +287,7 @@ export default function ApplicantsPage() {
     matchesFilter(statusFilter, histories[String(applicant.id)]),
   );
 
-  const actions = view === 'list' ? (
+  const actions = view === 'list' ? !mayEdit ? undefined : (
     <div className="flex items-center gap-3 flex-wrap">
       <button
         onClick={handleCreateNew}
@@ -513,9 +518,9 @@ export default function ApplicantsPage() {
                 <UserGroupIcon className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
                 <h3 className="text-lg font-semibold text-foreground mb-1">No applicants found</h3>
                 <p className="text-sm text-muted-foreground mb-6">
-                  {searchTerm ? 'Try adjusting your search criteria.' : 'Create your first applicant profile to start managing candidates.'}
+                  {searchTerm || !mayEdit ? 'Try adjusting your search criteria.' : 'Create your first applicant profile to start managing candidates.'}
                 </p>
-                {!searchTerm && (
+                {!searchTerm && mayEdit && (
                   <button
                     onClick={handleCreateNew}
                     className="inline-flex items-center gap-2 px-5 py-2.5 bg-cta border-2 border-cta text-cta-foreground rounded-full hover:bg-cta-hover hover:border-cta-hover text-sm font-semibold uppercase tracking-wider transition-all"

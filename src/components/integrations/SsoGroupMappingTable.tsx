@@ -14,6 +14,7 @@ const AVAILABLE_ROLES = [
   { value: 'ADMIN', label: 'Admin' },
   { value: 'HR_MANAGER', label: 'HR Manager' },
   { value: 'RECRUITER', label: 'Recruiter' },
+  { value: 'HR_ADMINISTRATOR', label: 'HR Administrator' },
   { value: 'HIRING_MANAGER', label: 'Hiring Manager' },
   { value: 'EMPLOYEE', label: 'Employee' },
   { value: 'INTERVIEWER', label: 'Interviewer' },

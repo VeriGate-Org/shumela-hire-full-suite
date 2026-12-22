@@ -42,7 +42,8 @@ public class ApplicantAccess {
      * whoever else applied.
      */
     private static final Set<String> STAFF_ROLES = Set.of(
-            "ROLE_ADMIN", "ROLE_HR_MANAGER", "ROLE_RECRUITER", "ROLE_HIRING_MANAGER");
+            "ROLE_ADMIN", "ROLE_HR_MANAGER", "ROLE_RECRUITER", "ROLE_HIRING_MANAGER",
+            "ROLE_HR_ADMINISTRATOR");
 
     private final ApplicantDataRepository applicantRepository;
     private final ApplicationDataRepository applicationRepository;
