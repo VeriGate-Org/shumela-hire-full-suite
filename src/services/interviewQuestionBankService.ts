@@ -23,6 +23,12 @@ export interface InterviewQuestionSet {
 }
 
 export const interviewQuestionBankService = {
+  async getSet(setId: string): Promise<InterviewQuestionSet | null> {
+    const response = await apiFetch(`/api/interview-question-sets/${setId}`);
+    if (!response.ok) return null;
+    return await response.json();
+  },
+
   async getGenericSets(): Promise<InterviewQuestionSet[]> {
     const response = await apiFetch('/api/interview-question-sets/generic');
     if (!response.ok) return [];

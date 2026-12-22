@@ -295,6 +295,7 @@ public class DynamoInterviewRepository extends DynamoRepository<InterviewItem, I
         entity.setInterviewerEmail(item.getInterviewerEmail());
         entity.setAdditionalInterviewers(item.getAdditionalInterviewers());
         entity.setInterviewGuideDocumentId(item.getInterviewGuideDocumentId());
+        entity.setQuestionSetId(item.getQuestionSetId());
         entity.setFeedback(item.getFeedback());
         entity.setRating(item.getRating());
         entity.setTechnicalAssessment(item.getTechnicalAssessment());
@@ -421,6 +422,7 @@ public class DynamoInterviewRepository extends DynamoRepository<InterviewItem, I
         item.setInterviewerEmail(entity.getInterviewerEmail());
         item.setAdditionalInterviewers(entity.getAdditionalInterviewers());
         item.setInterviewGuideDocumentId(entity.getInterviewGuideDocumentId());
+        item.setQuestionSetId(entity.getQuestionSetId());
         item.setFeedback(entity.getFeedback());
         item.setRating(entity.getRating());
         item.setTechnicalAssessment(entity.getTechnicalAssessment());

@@ -48,6 +48,12 @@ public class InterviewFeedback extends TenantAwareEntity {
 
     private String interviewerNotes;
 
+    /** Register #90: the inline "Is there anything you would like to declare before we commence
+     *  with interview (e.g. Family, business interest, etc.)" prompt baked into IDC's real
+     *  interview rating forms — a free-text aside captured alongside feedback, not a workflow of
+     *  its own. Deliberately not wired into register #87's formal PanelDeclaration gate. */
+    private String declarationNote;
+
     private LocalDateTime submittedAt;
 
     private LocalDateTime updatedAt;
@@ -113,6 +119,9 @@ public class InterviewFeedback extends TenantAwareEntity {
 
     public String getInterviewerNotes() { return interviewerNotes; }
     public void setInterviewerNotes(String interviewerNotes) { this.interviewerNotes = interviewerNotes; }
+
+    public String getDeclarationNote() { return declarationNote; }
+    public void setDeclarationNote(String declarationNote) { this.declarationNote = declarationNote; }
 
     public LocalDateTime getSubmittedAt() { return submittedAt; }
     public void setSubmittedAt(LocalDateTime submittedAt) { this.submittedAt = submittedAt; }

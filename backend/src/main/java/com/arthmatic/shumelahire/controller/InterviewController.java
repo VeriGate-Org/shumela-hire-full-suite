@@ -3,6 +3,8 @@ package com.arthmatic.shumelahire.controller;
 import com.arthmatic.shumelahire.dto.InterviewSummaryResponse;
 import com.arthmatic.shumelahire.entity.*;
 import com.arthmatic.shumelahire.service.InterviewPanelService;
+import com.arthmatic.shumelahire.service.InterviewScoringService;
+import com.arthmatic.shumelahire.service.InterviewScoringService.QuestionScoreInput;
 import com.arthmatic.shumelahire.service.InterviewService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -33,6 +35,9 @@ public class InterviewController {
 
     @Autowired
     private InterviewPanelService interviewPanelService;
+
+    @Autowired
+    private InterviewScoringService interviewScoringService;
 
     @Autowired
     private com.arthmatic.shumelahire.security.ActorResolver actorResolver;
@@ -268,13 +273,14 @@ public class InterviewController {
                                                    @RequestParam(required = false) String candidateQuestions,
                                                    @RequestParam(required = false) String interviewerNotes,
                                                    @RequestParam String submittedBy,
-                                                   @RequestParam(required = false) String interviewerName) {
+                                                   @RequestParam(required = false) String interviewerName,
+                                                   @RequestParam(required = false) String declarationNote) {
         try {
             InterviewFeedback savedFeedback = interviewService.submitFeedback(
                     id, feedback, rating, communicationSkills, technicalSkills,
                     culturalFit, overallImpression, recommendation, nextSteps,
                     technicalAssessment, candidateQuestions, interviewerNotes,
-                    submittedBy, interviewerName);
+                    submittedBy, interviewerName, declarationNote);
             return ResponseEntity.ok(savedFeedback);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
@@ -362,6 +368,49 @@ public class InterviewController {
                 })
                 .toList();
         return ResponseEntity.ok(result);
+    }
+
+    // Assign the structured question set this interview will be scored against — register #90
+    @PostMapping("/{id}/question-set")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    public ResponseEntity<Interview> assignQuestionSet(@PathVariable String id,
+                                                       @RequestParam String questionSetId,
+                                                       Authentication authentication) {
+        try {
+            Interview interview = interviewService.getInterviewById(id);
+            interview.setQuestionSetId(questionSetId);
+            String actorId = actorResolver.userId(authentication).orElse(null);
+            return ResponseEntity.ok(interviewService.updateInterview(id, interview, actorId));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    // Submit per-question scores for one panelist — register #90
+    @PostMapping("/{id}/question-scores")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER')")
+    public ResponseEntity<?> submitQuestionScores(@PathVariable String id,
+                                                  @RequestParam String panelistUserId,
+                                                  @RequestBody List<QuestionScoreInput> scores) {
+        try {
+            return ResponseEntity.ok(interviewScoringService.submitQuestionScores(id, panelistUserId, scores));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    // Every score recorded for this interview, across every panelist — register #90
+    @GetMapping("/{id}/question-scores")
+    public ResponseEntity<?> getQuestionScores(@PathVariable String id) {
+        return ResponseEntity.ok(interviewScoringService.getScoresForInterview(id));
+    }
+
+    // Section averages (one per category with at least one score) — register #90
+    @GetMapping("/{id}/question-scores/averages")
+    public ResponseEntity<?> getSectionAverages(@PathVariable String id) {
+        return ResponseEntity.ok(interviewScoringService.computeSectionAverages(id));
     }
 
     // Check interviewer availability

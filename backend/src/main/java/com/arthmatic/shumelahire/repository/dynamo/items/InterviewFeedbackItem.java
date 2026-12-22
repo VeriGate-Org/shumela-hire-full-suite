@@ -50,6 +50,7 @@ public class InterviewFeedbackItem {
     private String technicalAssessment;
     private String candidateQuestions;
     private String interviewerNotes;
+    private String declarationNote;
     private String submittedAt;
     private String updatedAt;
 
@@ -150,6 +151,9 @@ public class InterviewFeedbackItem {
 
     public String getInterviewerNotes() { return interviewerNotes; }
     public void setInterviewerNotes(String interviewerNotes) { this.interviewerNotes = interviewerNotes; }
+
+    public String getDeclarationNote() { return declarationNote; }
+    public void setDeclarationNote(String declarationNote) { this.declarationNote = declarationNote; }
 
     public String getSubmittedAt() { return submittedAt; }
     public void setSubmittedAt(String submittedAt) { this.submittedAt = submittedAt; }
