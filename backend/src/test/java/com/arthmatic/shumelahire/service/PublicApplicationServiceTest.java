@@ -8,6 +8,7 @@ import com.arthmatic.shumelahire.entity.Document;
 import com.arthmatic.shumelahire.entity.DocumentType;
 import com.arthmatic.shumelahire.entity.JobAd;
 import com.arthmatic.shumelahire.entity.JobAdStatus;
+import com.arthmatic.shumelahire.entity.RightToWorkStatus;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.DocumentDataRepository;
@@ -107,6 +108,7 @@ class PublicApplicationServiceTest {
         assertThat(saved.getSource()).isEqualTo("PUBLIC_APPLICATION");
         assertThat(saved.getIdPassportNumber()).isEqualTo("9001015009087");
         assertThat(saved.getCitizenshipStatus()).isEqualTo("South African or permanent resident");
+        assertThat(saved.getRightToWorkStatus()).isEqualTo(RightToWorkStatus.SOUTH_AFRICAN_CITIZEN);
         assertThat(saved.getRace()).isEqualTo("African");
         assertThat(saved.getNationality()).isEqualTo("South Africa");
         assertThat(saved.getHighestQualification()).isEqualTo("Bachelors Degree");
@@ -261,6 +263,64 @@ class PublicApplicationServiceTest {
     }
 
     @Test
+    void rightToWorkProofIsRequiredForEveryStatusOtherThanSouthAfricanCitizen() throws Exception {
+        request.setRightToWorkStatus("PERMANENT_RESIDENT");
+
+        assertThrows(IllegalArgumentException.class, () -> service.apply(request, cv));
+        verify(storageService, never()).store(any(), anyString());
+        verify(applicationService, never()).submitApplication(any());
+    }
+
+    @Test
+    void rightToWorkProofMustBeARecognisedDocument() throws Exception {
+        request.setRightToWorkStatus("WORK_PERMIT_VISA_HOLDER");
+        MockMultipartFile exe = new MockMultipartFile("rightToWorkProof", "visa.exe", "application/x-msdownload", new byte[]{1});
+
+        assertThrows(IllegalArgumentException.class, () -> service.apply(request, cv, List.of(), exe));
+        verify(storageService, never()).store(any(), anyString());
+    }
+
+    @Test
+    void rightToWorkProofSucceedsWhenAttachedForANonCitizenStatus() throws Exception {
+        when(applicantRepository.findByEmail("thandi@example.com")).thenReturn(Optional.empty());
+        when(storageService.store(any(), anyString())).thenReturn("key");
+        request.setRightToWorkStatus("NATURALIZED_SA_CITIZEN");
+        // The old yes/no pair can't tell a naturalised citizen apart from a foreign national —
+        // exactly the gap this register item exists to close — so it is left answering "No" here.
+        request.setSaCitizenOrPermanentResident("No");
+        request.setWorkPermit("No");
+        MockMultipartFile certificate = new MockMultipartFile(
+                "rightToWorkProof", "naturalisation-certificate.pdf", "application/pdf", "%PDF".getBytes());
+
+        service.apply(request, cv, List.of(), certificate);
+
+        verify(storageService).store(certificate, "right-to-work/applicant-new");
+        ArgumentCaptor<Document> documents = ArgumentCaptor.forClass(Document.class);
+        verify(documentRepository, times(2)).save(documents.capture());
+        assertThat(documents.getAllValues()).extracting(Document::getType)
+                .containsExactly(DocumentType.CV, DocumentType.RIGHT_TO_WORK_PROOF);
+        assertThat(documents.getAllValues().get(1).getApplicationId()).isEqualTo("application-1");
+
+        ArgumentCaptor<Applicant> applicant = ArgumentCaptor.forClass(Applicant.class);
+        verify(applicantRepository).save(applicant.capture());
+        assertThat(applicant.getValue().getRightToWorkStatus()).isEqualTo(RightToWorkStatus.NATURALIZED_SA_CITIZEN);
+        // The voluntary, reporting-only EE field must stay completely unaffected by this gate.
+        assertThat(applicant.getValue().getCitizenshipStatus()).isEqualTo("Foreign national");
+    }
+
+    @Test
+    void southAfricanCitizenNeedsNoRightToWorkProof() throws Exception {
+        when(applicantRepository.findByEmail("thandi@example.com")).thenReturn(Optional.empty());
+        when(storageService.store(cv, "cvs/applicant-new")).thenReturn("key");
+
+        service.apply(request, cv);
+
+        ArgumentCaptor<Document> documents = ArgumentCaptor.forClass(Document.class);
+        verify(documentRepository, times(1)).save(documents.capture());
+        assertThat(documents.getAllValues()).extracting(Document::getType).containsExactly(DocumentType.CV);
+    }
+
+    @Test
     void signedInApplicantsAnswersUpdateTheirOwnProfile() throws Exception {
         Applicant me = new Applicant();
         me.setId("applicant-7");
@@ -331,6 +391,16 @@ class PublicApplicationServiceTest {
         noDisabilityDetail.setDisability("Yes");
         assertThat(validator.validate(noDisabilityDetail)).extracting(v -> v.getMessage())
                 .contains("Please specify the nature of your disability");
+
+        PublicApplicationRequest noRightToWorkStatus = validRequest();
+        noRightToWorkStatus.setRightToWorkStatus("");
+        assertThat(validator.validate(noRightToWorkStatus)).extracting(v -> v.getMessage())
+                .contains("Tell us your citizenship / right-to-work status");
+
+        PublicApplicationRequest unrecognisedRightToWorkStatus = validRequest();
+        unrecognisedRightToWorkStatus.setRightToWorkStatus("SOMETHING_ELSE");
+        assertThat(validator.validate(unrecognisedRightToWorkStatus)).extracting(v -> v.getMessage())
+                .contains("Citizenship / right-to-work status is not a recognised value");
     }
 
     private static PublicApplicationRequest validRequest() {
@@ -341,6 +411,7 @@ class PublicApplicationServiceTest {
         r.setEmail("Thandi@Example.com");
         r.setMobilePhone("+27 82 000 0000");
         r.setSaCitizenOrPermanentResident("Yes");
+        r.setRightToWorkStatus("SOUTH_AFRICAN_CITIZEN");
         r.setIdPassportNumber("9001015009087");
         r.setEthnicity("African");
         r.setGender("Female");

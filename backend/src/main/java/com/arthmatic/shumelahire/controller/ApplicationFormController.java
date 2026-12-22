@@ -59,6 +59,8 @@ public class ApplicationFormController {
                                    @RequestPart(value = "cv", required = false) MultipartFile cv,
                                    @RequestPart(value = "qualifications", required = false)
                                    List<MultipartFile> qualifications,
+                                   @RequestPart(value = "rightToWorkProof", required = false)
+                                   MultipartFile rightToWorkProof,
                                    Authentication authentication) {
         String email = authenticatedEmail(authentication);
         if (email == null) {
@@ -76,7 +78,8 @@ public class ApplicationFormController {
                     .or(() -> applicantRepository.findByEmail(email))
                     .orElseThrow(() -> new IllegalArgumentException("Your applicant profile could not be found."));
             return PublicApplicationController.created(
-                    publicApplicationService.applyAsApplicant(applicant.getId(), request, cv, qualifications));
+                    publicApplicationService.applyAsApplicant(
+                            applicant.getId(), request, cv, qualifications, rightToWorkProof));
         } catch (DuplicateApplicationException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse(e.getMessage()));
         } catch (JobNotOpenException e) {

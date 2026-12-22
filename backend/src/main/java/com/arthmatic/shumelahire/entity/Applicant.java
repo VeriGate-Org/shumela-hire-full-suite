@@ -68,6 +68,10 @@ public class Applicant extends TenantAwareEntity {
 
     private String workPermitStatus;
 
+    /** Register #55 — mandatory, application-level, document-backed; a genuinely separate concept
+     *  from the voluntary EE {@link #citizenshipStatus} field above, which this must not touch. */
+    private RightToWorkStatus rightToWorkStatus;
+
     private String disabilityDetails;
 
     private String highestQualification;
@@ -222,6 +226,8 @@ public class Applicant extends TenantAwareEntity {
     public void setNationality(String nationality) { this.nationality = nationality; }
     public String getWorkPermitStatus() { return workPermitStatus; }
     public void setWorkPermitStatus(String workPermitStatus) { this.workPermitStatus = workPermitStatus; }
+    public RightToWorkStatus getRightToWorkStatus() { return rightToWorkStatus; }
+    public void setRightToWorkStatus(RightToWorkStatus rightToWorkStatus) { this.rightToWorkStatus = rightToWorkStatus; }
     public String getDisabilityDetails() { return disabilityDetails; }
     public void setDisabilityDetails(String disabilityDetails) { this.disabilityDetails = disabilityDetails; }
     public String getHighestQualification() { return highestQualification; }

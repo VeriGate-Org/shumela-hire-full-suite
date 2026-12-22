@@ -58,6 +58,7 @@ export interface FormState {
   homeNumber: string;
   saCitizenOrPermanentResident: string;
   workPermit: string;
+  rightToWorkStatus: string;
   idPassportNumber: string;
   ethnicity: string;
   gender: string;
@@ -83,6 +84,7 @@ const EMPTY: FormState = {
   homeNumber: '',
   saCitizenOrPermanentResident: '',
   workPermit: '',
+  rightToWorkStatus: '',
   idPassportNumber: '',
   ethnicity: '',
   gender: '',
@@ -108,13 +110,35 @@ export const I_AGREE = 'I agree';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE = /^[0-9 ()-]{6,20}$/;
 
-type ErrorKey = keyof FormState | 'cv' | 'qualifications';
+/**
+ * Register #55. The old saCitizenOrPermanentResident/workPermit yes/no pair above stops exactly
+ * where IDC's incident started: it cannot tell a naturalised citizen apart from a birthright one,
+ * and asks no document of anyone. This is a second, separate, mandatory question — not a
+ * replacement for the pair above, which keeps feeding the voluntary EE citizenshipStatus field
+ * unchanged.
+ */
+export const RIGHT_TO_WORK_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: 'SOUTH_AFRICAN_CITIZEN', label: 'South African citizen (by birth)' },
+  { value: 'NATURALIZED_SA_CITIZEN', label: 'South African citizen (naturalised)' },
+  { value: 'PERMANENT_RESIDENT', label: 'Permanent resident' },
+  { value: 'WORK_PERMIT_VISA_HOLDER', label: 'Work permit / visa holder' },
+  { value: 'ASYLUM_SEEKER', label: 'Asylum seeker' },
+  { value: 'FOREIGN_NATIONAL_OTHER', label: 'Foreign national (other)' },
+];
+const RIGHT_TO_WORK_VALUES = RIGHT_TO_WORK_OPTIONS.map(o => o.value);
+
+type ErrorKey = keyof FormState | 'cv' | 'qualifications' | 'rightToWorkProof';
 type Errors = Partial<Record<ErrorKey, string>>;
 
 const extensionOf = (file: File) => (file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : '');
 
 /** Client-side mirror of the server's rules, so problems show beside the field that has them. */
-export function validate(form: FormState, cv: File | null, qualifications: File[] = []): Errors {
+export function validate(
+  form: FormState,
+  cv: File | null,
+  qualifications: File[] = [],
+  rightToWorkProof: File | null = null,
+): Errors {
   const e: Errors = {};
   const need = (key: keyof FormState, message: string) => {
     if (!form[key].trim()) e[key] = message;
@@ -131,6 +155,16 @@ export function validate(form: FormState, cv: File | null, qualifications: File[
   if (form.homeNumber.trim() && !PHONE.test(form.homeNumber.trim())) e.homeNumber = 'Enter a valid phone number';
   need('saCitizenOrPermanentResident', 'Tell us whether you are a South African citizen or permanent resident');
   if (form.saCitizenOrPermanentResident === 'No') need('workPermit', 'Tell us whether you have a work permit or are eligible to work in South Africa');
+  need('rightToWorkStatus', 'Tell us your citizenship / right-to-work status');
+  if (form.rightToWorkStatus && form.rightToWorkStatus !== 'SOUTH_AFRICAN_CITIZEN') {
+    if (!rightToWorkProof) {
+      e.rightToWorkProof = 'A supporting document is required for your declared citizenship / right-to-work status';
+    } else if (!QUALIFICATION_EXTENSIONS.includes(extensionOf(rightToWorkProof))) {
+      e.rightToWorkProof = 'Upload a PDF, Word document or image (jpg, png)';
+    } else if (rightToWorkProof.size > MAX_CV_BYTES) {
+      e.rightToWorkProof = 'This file is larger than the 10 MB limit';
+    }
+  }
   need('idPassportNumber', 'ID / Passport number is required');
   need('ethnicity', 'Ethnicity is required');
   need('gender', 'Gender is required');
@@ -158,8 +192,8 @@ export function validate(form: FormState, cv: File | null, qualifications: File[
     if (wrongType) e.qualifications = `${wrongType.name}: upload a PDF, Word document or image (jpg, png)`;
     else if (tooBig) e.qualifications = `${tooBig.name} is larger than the 10 MB limit`;
   }
-  const total = (cv?.size ?? 0) + qualifications.reduce((sum, f) => sum + f.size, 0);
-  if (!e.cv && !e.qualifications && total > MAX_TOTAL_UPLOAD_BYTES) {
+  const total = (cv?.size ?? 0) + qualifications.reduce((sum, f) => sum + f.size, 0) + (rightToWorkProof?.size ?? 0);
+  if (!e.cv && !e.qualifications && !e.rightToWorkProof && total > MAX_TOTAL_UPLOAD_BYTES) {
     e.qualifications = 'Your CV and qualification documents together are larger than 14 MB';
   }
   return e;
@@ -186,6 +220,7 @@ export function toPayload(form: FormState, jobId: string, skills: string[] = [])
     homePhone: phone(form.homeCode, form.homeNumber),
     saCitizenOrPermanentResident: form.saCitizenOrPermanentResident,
     workPermit: form.saCitizenOrPermanentResident === 'No' ? form.workPermit : undefined,
+    rightToWorkStatus: form.rightToWorkStatus,
     idPassportNumber: form.idPassportNumber.trim(),
     ethnicity: form.ethnicity,
     gender: form.gender,
@@ -248,6 +283,7 @@ export function profileToForm(profile: Record<string, unknown> | null | undefine
     homeNumber: home.number,
     saCitizenOrPermanentResident: isSaOrPr ? 'Yes' : isForeign ? 'No' : '',
     workPermit: isForeign ? workPermit : '',
+    rightToWorkStatus: pick(profile.rightToWorkStatus, RIGHT_TO_WORK_VALUES),
     idPassportNumber: text(profile.idPassportNumber),
     ethnicity: pick(profile.race, ETHNICITY_OPTIONS),
     gender: pick(profile.gender, GENDER_OPTIONS),
@@ -417,9 +453,10 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo, signe
   );
   const [cv, setCv] = useState<File | null>(null);
   const [qualifications, setQualifications] = useState<File[]>([]);
+  const [rightToWorkProof, setRightToWorkProof] = useState<File | null>(null);
   const [skills, setSkills] = useState<string[]>([]);
   const [skillDraft, setSkillDraft] = useState('');
-  const [dragging, setDragging] = useState<'cv' | 'qualifications' | null>(null);
+  const [dragging, setDragging] = useState<'cv' | 'qualifications' | 'rightToWorkProof' | null>(null);
   // A field's error shows once the applicant has been to it, not while the form is still blank.
   const [touched, setTouched] = useState<Set<ErrorKey>>(new Set());
   const [serverError, setServerError] = useState<string | null>(null);
@@ -428,9 +465,13 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo, signe
   const [title, setTitle] = useState(jobTitle ?? '');
   const fileInput = useRef<HTMLInputElement>(null);
   const qualificationInput = useRef<HTMLInputElement>(null);
+  const rightToWorkProofInput = useRef<HTMLInputElement>(null);
   const errorSummary = useRef<HTMLDivElement>(null);
 
-  const errors = useMemo(() => validate(form, cv, qualifications), [form, cv, qualifications]);
+  const errors = useMemo(
+    () => validate(form, cv, qualifications, rightToWorkProof),
+    [form, cv, qualifications, rightToWorkProof],
+  );
   const shown: Errors = useMemo(() => {
     const visible: Errors = {};
     for (const key of Object.keys(errors) as ErrorKey[]) {
@@ -478,6 +519,12 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo, signe
     touch('cv')();
   };
 
+  const pickRightToWorkProof = (file: File | null | undefined) => {
+    if (!file) return;
+    setRightToWorkProof(file);
+    touch('rightToWorkProof')();
+  };
+
   const addQualifications = (files: FileList | null | undefined) => {
     if (!files || files.length === 0) return;
     const incoming = Array.from(files);
@@ -518,6 +565,7 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo, signe
     body.append('application', new Blob([JSON.stringify(toPayload(form, jobId, skills))], { type: 'application/json' }));
     body.append('cv', cv as File);
     for (const file of qualifications) body.append('qualifications', file);
+    if (rightToWorkProof) body.append('rightToWorkProof', rightToWorkProof);
 
     setSubmitting(true);
     try {
@@ -715,6 +763,80 @@ export default function PublicApplicationForm({ jobId, jobTitle, returnTo, signe
               <SelectInput id="workPermit" required options={YES_NO}
                 label="Do you have a work permit or are you eligible to work in South Africa?"
                 value={form.workPermit} onChange={choose('workPermit')} onBlur={touch('workPermit')} error={shown.workPermit} />
+            )}
+            <div>
+              <Label htmlFor="rightToWorkStatus" required>
+                Which of the following best describes your citizenship / right to work in South Africa?
+              </Label>
+              <select
+                id="rightToWorkStatus"
+                name="rightToWorkStatus"
+                value={form.rightToWorkStatus}
+                onChange={e => choose('rightToWorkStatus')(e.target.value)}
+                onBlur={touch('rightToWorkStatus')}
+                aria-invalid={Boolean(shown.rightToWorkStatus)}
+                aria-describedby={shown.rightToWorkStatus ? 'rightToWorkStatus-error' : undefined}
+                className={controlClass(shown.rightToWorkStatus)}
+              >
+                <option value="">--Please Select--</option>
+                {RIGHT_TO_WORK_OPTIONS.map(option => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
+              <FieldError id="rightToWorkStatus-error" message={shown.rightToWorkStatus} />
+            </div>
+            {form.rightToWorkStatus && form.rightToWorkStatus !== 'SOUTH_AFRICAN_CITIZEN' && (
+              <div>
+                <Label htmlFor="right-to-work-proof-upload" required>
+                  Proof of permanent residency, work permit/visa, naturalisation, or asylum status
+                </Label>
+                <div
+                  onDragOver={e => { e.preventDefault(); setDragging('rightToWorkProof'); }}
+                  onDragLeave={() => setDragging(null)}
+                  onDrop={e => { e.preventDefault(); setDragging(null); pickRightToWorkProof(e.dataTransfer.files?.[0]); }}
+                  className={`flex flex-col items-center justify-center gap-2 rounded-[2px] border border-dashed px-4 py-6 text-sm ${
+                    shown.rightToWorkProof ? 'border-[#D63050]' : dragging === 'rightToWorkProof' ? 'border-[#05527E] bg-[#05527E]/5' : 'border-[#94A3B8]'
+                  }`}
+                >
+                  {rightToWorkProof ? (
+                    <div className="flex items-center gap-3 text-[#0F172A]">
+                      <DocumentTextIcon className="h-5 w-5 text-[#05527E]" aria-hidden="true" />
+                      <span className="font-medium">{rightToWorkProof.name}</span>
+                      <span className="text-xs text-[#64748B]">({Math.max(1, Math.round(rightToWorkProof.size / 1024))} KB)</span>
+                      <button
+                        type="button"
+                        onClick={() => { setRightToWorkProof(null); touch('rightToWorkProof')(); if (rightToWorkProofInput.current) rightToWorkProofInput.current.value = ''; }}
+                        className="rounded p-1 text-[#64748B] hover:text-[#B91C1C]"
+                        aria-label="Remove right-to-work document"
+                      >
+                        <XMarkIcon className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => rightToWorkProofInput.current?.click()}
+                      className="inline-flex items-center gap-2 font-medium text-[#05527E] hover:underline"
+                    >
+                      <ArrowUpTrayIcon className="h-4 w-4" aria-hidden="true" />
+                      Upload file <span className="font-normal text-[#64748B]">or drop a file here</span>
+                    </button>
+                  )}
+                  <input
+                    ref={rightToWorkProofInput}
+                    id="right-to-work-proof-upload"
+                    type="file"
+                    className="sr-only"
+                    accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                    aria-describedby="right-to-work-proof-help"
+                    onChange={e => pickRightToWorkProof(e.target.files?.[0])}
+                  />
+                </div>
+                <p id="right-to-work-proof-help" className="mt-2 text-xs text-[#64748B]">
+                  Accepted file formats: pdf, doc, docx, jpg, png. Maximum file size: 10 MB.
+                </p>
+                <FieldError id="rightToWorkProof-error" message={shown.rightToWorkProof} />
+              </div>
             )}
             <TextInput id="idPassportNumber" label="ID / Passport number" required value={form.idPassportNumber}
               onChange={set('idPassportNumber')} onBlur={touch('idPassportNumber')} error={shown.idPassportNumber} maxLength={30} />

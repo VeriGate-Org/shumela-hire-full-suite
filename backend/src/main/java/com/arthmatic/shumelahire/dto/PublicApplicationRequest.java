@@ -54,6 +54,19 @@ public class PublicApplicationRequest {
     @Pattern(regexp = "^$|Yes|No", message = "Work permit answer must be Yes or No")
     private String workPermit;
 
+    /**
+     * A {@code RightToWorkStatus} enum name — register #55. Separate from, and more specific than,
+     * {@link #saCitizenOrPermanentResident}/{@link #workPermit} above: those feed the voluntary EE
+     * {@code citizenshipStatus} field and stop at a yes/no, which is exactly why a naturalised
+     * citizen could never be told apart from a birthright one. Mandatory, and — for every value
+     * other than {@code SOUTH_AFRICAN_CITIZEN} — paired with a required supporting document.
+     */
+    @NotBlank(message = "Tell us your citizenship / right-to-work status")
+    @Pattern(
+            regexp = "SOUTH_AFRICAN_CITIZEN|NATURALIZED_SA_CITIZEN|PERMANENT_RESIDENT|WORK_PERMIT_VISA_HOLDER|ASYLUM_SEEKER|FOREIGN_NATIONAL_OTHER",
+            message = "Citizenship / right-to-work status is not a recognised value")
+    private String rightToWorkStatus;
+
     @NotBlank(message = "ID / Passport number is required")
     @Size(max = 30, message = "ID / Passport number must not exceed 30 characters")
     private String idPassportNumber;
@@ -142,6 +155,8 @@ public class PublicApplicationRequest {
     public void setSaCitizenOrPermanentResident(String v) { this.saCitizenOrPermanentResident = v; }
     public String getWorkPermit() { return workPermit; }
     public void setWorkPermit(String workPermit) { this.workPermit = workPermit; }
+    public String getRightToWorkStatus() { return rightToWorkStatus; }
+    public void setRightToWorkStatus(String rightToWorkStatus) { this.rightToWorkStatus = rightToWorkStatus; }
     public String getIdPassportNumber() { return idPassportNumber; }
     public void setIdPassportNumber(String idPassportNumber) { this.idPassportNumber = idPassportNumber; }
     public String getEthnicity() { return ethnicity; }

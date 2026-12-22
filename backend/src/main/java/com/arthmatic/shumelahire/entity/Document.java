@@ -159,7 +159,11 @@ public class Document extends TenantAwareEntity {
     public boolean isQualification() {
         return type == DocumentType.QUALIFICATION;
     }
-    
+
+    public boolean isRightToWorkProof() {
+        return type == DocumentType.RIGHT_TO_WORK_PROOF;
+    }
+
     @Override
     public String toString() {
         return "Document{" +

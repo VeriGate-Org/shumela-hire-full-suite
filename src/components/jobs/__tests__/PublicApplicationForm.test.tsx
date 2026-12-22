@@ -30,6 +30,10 @@ async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Email address'), 'thandi@example.com');
   await user.type(screen.getByLabelText('Phone (Mobile)'), '082 000 0000');
   await user.selectOptions(screen.getByLabelText(/South African citizen/), 'Yes');
+  await user.selectOptions(
+    screen.getByLabelText(/best describes your citizenship/),
+    'South African citizen (by birth)',
+  );
   await user.type(screen.getByLabelText('ID / Passport number'), '9001015009087');
   await user.selectOptions(screen.getByLabelText('Ethnicity'), 'African');
   await user.selectOptions(screen.getByLabelText('Gender'), 'Female');
@@ -102,7 +106,7 @@ describe('PublicApplicationForm', () => {
 
     const submit = screen.getByRole('button', { name: 'Submit' });
     expect(submit).toBeDisabled();
-    expect(screen.getByText(/Complete 15 more required fields/)).toBeInTheDocument();
+    expect(screen.getByText(/Complete 16 more required fields/)).toBeInTheDocument();
 
     await fillValidForm(user);
     expect(submit).toBeEnabled();
@@ -286,9 +290,11 @@ describe('PublicApplicationForm for a signed-in applicant', () => {
     expect(screen.getByLabelText('Phone (Mobile)')).toHaveValue('82 000 0000');
     expect(screen.getByLabelText('Email address')).toHaveAttribute('readonly');
     expect(screen.getByLabelText('Nationality')).toHaveValue('South Africa');
-    // Still missing: how they heard of the role, the CV, and the privacy consent.
+    // Still missing: citizenship/right-to-work status, how they heard of the role, the CV, and
+    // the privacy consent. The profile fixture has no rightToWorkStatus on file, which is itself
+    // the gap register #55 exists to close for existing profiles.
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
-    expect(screen.getByText(/Complete 3 more required fields/)).toBeInTheDocument();
+    expect(screen.getByText(/Complete 4 more required fields/)).toBeInTheDocument();
   });
 
   it('posts to the signed-in endpoint and shows the reference number', async () => {
@@ -300,6 +306,10 @@ describe('PublicApplicationForm for a signed-in applicant', () => {
     });
     renderSignedIn();
 
+    await user.selectOptions(
+      screen.getByLabelText(/best describes your citizenship/),
+      'South African citizen (by birth)',
+    );
     await user.selectOptions(screen.getByLabelText('How did you hear about us?'), 'LinkedIn');
     await user.upload(screen.getByLabelText('Attached CV'), new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' }));
     await user.selectOptions(screen.getByLabelText(/you confirm that you have read/), I_AGREE);
@@ -334,12 +344,20 @@ describe('profileToForm', () => {
     expect(profileToForm({ gender: 'F', race: 'Unknown' })).toMatchObject({ gender: '', ethnicity: '' });
     expect(profileToForm(null)).toEqual({});
   });
+
+  it('carries rightToWorkStatus forward as-is, leaving it blank for an older profile that never set it', () => {
+    expect(profileToForm({ rightToWorkStatus: 'NATURALIZED_SA_CITIZEN' }))
+      .toMatchObject({ rightToWorkStatus: 'NATURALIZED_SA_CITIZEN' });
+    expect(profileToForm({ citizenshipStatus: 'South African or permanent resident' }))
+      .toMatchObject({ rightToWorkStatus: '' });
+  });
 });
 
 describe('validate / toPayload', () => {
   const base = {
     firstName: 'A', lastName: 'B', email: 'a@b.co', alternativeEmail: '', mobileCode: '+27', mobileNumber: '0820000000',
-    homeCode: '+27', homeNumber: '', saCitizenOrPermanentResident: 'No', workPermit: 'Yes', idPassportNumber: 'P123',
+    homeCode: '+27', homeNumber: '', saCitizenOrPermanentResident: 'No', workPermit: 'Yes',
+    rightToWorkStatus: 'SOUTH_AFRICAN_CITIZEN', idPassportNumber: 'P123',
     ethnicity: 'Foreign National', gender: 'Male', disability: 'No', disabilityDetails: 'ignored', nationality: 'Kenya',
     highestQualification: 'Doctorate', qualificationName: '', currentJobTitle: '', yearsInCurrentRole: '10+ years',
     referralSource: 'Other', privacyConsent: I_AGREE,
@@ -367,6 +385,36 @@ describe('validate / toPayload', () => {
     expect(validate(base, cv, [big, big2]).qualifications).toBe(
       'Your CV and qualification documents together are larger than 14 MB',
     );
+  });
+
+  it('requires a document for every citizenship / right-to-work status other than SOUTH_AFRICAN_CITIZEN', () => {
+    const cv = new File(['x'], 'cv.pdf');
+    const nonCitizen = { ...base, rightToWorkStatus: 'PERMANENT_RESIDENT' };
+    expect(validate(nonCitizen, cv, []).rightToWorkProof).toBe(
+      'A supporting document is required for your declared citizenship / right-to-work status',
+    );
+
+    const proof = new File(['x'], 'permit.pdf');
+    expect(validate(nonCitizen, cv, [], proof)).toEqual({});
+
+    const wrongType = new File(['x'], 'permit.exe');
+    expect(validate(nonCitizen, cv, [], wrongType).rightToWorkProof).toBe(
+      'Upload a PDF, Word document or image (jpg, png)',
+    );
+
+    const big = new File(['x'], 'permit.pdf');
+    Object.defineProperty(big, 'size', { value: 11 * 1024 * 1024 });
+    expect(validate(nonCitizen, cv, [], big).rightToWorkProof).toBe('This file is larger than the 10 MB limit');
+  });
+
+  it('needs no right-to-work document for SOUTH_AFRICAN_CITIZEN', () => {
+    const cv = new File(['x'], 'cv.pdf');
+    expect(validate({ ...base, rightToWorkStatus: 'SOUTH_AFRICAN_CITIZEN' }, cv, [])).toEqual({});
+  });
+
+  it('includes rightToWorkStatus in the payload', () => {
+    expect(toPayload(base, 'job-1').rightToWorkStatus).toBe('SOUTH_AFRICAN_CITIZEN');
+    expect(toPayload({ ...base, rightToWorkStatus: 'ASYLUM_SEEKER' }, 'job-1').rightToWorkStatus).toBe('ASYLUM_SEEKER');
   });
 
   it('drops answers to questions that were not asked', () => {
