@@ -22,7 +22,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/feed")
 @FeatureGate("SOCIAL_FEED")
-@PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER','EMPLOYEE')")
+@PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER')")
 public class FeedController {
 
     private static final Logger logger = LoggerFactory.getLogger(FeedController.class);

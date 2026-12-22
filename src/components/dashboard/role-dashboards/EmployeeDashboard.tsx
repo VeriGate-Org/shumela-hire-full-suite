@@ -92,11 +92,9 @@ function formatRelativeDate(dateString: string): string {
   }
 }
 
-// Employees get the same job-search dashboard shape as Applicants — Browse
-// Jobs, My Applications, Interview Schedule, and My Offers are now real
-// self-service functionality for Employees too (see rolePermissions.EMPLOYEE
-// and ApplicantService.resolveOrCreateApplicantIdForEmployee on the backend),
-// plus a Quick Action for Internal Jobs specifically.
+// Employees view and apply for internal jobs. My Applications, Interview
+// Schedule and My Offers are the Applicant screens, reused (see rolePermissions.EMPLOYEE
+// and ApplicantService.resolveOrCreateApplicantIdForEmployee on the backend).
 export default function EmployeeDashboard({ selectedTimeframe: _selectedTimeframe, onTimeframeChange: _onTimeframeChange, actions }: EmployeeDashboardProps) {
   const router = useRouter();
   const { user } = useAuth();
@@ -279,7 +277,7 @@ export default function EmployeeDashboard({ selectedTimeframe: _selectedTimefram
             <DashboardWidget
               id="application-status"
               title="My Applications Status"
-              subtitle="Track the progress of your internal or external applications"
+              subtitle="Track the progress of your internal applications"
               refreshable={true}
               size="large"
             >
@@ -307,7 +305,7 @@ export default function EmployeeDashboard({ selectedTimeframe: _selectedTimefram
             >
               <div className="space-y-4">
                 {recentApplications.length === 0 ? (
-                  <p className="text-muted-foreground text-sm">No applications yet. Browse internal or external jobs to get started.</p>
+                  <p className="text-muted-foreground text-sm">No applications yet. Browse internal jobs to get started.</p>
                 ) : (
                   recentApplications.map((application) => (
                     <div key={application.id} className="flex items-center justify-between p-4 border border-border rounded-control hover:bg-muted">
@@ -377,7 +375,6 @@ export default function EmployeeDashboard({ selectedTimeframe: _selectedTimefram
               <div className="grid grid-cols-1 gap-2">
                 {[
                   { label: 'Internal Jobs', color: 'bg-gold-500 text-violet-950', href: '/internal/jobs' },
-                  { label: 'Browse Jobs', color: 'bg-primary text-white', href: '/candidate/jobs' },
                   { label: 'My Applications', color: 'bg-green-600 text-white', href: '/candidate/applications' },
                   { label: 'Update Profile', color: 'bg-orange-600 text-white', href: '/candidate/profile' },
                 ].map((action) => (

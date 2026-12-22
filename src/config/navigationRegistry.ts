@@ -284,15 +284,15 @@ export const SECTION_ICONS: Record<NavSection, ComponentType<any>> = {
 export const SINGLE_LINK_SECTIONS = new Set<NavSection>(['overview', 'workflow']);
 
 // Applicants and Employees share the same simplified nav: just Personal
-// (browsing jobs, tracking applications, profile/interviews/offers, and for
-// Employees an added Internal Jobs entry — see 'employee-internal-jobs'
+// (tracking applications, profile/interviews/offers, plus Browse Jobs for
+// Applicants and Internal Jobs for Employees — see 'employee-internal-jobs'
 // above) plus System. Recruitment, HR, Communication, and Candidate Portal
 // are recruiter-facing sections that would otherwise leak through because
 // some of their items only require broad permissions (e.g. view_own_profile,
 // view_internal_jobs) that both roles also hold.
 const ROLE_HIDDEN_SECTIONS: Partial<Record<UserRole, NavSection[]>> = {
   APPLICANT: ['recruitment', 'hr_core', 'communication', 'candidate_portal'],
-  EMPLOYEE: ['recruitment', 'hr_core', 'communication', 'candidate_portal'],
+  EMPLOYEE: ['recruitment', 'hr_core', 'engagement', 'communication', 'candidate_portal'],
 };
 
 export function getHiddenSectionsForRole(role?: UserRole): NavSection[] {

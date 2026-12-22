@@ -113,7 +113,7 @@ public class AiInsightsController {
     }
 
     @PostMapping("/skill-gap/analyze")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'LINE_MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'LINE_MANAGER')")
     public ResponseEntity<?> analyzeSkillGaps(
             @RequestBody SkillGapAiDto.SkillGapAiRequest request,
             Authentication authentication) {
@@ -151,7 +151,7 @@ public class AiInsightsController {
     }
 
     @PostMapping("/performance/suggest-goals")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'LINE_MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'LINE_MANAGER')")
     public ResponseEntity<?> suggestGoals(
             @RequestBody PerformanceReviewAiDto.GoalSuggestionRequest request,
             Authentication authentication) {
@@ -165,7 +165,7 @@ public class AiInsightsController {
     // --- Training Learning Path AI ---
 
     @PostMapping("/training/learning-path")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'LINE_MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'LINE_MANAGER')")
     public ResponseEntity<?> generateLearningPath(
             @RequestBody TrainingPathAiDto.LearningPathRequest request,
             Authentication authentication) {

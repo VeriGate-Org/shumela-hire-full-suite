@@ -69,8 +69,7 @@ public class PermissionService {
         Map.entry(User.Role.HR_ADMINISTRATOR, List.of("dash_view", "recruit_view", "app_view", "cand_view",
                 "int_view", "int_manage")),
         Map.entry(User.Role.INTERVIEWER, List.of("int_view", "int_manage", "cand_view")),
-        Map.entry(User.Role.EMPLOYEE, List.of("dash_view", "train_view",
-                "leave_view", "attendance_view", "perf_view", "docs_manage")),
+        Map.entry(User.Role.EMPLOYEE, List.of("dash_view")),
         Map.entry(User.Role.APPLICANT, List.of())
     );
 

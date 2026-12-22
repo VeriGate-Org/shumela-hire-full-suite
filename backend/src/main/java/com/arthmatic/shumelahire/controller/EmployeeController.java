@@ -25,7 +25,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/employees")
-@PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'LINE_MANAGER', 'EXECUTIVE', 'EMPLOYEE')")
+@PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'LINE_MANAGER', 'EXECUTIVE')")
 public class EmployeeController {
 
     private static final Logger logger = LoggerFactory.getLogger(EmployeeController.class);
@@ -79,7 +79,10 @@ public class EmployeeController {
         }
     }
 
+    /** Staff, or the person themselves: an internal application shows the applicant their own details. */
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'LINE_MANAGER', 'EXECUTIVE')"
+            + " or @employeeAccess.isSelf(authentication, #id)")
     public ResponseEntity<?> getEmployee(@PathVariable String id) {
         try {
             EmployeeResponse response = employeeService.getEmployee(id);
@@ -218,7 +221,7 @@ public class EmployeeController {
     // ==================== Documents ====================
 
     @PostMapping(value = "/{id}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<?> uploadDocument(
             @PathVariable String id,
             @RequestParam EmployeeDocumentType type,
@@ -267,7 +270,7 @@ public class EmployeeController {
     }
 
     @GetMapping("/{employeeId}/documents/{documentId}/download")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<?> downloadDocument(@PathVariable String employeeId, @PathVariable String documentId) {
         try {
             String downloadUrl = documentService.getDocumentDownloadUrl(employeeId, documentId, employeeId);
@@ -312,7 +315,7 @@ public class EmployeeController {
     // ==================== Bulk Document Operations ====================
 
     @PostMapping(value = "/{id}/documents/bulk-upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<?> bulkUploadDocuments(
             @PathVariable String id,
             @RequestParam EmployeeDocumentType type,
@@ -339,7 +342,7 @@ public class EmployeeController {
     }
 
     @PostMapping("/{id}/documents/bulk-download")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<?> bulkDownloadDocuments(
             @PathVariable String id,
             @RequestBody List<String> documentIds) {

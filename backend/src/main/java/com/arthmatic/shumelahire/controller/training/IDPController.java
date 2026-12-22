@@ -21,7 +21,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/training/idps")
 @FeatureGate("TRAINING_MANAGEMENT")
-@PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER','EMPLOYEE')")
+@PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER')")
 public class IDPController {
 
     private static final Logger logger = LoggerFactory.getLogger(IDPController.class);

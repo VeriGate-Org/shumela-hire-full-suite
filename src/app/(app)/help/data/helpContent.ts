@@ -132,7 +132,7 @@ export const gettingStartedByRole: GettingStartedGuide[] = [
     roles: ['EMPLOYEE'],
     steps: [
       { step: 1, title: 'Browse Internal Jobs', description: 'Internal Jobs lists open positions available for internal transfer or promotion within the organisation.', href: '/internal/jobs' },
-      { step: 2, title: 'Complete Training', description: 'The Training section provides onboarding modules and upskilling resources assigned to your role.', href: '/training' },
+      { step: 2, title: 'Track Your Applications', description: 'My Applications shows where each application has got to, and lets you withdraw one.', href: '/candidate/applications' },
       { step: 3, title: 'Update Your Profile', description: 'Keep your profile current with your latest skills, certifications, and contact details.', href: '/candidate/profile' },
     ],
   },

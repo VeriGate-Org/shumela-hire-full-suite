@@ -22,7 +22,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/attendance")
 @FeatureGate("TIME_ATTENDANCE")
-@PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER','EMPLOYEE')")
+@PreAuthorize("hasAnyRole('ADMIN','HR_MANAGER','LINE_MANAGER')")
 public class AttendanceController {
 
     @Autowired
