@@ -2,8 +2,10 @@ package com.arthmatic.shumelahire.service;
 
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.Interview;
+import com.arthmatic.shumelahire.entity.InterviewFeedback;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
+import com.arthmatic.shumelahire.repository.InterviewFeedbackDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -26,6 +28,9 @@ public class ReportingService {
 
     @Autowired
     private InterviewDataRepository interviewRepository;
+
+    @Autowired
+    private InterviewFeedbackDataRepository interviewFeedbackRepository;
 
     @Autowired
     private ApplicantDataRepository applicantRepository;
@@ -82,6 +87,14 @@ public class ReportingService {
         List<Interview> interviews = interviewRepository.findByScheduledAtBetween(startDate, endDate);
 
         for (Interview interview : interviews) {
+            // Interview.technicalScore/communicationScore/culturalFitScore are never populated by
+            // any live code path — submitFeedback only ever sets these on the per-panelist
+            // InterviewFeedback row, not on Interview itself. These columns were permanently blank
+            // for every interview this report has ever generated; averaged from the real,
+            // populated per-panelist data instead.
+            Double avgTechnical = averageFeedbackScore(interview.getId(), InterviewFeedback::getTechnicalSkills);
+            Double avgCommunication = averageFeedbackScore(interview.getId(), InterviewFeedback::getCommunicationSkills);
+            Double avgCultural = averageFeedbackScore(interview.getId(), InterviewFeedback::getCulturalFit);
             csv.append(String.format("\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\"\n",
                 interview.getId(),
                 interview.getApplication().getApplicant().getFullName(),
@@ -91,9 +104,9 @@ public class ReportingService {
                 interview.getScheduledDate().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
                 interview.getInterviewerName(),
                 interview.getRating() != null ? interview.getRating() : "",
-                interview.getTechnicalScore() != null ? interview.getTechnicalScore() : "",
-                interview.getCommunicationScore() != null ? interview.getCommunicationScore() : "",
-                interview.getCulturalFitScore() != null ? interview.getCulturalFitScore() : "",
+                avgTechnical != null ? avgTechnical : "",
+                avgCommunication != null ? avgCommunication : "",
+                avgCultural != null ? avgCultural : "",
                 interview.getRecommendation(),
                 interview.getFeedback() != null ? interview.getFeedback().replace("\"", "\"\"") : ""
             ));
@@ -587,5 +600,18 @@ public class ReportingService {
         ));
         
         return reportTypes;
+    }
+
+    /** Averages one numeric field of {@code InterviewFeedback} across every panelist who has
+     *  submitted feedback for this interview, excluding any row that never answered it (never
+     *  defaulting a missing value to zero, same discipline {@code ScoreCard} uses). {@code null}
+     *  when no panelist has submitted feedback yet, or none of them answered this field. */
+    private Double averageFeedbackScore(String interviewId, java.util.function.Function<InterviewFeedback, Integer> field) {
+        List<Integer> values = interviewFeedbackRepository.findByInterviewIdOrderBySubmittedAtDesc(interviewId).stream()
+                .map(field)
+                .filter(Objects::nonNull)
+                .toList();
+        if (values.isEmpty()) return null;
+        return values.stream().mapToInt(Integer::intValue).average().orElse(0);
     }
 }
