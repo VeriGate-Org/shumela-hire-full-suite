@@ -87,6 +87,7 @@ public class DynamoReportExportJobRepository extends DynamoRepository<ReportExpo
         }
         entity.setFileUrl(item.getFileUrl());
         entity.setFileSize(item.getFileSize());
+        entity.setFileContent(item.getFileContent());
         entity.setParameters(item.getParameters());
         // requestedBy is a ManyToOne relationship — store only the FK in DynamoDB
         if (item.getRequestedById() != null) {
@@ -140,6 +141,7 @@ public class DynamoReportExportJobRepository extends DynamoRepository<ReportExpo
         }
         item.setFileUrl(entity.getFileUrl());
         item.setFileSize(entity.getFileSize());
+        item.setFileContent(entity.getFileContent());
         item.setParameters(entity.getParameters());
         if (entity.getRequestedBy() != null && entity.getRequestedBy().getId() != null) {
             item.setRequestedById(entity.getRequestedBy().getId());

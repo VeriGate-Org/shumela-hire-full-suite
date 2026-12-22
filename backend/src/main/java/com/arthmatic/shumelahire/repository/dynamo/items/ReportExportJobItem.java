@@ -41,6 +41,7 @@ public class ReportExportJobItem {
     private String status;
     private String fileUrl;
     private Long fileSize;
+    private String fileContent;
     private String parameters;
     private String requestedById;
     private String errorMessage;
@@ -117,6 +118,9 @@ public class ReportExportJobItem {
 
     public Long getFileSize() { return fileSize; }
     public void setFileSize(Long fileSize) { this.fileSize = fileSize; }
+
+    public String getFileContent() { return fileContent; }
+    public void setFileContent(String fileContent) { this.fileContent = fileContent; }
 
     public String getParameters() { return parameters; }
     public void setParameters(String parameters) { this.parameters = parameters; }

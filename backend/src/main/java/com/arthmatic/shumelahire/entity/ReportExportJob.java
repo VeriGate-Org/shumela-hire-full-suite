@@ -19,6 +19,10 @@ public class ReportExportJob extends TenantAwareEntity {
 
     private Long fileSize;
 
+    /** The generated report body (CSV today). Not exposed on the API response DTO — served only
+     *  through the dedicated download endpoint, so a jobs-list call never has to carry it. */
+    private String fileContent;
+
     private String parameters;
 
     private Employee requestedBy;
@@ -47,6 +51,9 @@ public class ReportExportJob extends TenantAwareEntity {
 
     public Long getFileSize() { return fileSize; }
     public void setFileSize(Long fileSize) { this.fileSize = fileSize; }
+
+    public String getFileContent() { return fileContent; }
+    public void setFileContent(String fileContent) { this.fileContent = fileContent; }
 
     public String getParameters() { return parameters; }
     public void setParameters(String parameters) { this.parameters = parameters; }

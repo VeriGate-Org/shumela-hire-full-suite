@@ -5,6 +5,7 @@ import IdentityBand from '@/components/record/IdentityBand';
 import DecisionBar from '@/components/record/DecisionBar';
 import PageWrapper from '@/components/PageWrapper';
 import { FeatureGate } from '@/components/FeatureGate';
+import { useAuth } from '@/contexts/AuthContext';
 import { reportExportService, ReportExportJob } from '@/services/reportExportService';
 import {
   DocumentArrowDownIcon,
@@ -15,6 +16,9 @@ import {
   CogIcon,
 } from '@heroicons/react/24/outline';
 
+// Payroll Summary is deliberately absent — ShumelaHire has no payroll-run entity (gross pay,
+// deductions, net pay) anywhere; SAP/Sage are transmission targets, not a system of record for
+// pay figures. See StandardReportType.java. Register #64.
 const REPORT_TYPES = [
   { value: 'EMPLOYEE_ROSTER', label: 'Employee Roster', description: 'Complete list of all active employees' },
   { value: 'HEADCOUNT', label: 'Headcount Report', description: 'Headcount by department, division, and location' },
@@ -25,12 +29,10 @@ const REPORT_TYPES = [
   { value: 'RECRUITMENT_PIPELINE', label: 'Recruitment Pipeline', description: 'Active recruitment pipeline status' },
   { value: 'DIVERSITY', label: 'Diversity Report', description: 'Workforce diversity and EE statistics' },
   { value: 'ATTENDANCE', label: 'Attendance Report', description: 'Employee attendance and time tracking' },
-  { value: 'PAYROLL_SUMMARY', label: 'Payroll Summary', description: 'Monthly payroll summary report' },
 ];
 
+// PDF and Excel aren't generated yet — only offer the format that's actually real (register #64).
 const FORMAT_OPTIONS = [
-  { value: 'PDF', label: 'PDF', icon: '📄' },
-  { value: 'EXCEL', label: 'Excel', icon: '📊' },
   { value: 'CSV', label: 'CSV', icon: '📋' },
 ];
 
@@ -39,7 +41,7 @@ export default function ReportExportPage() {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [selectedReport, setSelectedReport] = useState('');
-  const [selectedFormat, setSelectedFormat] = useState('PDF');
+  const [selectedFormat, setSelectedFormat] = useState('CSV');
 
   // Counted from the jobs themselves rather than tracked alongside them, so the band cannot
   // disagree with the list underneath it.
@@ -47,12 +49,14 @@ export default function ReportExportPage() {
   const ready = jobs.filter((j) => j.status === 'COMPLETED').length;
   const failed = jobs.filter((j) => j.status === 'FAILED').length;
 
-  // TODO: Get from auth context
-  const employeeId = 1;
+  const { user } = useAuth();
+  const employeeId = user?.employeeId;
 
   useEffect(() => {
-    loadJobs();
-  }, []);
+    if (employeeId) {
+      loadJobs();
+    }
+  }, [employeeId]);
 
   const loadJobs = async () => {
     setLoading(true);
@@ -64,6 +68,10 @@ export default function ReportExportPage() {
   const handleExport = async () => {
     if (!selectedReport) {
       alert('Please select a report type');
+      return;
+    }
+    if (!employeeId) {
+      alert('Could not identify your employee record — please re-sign in and try again.');
       return;
     }
     setExporting(true);
@@ -78,6 +86,15 @@ export default function ReportExportPage() {
       alert(err.message || 'Failed to export report');
     } finally {
       setExporting(false);
+    }
+  };
+
+  const handleDownload = async (job: ReportExportJob) => {
+    try {
+      const label = REPORT_TYPES.find((r) => r.value === job.reportType)?.label || job.reportType;
+      await reportExportService.downloadJob(job.id, `${label.replace(/\s+/g, '-').toLowerCase()}.csv`);
+    } catch (err: any) {
+      alert(err.message || 'Failed to download report');
     }
   };
 
@@ -252,10 +269,12 @@ export default function ReportExportPage() {
                         </td>
                         <td className="px-4 py-3 text-sm text-right">
                           {job.status === 'COMPLETED' && job.fileUrl && (
-                            <a href={job.fileUrl} download
+                            <button
+                              type="button"
+                              onClick={() => handleDownload(job)}
                               className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 text-xs font-medium">
                               <DocumentArrowDownIcon className="w-4 h-4" /> Download
-                            </a>
+                            </button>
                           )}
                           {job.status === 'FAILED' && job.errorMessage && (
                             <span className="text-xs text-red-500" title={job.errorMessage}>Error</span>
