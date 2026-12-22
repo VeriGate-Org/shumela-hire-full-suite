@@ -26,7 +26,7 @@ export default function ClientPage() {
     return segments.length >= 2 ? segments[1] : '';
   }, [pathname]);
 
-  const [state, setState] = useState<'loading' | 'invalid' | 'ready' | 'submitted'>('loading');
+  const [state, setState] = useState<'loading' | 'invalid' | 'error' | 'ready' | 'submitted'>('loading');
   const [data, setData] = useState<{
     candidateName: string;
     jobTitle: string;
@@ -49,7 +49,10 @@ export default function ClientPage() {
         }
       })
       .catch(() => {
-        if (!cancelled) setState('invalid');
+        // A thrown error means the request failed for some other reason (backend error,
+        // network issue) — distinct from a confirmed not-found/expired/used token, which
+        // getByToken reports by resolving to null rather than throwing.
+        if (!cancelled) setState('error');
       });
     return () => {
       cancelled = true;
@@ -57,12 +60,16 @@ export default function ClientPage() {
   }, [token]);
 
   const handleSubmit = async (answers: string[]) => {
-    const ok = await referenceCheckService.submitByToken(token, answers);
-    if (!ok) {
-      setState('invalid');
-      return;
+    try {
+      const ok = await referenceCheckService.submitByToken(token, answers);
+      if (!ok) {
+        setState('invalid');
+        return;
+      }
+      setState('submitted');
+    } catch {
+      setState('error');
     }
-    setState('submitted');
   };
 
   return (
@@ -85,6 +92,16 @@ export default function ClientPage() {
             <p className="mt-2 text-sm text-gray-600">
               It may have already been used, or it has expired. If you believe this is a mistake,
               please contact the person who sent you this request.
+            </p>
+          </div>
+        )}
+
+        {state === 'error' && (
+          <div>
+            <h1 className="text-lg font-semibold text-gray-900">Something went wrong</h1>
+            <p className="mt-2 text-sm text-gray-600">
+              We couldn&apos;t load this reference request. Please try again in a few minutes, or
+              contact the person who sent you this request.
             </p>
           </div>
         )}

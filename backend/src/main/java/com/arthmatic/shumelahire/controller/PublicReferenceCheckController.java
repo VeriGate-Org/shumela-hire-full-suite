@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -39,12 +40,20 @@ public class PublicReferenceCheckController {
         return referenceCheckService.findUsableByToken(token)
                 .map(referenceCheck -> {
                     Application application = referenceCheck.getApplication();
-                    Map<String, Object> body = Map.of(
-                            "candidateName", application != null && application.getApplicant() != null
-                                    ? application.getApplicant().getFullName() : "the candidate",
-                            "jobTitle", application != null ? application.getJobTitle() : "",
-                            "refereeName", referenceCheck.getRefereeName(),
-                            "questions", referenceCheckService.currentQuestions());
+                    String candidateName = application != null && application.getApplicant() != null
+                            && application.getApplicant().getFullName() != null
+                            ? application.getApplicant().getFullName() : "the candidate";
+                    String jobTitle = application != null && application.getJobTitle() != null
+                            ? application.getJobTitle() : "";
+                    // HashMap, not Map.of() — this is a public, unauthenticated endpoint over
+                    // real tenant data, and Map.of() throws NPE on any single null argument,
+                    // which 500s the whole response and gets misread by the referee as an
+                    // expired/used link rather than a server error.
+                    Map<String, Object> body = new HashMap<>();
+                    body.put("candidateName", candidateName);
+                    body.put("jobTitle", jobTitle);
+                    body.put("refereeName", referenceCheck.getRefereeName());
+                    body.put("questions", referenceCheckService.currentQuestions());
                     return ResponseEntity.ok(body);
                 })
                 .orElseGet(() -> {
