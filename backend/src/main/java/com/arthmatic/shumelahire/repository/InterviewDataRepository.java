@@ -107,7 +107,7 @@ public interface InterviewDataRepository {
     /** Search interviews with filters (page-based, for JPA compatibility). */
     Page<Interview> searchInterviews(String searchTerm, InterviewStatus status,
                                      InterviewType type, InterviewRound round,
-                                     Long interviewerId, LocalDateTime startDate,
+                                     String interviewerId, LocalDateTime startDate,
                                      LocalDateTime endDate, Pageable pageable);
 
     /** Find potential interviewer scheduling conflicts. */

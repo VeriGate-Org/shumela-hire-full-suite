@@ -145,9 +145,8 @@ public class InterviewController {
         Sort sort = Sort.by(Sort.Direction.fromString(sortDirection), sortBy);
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        Long interviewerIdLong = interviewerId != null ? Long.valueOf(interviewerId) : null;
         Page<Interview> interviews = interviewService.searchInterviews(
-                searchTerm, status, type, round, interviewerIdLong, startDate, endDate, pageable);
+                searchTerm, status, type, round, interviewerId, startDate, endDate, pageable);
 
         return ResponseEntity.ok(interviews);
     }
