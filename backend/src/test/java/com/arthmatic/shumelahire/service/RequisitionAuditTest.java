@@ -71,6 +71,7 @@ class RequisitionAuditTest {
         ReflectionTestUtils.setField(service, "htmlSanitizerService", new HtmlSanitizerService());
         ReflectionTestUtils.setField(service, "userRepository", userRepository);
         ReflectionTestUtils.setField(service, "notificationService", notificationService);
+        ReflectionTestUtils.setField(service, "teamNotifier", org.mockito.Mockito.mock(RequisitionTeamNotifier.class));
         when(userRepository.findByRole(any())).thenReturn(java.util.List.of());
         // The real delegation matrix, not a mock: the routing rationale it produces is the
         // governance content of the submit entry, and a stub would assert nothing about it.

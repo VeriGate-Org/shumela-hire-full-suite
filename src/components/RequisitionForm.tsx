@@ -8,6 +8,8 @@ import { useDepartments } from '@/hooks/useDepartments';
 import { useEmploymentTypes } from '@/hooks/useLookups';
 import { useHiringManagers } from '@/hooks/useHiringManagers';
 import { useRecruiters } from '@/hooks/useRecruiters';
+import { useTeamCandidates } from '@/hooks/useTeamCandidates';
+import TeamPicker from '@/components/requisitions/TeamPicker';
 import { useHrManagers } from '@/hooks/useHrManagers';
 import { departmentService } from '@/services/departmentService';
 import { requisitionService } from '@/services/requisitionService';
@@ -42,6 +44,8 @@ interface RequisitionFormData {
   hrApproverId?: string;
   /** Named recruiter(s) responsible for this requisition — register #48. Additive metadata only. */
   assignedRecruiterIds?: string[];
+  /** Everyone else working on this requisition. HR Administrators here are notified of work. */
+  teamMemberIds?: string[];
   justification?: string;
   jobProfileId?: string;
   jobProfileVersionNumber?: number;
@@ -104,6 +108,7 @@ const DEFAULT_REQUISITION_DATA: RequisitionFormData = {
   hiringManagerId: undefined,
   hrApproverId: undefined,
   assignedRecruiterIds: undefined,
+  teamMemberIds: undefined,
   justification: undefined,
   jobProfileId: undefined,
   jobProfileVersionNumber: undefined,
@@ -129,6 +134,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
   const { employmentTypes } = useEmploymentTypes();
   const { hiringManagers } = useHiringManagers();
   const { recruiters, loading: recruitersLoading } = useRecruiters();
+  const teamCandidates = useTeamCandidates();
   const { hrManagers } = useHrManagers();
 
   // Each department's designated HR Manager, by department name (requisitions store the name).
@@ -157,6 +163,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     hiringManagerId: initialData.hiringManagerId || '',
     hrApproverId: initialData.hrApproverId || '',
     assignedRecruiterIds: initialData.assignedRecruiterIds || [],
+    teamMemberIds: initialData.teamMemberIds || [],
     justification: initialData.justification || '',
     // Must be hydrated here too, not just carried in handleSelectProfile: update() now copies
     // these unconditionally from formData, so leaving them out of the initial state would make
@@ -685,6 +692,20 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
       </div>
 
       <div>
+        <label htmlFor="teamMemberIds" className={labelClass}>Team</label>
+        <TeamPicker
+          id="teamMemberIds"
+          value={formData.teamMemberIds || []}
+          onChange={(selected) => setFormData((prev) => ({ ...prev, teamMemberIds: selected }))}
+          {...teamCandidates}
+        />
+        <p className="mt-1 text-xs text-gray-500">
+          HR Administrators and anyone else working on this requisition. HR Administrators are
+          notified when it is approved and when a candidate needs an interview or checks.
+        </p>
+      </div>
+
+      <div>
         <label htmlFor="timeToHireTargetWorkingDays" className={labelClass}>
           Time-to-hire target (working days)
         </label>
@@ -903,6 +924,10 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     const recruiterNames = (formData.assignedRecruiterIds || [])
       .map((id) => nameOf(recruiters, id))
       .filter((name): name is string => Boolean(name));
+    const teamIds = formData.teamMemberIds || [];
+    const teamNames = teamIds
+      .map((id) => nameOf(teamCandidates.people, id))
+      .filter((name): name is string => Boolean(name));
     const checkNames = selectedCheckTypes.map(
       (code) => checkTypes.find((ct) => ct.code === code)?.name ?? code.replace(/_/g, ' '),
     );
@@ -939,6 +964,14 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
             <ReviewCard
               label="Assigned Recruiters"
               value={recruiterNames.length > 0 ? recruiterNames.join(', ') : 'None assigned'}
+            />
+            <ReviewCard
+              label="Team"
+              value={
+                teamNames.length > 0
+                  ? teamNames.join(', ')
+                  : teamIds.length > 0 ? `${teamIds.length} selected` : 'Nobody added'
+              }
             />
             <ReviewCard
               label="Time-to-hire Target"

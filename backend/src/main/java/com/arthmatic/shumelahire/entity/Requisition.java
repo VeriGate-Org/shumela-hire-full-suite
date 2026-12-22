@@ -43,6 +43,12 @@ public class Requisition extends TenantAwareEntity {
     private List<String> assignedRecruiterIds;
 
     /**
+     * Everyone working on this requisition besides its recruiters. Grants no access. HR
+     * Administrators named here are told when there is work for them; see RequisitionTeamNotifier.
+     */
+    private List<String> teamMemberIds;
+
+    /**
      * User id a pending approval stage is currently assigned to, if any — register item #41.
      * Null until a {@code forward} call assigns it; routing before that is by role (every user
      * holding the pending stage's role is notified) rather than by a single person, since there is
@@ -218,6 +224,9 @@ public class Requisition extends TenantAwareEntity {
 
     public List<String> getAssignedRecruiterIds() { return assignedRecruiterIds; }
     public void setAssignedRecruiterIds(List<String> assignedRecruiterIds) { this.assignedRecruiterIds = assignedRecruiterIds; }
+
+    public List<String> getTeamMemberIds() { return teamMemberIds; }
+    public void setTeamMemberIds(List<String> teamMemberIds) { this.teamMemberIds = teamMemberIds; }
 
     public String getPendingApproverId() { return pendingApproverId; }
     public void setPendingApproverId(String pendingApproverId) { this.pendingApproverId = pendingApproverId; }

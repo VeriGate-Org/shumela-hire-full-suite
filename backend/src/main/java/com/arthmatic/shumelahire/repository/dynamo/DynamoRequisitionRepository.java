@@ -241,6 +241,7 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         }
         entity.setHiringManagerId(item.getHiringManagerId());
         entity.setAssignedRecruiterIds(item.getAssignedRecruiterIds());
+        entity.setTeamMemberIds(item.getTeamMemberIds());
         // Under a retired status this names the Executive it was forwarded to, who can no longer act.
         entity.setPendingApproverId(RETIRED_PENDING_STATUSES.contains(item.getStatus())
                 ? null : item.getPendingApproverId());
@@ -353,6 +354,7 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         }
         item.setHiringManagerId(entity.getHiringManagerId());
         item.setAssignedRecruiterIds(entity.getAssignedRecruiterIds());
+        item.setTeamMemberIds(entity.getTeamMemberIds());
         item.setPendingApproverId(entity.getPendingApproverId());
         item.setHrApproverId(entity.getHrApproverId());
         item.setJobProfileDocumentKey(entity.getJobProfileDocumentKey());

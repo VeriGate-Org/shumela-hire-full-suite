@@ -64,6 +64,7 @@ class RequisitionApprovalForwardTest {
         ReflectionTestUtils.setField(service, "htmlSanitizerService", new HtmlSanitizerService());
         ReflectionTestUtils.setField(service, "userRepository", userRepository);
         ReflectionTestUtils.setField(service, "notificationService", notificationService);
+        ReflectionTestUtils.setField(service, "teamNotifier", org.mockito.Mockito.mock(RequisitionTeamNotifier.class));
         ReflectionTestUtils.setField(service, "delegationMatrixService",
                 new DelegationMatrixService());
 

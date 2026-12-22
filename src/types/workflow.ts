@@ -51,6 +51,8 @@ export interface RequisitionData {
   hiringManagerId?: string;
   /** Named recruiter(s) responsible for this requisition — register #48. Additive metadata only. */
   assignedRecruiterIds?: string[];
+  /** Everyone else working on this requisition. HR Administrators here are notified of work. */
+  teamMemberIds?: string[];
   /** User id a forward has assigned the current pending stage to, if any — register item #41. */
   pendingApproverId?: string;
   /** HR Manager who decides the HR stage; null/absent means any HR Manager. */

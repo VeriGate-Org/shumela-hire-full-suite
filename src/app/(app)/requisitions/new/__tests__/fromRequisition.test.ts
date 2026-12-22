@@ -82,6 +82,11 @@ describe('requisitionToFormData', () => {
     expect(requisitionToFormData(requisition({ timeToHireTargetWorkingDays: undefined })).timeToHireTargetWorkingDays).toBe(45);
   });
 
+  it('carries the team through, so saving an edit does not clear it', () => {
+    expect(requisitionToFormData(requisition({ teamMemberIds: ['a1', 'x2'] })).teamMemberIds).toEqual(['a1', 'x2']);
+    expect(requisitionToFormData(requisition({ teamMemberIds: undefined })).teamMemberIds).toEqual([]);
+  });
+
   it('carries assignedRecruiterIds through, defaulting to an empty list rather than undefined (register #48)', () => {
     expect(requisitionToFormData(requisition({ assignedRecruiterIds: ['r1', 'r2'] })).assignedRecruiterIds)
       .toEqual(['r1', 'r2']);

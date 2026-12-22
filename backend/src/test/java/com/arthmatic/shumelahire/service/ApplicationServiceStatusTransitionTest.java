@@ -41,6 +41,7 @@ class ApplicationServiceStatusTransitionTest {
     @Mock private ApplicantDataRepository applicantRepository;
     @Mock private AuditLogService auditLogService;
     @Mock private NotificationService notificationService;
+    @Mock private RequisitionTeamNotifier teamNotifier;
     @Mock private ApplicationLifecycleGuard applicationLifecycleGuard;
     @Mock private PipelineTransitionDataRepository pipelineTransitionRepository;
 
@@ -51,6 +52,7 @@ class ApplicationServiceStatusTransitionTest {
         service = new ApplicationService(applicationRepository, applicantRepository, auditLogService, notificationService);
         ReflectionTestUtils.setField(service, "applicationLifecycleGuard", applicationLifecycleGuard);
         ReflectionTestUtils.setField(service, "pipelineTransitionRepository", pipelineTransitionRepository);
+        ReflectionTestUtils.setField(service, "teamNotifier", teamNotifier);
     }
 
     private Application stored(ApplicationStatus status, PipelineStage stage) {
@@ -159,5 +161,18 @@ class ApplicationServiceStatusTransitionTest {
 
         assertEquals(PipelineStage.PANEL_INTERVIEW, app.getPipelineStage());
         verify(pipelineTransitionRepository, never()).save(any(PipelineTransition.class));
+    }
+
+    @Test
+    @DisplayName("A status change is passed on to the requisition's team with the stage it came from")
+    void statusChangeReachesTheTeam() {
+        Application app = stored(ApplicationStatus.SCREENING, PipelineStage.PHONE_SCREENING);
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(app));
+        when(applicationRepository.save(any(Application.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.updateApplicationStatus("app-1", ApplicationStatus.INTERVIEW_SCHEDULED, null, "hr-1");
+
+        org.mockito.Mockito.verify(teamNotifier).candidateStatusChanged(
+                app, PipelineStage.PHONE_SCREENING, ApplicationStatus.INTERVIEW_SCHEDULED);
     }
 }
