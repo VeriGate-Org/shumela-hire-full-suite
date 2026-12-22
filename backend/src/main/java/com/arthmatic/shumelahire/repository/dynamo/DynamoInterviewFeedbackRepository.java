@@ -114,6 +114,7 @@ public class DynamoInterviewFeedbackRepository extends DynamoRepository<Intervie
         entity.setTechnicalAssessment(item.getTechnicalAssessment());
         entity.setCandidateQuestions(item.getCandidateQuestions());
         entity.setInterviewerNotes(item.getInterviewerNotes());
+        entity.setDeclarationNote(item.getDeclarationNote());
         if (item.getSubmittedAt() != null) {
             entity.setSubmittedAt(TimestampUtils.parseTimestamp(item.getSubmittedAt()));
         }
@@ -171,6 +172,7 @@ public class DynamoInterviewFeedbackRepository extends DynamoRepository<Intervie
         item.setTechnicalAssessment(entity.getTechnicalAssessment());
         item.setCandidateQuestions(entity.getCandidateQuestions());
         item.setInterviewerNotes(entity.getInterviewerNotes());
+        item.setDeclarationNote(entity.getDeclarationNote());
         if (entity.getSubmittedAt() != null) {
             item.setSubmittedAt(submittedAtStr);
         }

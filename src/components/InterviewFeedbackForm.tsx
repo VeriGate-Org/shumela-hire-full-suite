@@ -67,6 +67,7 @@ interface FeedbackFormData {
   technicalAssessment: string;
   candidateQuestions: string;
   interviewerNotes: string;
+  declarationNote: string;
 }
 
 const RECOMMENDATIONS = [
@@ -96,6 +97,7 @@ export default function InterviewFeedbackForm({ interview, onSuccess, onCancel }
     technicalAssessment: '',
     candidateQuestions: '',
     interviewerNotes: '',
+    declarationNote: '',
   });
 
   const [loading, setLoading] = useState(false);
@@ -144,6 +146,7 @@ export default function InterviewFeedbackForm({ interview, onSuccess, onCancel }
         technicalAssessment: '',
         candidateQuestions: '',
         interviewerNotes: '',
+        declarationNote: '',
       });
     }
   }, [existingFeedbacks, user?.id]);
@@ -222,6 +225,7 @@ export default function InterviewFeedbackForm({ interview, onSuccess, onCancel }
       if (formData.technicalAssessment) params.append('technicalAssessment', formData.technicalAssessment);
       if (formData.candidateQuestions) params.append('candidateQuestions', formData.candidateQuestions);
       if (formData.interviewerNotes) params.append('interviewerNotes', formData.interviewerNotes);
+      if (formData.declarationNote) params.append('declarationNote', formData.declarationNote);
 
       const response = await apiFetch(`/api/interviews/${interview.id}/feedback`, {
         method: 'POST',
@@ -388,6 +392,23 @@ export default function InterviewFeedbackForm({ interview, onSuccess, onCancel }
           )}
 
           <div className="space-y-8">
+            {/* Register #90: the inline declare-prompt every real IDC interview rating form opens
+                with, before any question — "Is there anything you would like to declare before we
+                commence with interview (e.g. Family, business interest, etc.)". A free-text aside,
+                not wired into the formal panel conflict-of-interest declaration (register #87). */}
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1">
+                Anything to declare before this interview?
+              </label>
+              <textarea
+                value={formData.declarationNote}
+                onChange={(event) => handleInputChange('declarationNote', event.target.value)}
+                rows={2}
+                className="w-full p-3 border border-border rounded-control bg-card focus:ring-2 focus:ring-ring/40 focus:border-ring"
+                placeholder="e.g. family connection, business interest — leave blank if nothing to declare"
+              />
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
                 {renderStarRating('rating', formData.rating, 'Overall Interview Rating')}
