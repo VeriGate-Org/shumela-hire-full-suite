@@ -9,7 +9,8 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'view_admin_console',
     'view_approvals',
     'view_dashboard', 'manage_jobs', 'view_applications', 'view_applicants',
-    'manage_pipeline', 'view_interviews', 'manage_offers', 'view_internal_jobs',
+    'manage_pipeline', 'view_interviews', 'submit_interview_feedback', 'manage_interview_panel',
+    'manage_offers', 'view_internal_jobs',
     'manage_applications', 'manage_workflow', 'view_salary_data',
     'view_analytics', 'view_recruiter_analytics', 'view_reports',
     'manage_permissions', 'view_audit_logs', 'manage_departments',
@@ -22,7 +23,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     // Company documents
     'view_company_documents', 'manage_company_documents',
     // New permissions
-    'custom_fields:manage', 'reference_check_questions:manage', 'manage_onboarding',
+    'custom_fields:manage', 'reference_check_questions:manage', 'interview_questions:manage', 'manage_onboarding',
     'feed:view', 'feed:post', 'feed:moderate',
   ],
   EXECUTIVE: [
@@ -36,7 +37,8 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'view_admin_console',
     'view_approvals',
     'view_dashboard', 'manage_jobs', 'view_applications', 'view_applicants',
-    'manage_pipeline', 'view_interviews', 'manage_offers', 'view_internal_jobs',
+    'manage_pipeline', 'view_interviews', 'submit_interview_feedback', 'manage_interview_panel',
+    'manage_offers', 'view_internal_jobs',
     'manage_applications', 'manage_workflow', 'view_salary_data',
     'view_analytics', 'view_recruiter_analytics', 'view_reports',
     'view_training', 'manage_training', 'manage_departments', 'manage_integrations', 'view_requisitions', 'manage_requisitions',
@@ -48,7 +50,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     // Company documents
     'view_company_documents', 'manage_company_documents',
     // New permissions
-    'custom_fields:manage', 'reference_check_questions:manage', 'manage_onboarding',
+    'custom_fields:manage', 'reference_check_questions:manage', 'interview_questions:manage', 'manage_onboarding',
     'feed:view', 'feed:post', 'feed:moderate',
   ],
   LINE_MANAGER: [
@@ -64,7 +66,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
   HIRING_MANAGER: [
     'view_approvals',
     'view_dashboard', 'manage_jobs', 'view_applications',
-    'manage_pipeline', 'view_interviews', 'manage_offers', 'view_internal_jobs',
+    'manage_pipeline', 'view_interviews', 'submit_interview_feedback', 'manage_offers', 'view_internal_jobs',
     'view_analytics', 'view_requisitions', 'manage_requisitions',
     // Reports: a hiring manager runs and reads recruitment reports on their own
     // vacancies. Granted alongside ReportingController, which class-level
@@ -84,7 +86,8 @@ export const rolePermissions: Record<UserRole, string[]> = {
   RECRUITER: [
     'view_approvals',
     'view_dashboard', 'manage_jobs', 'view_applications', 'view_applicants',
-    'manage_pipeline', 'view_interviews', 'view_internal_jobs',
+    'manage_pipeline', 'view_interviews', 'submit_interview_feedback', 'manage_interview_panel',
+    'view_internal_jobs',
     'manage_applications', 'view_salary_data', 'manage_offers',
     'view_analytics', 'view_recruiter_analytics',
     // Raising requisitions is the recruiter's job. RequisitionController admits RECRUITER to
@@ -99,10 +102,10 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'view_approvals',
     'view_dashboard', 'manage_jobs', 'view_requisitions', 'view_internal_jobs',
     'view_applications', 'view_applicants',
-    'view_interviews', 'manage_offers', 'manage_onboarding',
+    'view_interviews', 'interview_questions:manage', 'manage_offers', 'manage_onboarding',
   ],
   INTERVIEWER: [
-    'view_dashboard', 'view_interviews', 'view_internal_jobs',
+    'view_dashboard', 'view_interviews', 'submit_interview_feedback', 'view_internal_jobs',
   ],
   EMPLOYEE: [
     // Views and applies for internal jobs, and follows those applications through. No HR
@@ -169,6 +172,8 @@ export const PERMISSION_CATALOGUE: PermissionDefinition[] = [
   { id: 'manage_pipeline', name: 'Manage pipeline', description: 'Move candidates between stages', category: 'candidates', level: 'write' },
 
   { id: 'view_interviews', name: 'View interviews', description: 'See the interview schedule', category: 'interviews', level: 'read' },
+  { id: 'submit_interview_feedback', name: 'Submit interview feedback', description: 'Score and leave feedback on an interview', category: 'interviews', level: 'write' },
+  { id: 'manage_interview_panel', name: 'Manage interview panel', description: 'Assign and remove interview panelists', category: 'interviews', level: 'write' },
   { id: 'manage_offers', name: 'Manage offers', description: 'Prepare, send and revise offers', category: 'interviews', level: 'write' },
 
   { id: 'view_performance', name: 'View performance', description: 'See performance reviews', category: 'people', level: 'read' },
@@ -202,6 +207,7 @@ export const PERMISSION_CATALOGUE: PermissionDefinition[] = [
   { id: 'manage_integrations', name: 'Manage integrations', description: 'Connect and configure integrations', category: 'admin', level: 'admin' },
   { id: 'custom_fields:manage', name: 'Manage custom fields', description: 'Define custom fields on records', category: 'admin', level: 'admin' },
   { id: 'reference_check_questions:manage', name: 'Manage reference check questions', description: 'Edit the question set asked of every referee', category: 'admin', level: 'admin' },
+  { id: 'interview_questions:manage', name: 'Manage interview questions', description: 'Create and edit interview question sets', category: 'admin', level: 'admin' },
   { id: 'platform_admin', name: 'Platform administration', description: 'Cross-tenant platform administration', category: 'admin', level: 'admin' },
   { id: 'manage_features', name: 'Manage features', description: 'Enable and disable product features', category: 'admin', level: 'admin' },
   { id: 'manage_tenants', name: 'Manage tenants', description: 'Create and configure tenants', category: 'admin', level: 'admin' },
