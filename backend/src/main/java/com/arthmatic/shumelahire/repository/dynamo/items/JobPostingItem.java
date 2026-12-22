@@ -80,6 +80,8 @@ public class JobPostingItem {
     private String publishedBy;
     private String approvalNotes;
     private String rejectionReason;
+    private String rejectedBy;
+    private String rejectedAt;
     private String internalNotes;
     private String externalJobBoards;
     private String requiredCheckTypes;
@@ -236,6 +238,12 @@ public class JobPostingItem {
 
     public String getCreatedBy() { return createdBy; }
     public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+
+    public String getRejectedBy() { return rejectedBy; }
+    public void setRejectedBy(String rejectedBy) { this.rejectedBy = rejectedBy; }
+
+    public String getRejectedAt() { return rejectedAt; }
+    public void setRejectedAt(String rejectedAt) { this.rejectedAt = rejectedAt; }
 
     public String getSubmittedBy() { return submittedBy; }
     public void setSubmittedBy(String submittedBy) { this.submittedBy = submittedBy; }

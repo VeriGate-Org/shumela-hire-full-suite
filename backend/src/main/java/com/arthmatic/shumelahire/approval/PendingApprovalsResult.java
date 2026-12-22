@@ -26,6 +26,12 @@ public class PendingApprovalsResult {
      */
     private List<PendingApproval> raisedByYou = new ArrayList<>();
 
+    /**
+     * Whether the viewer decides approvals at all. False for a Recruiter, who only raises them;
+     * the page then shows what they raised and leaves the queue out.
+     */
+    private boolean approver;
+
     /** Sources that threw, by name, with the reason. Empty when everything answered. */
     private Map<String, String> unavailableSources = new LinkedHashMap<>();
 
@@ -33,6 +39,9 @@ public class PendingApprovalsResult {
     public void setItems(List<PendingApproval> items) {
         this.items = items == null ? new ArrayList<>() : items;
     }
+
+    public boolean isApprover() { return approver; }
+    public void setApprover(boolean approver) { this.approver = approver; }
 
     public List<PendingApproval> getRaisedByYou() { return raisedByYou; }
     public void setRaisedByYou(List<PendingApproval> raisedByYou) {

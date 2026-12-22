@@ -6,6 +6,7 @@ import IdentityBand from '@/components/record/IdentityBand';
 import DecisionBar, { PrimaryAction } from '@/components/record/DecisionBar';
 import DistributionStrip from '@/components/record/DistributionStrip';
 import FilterChips from '@/components/record/FilterChips';
+import HistoryPanel from '@/components/approvals/HistoryPanel';
 import { apiFetch } from '@/lib/api-fetch';
 import {
   COVERED_KINDS,
@@ -15,6 +16,7 @@ import {
   assignmentOf,
   daysLabel,
   daysWaiting,
+  isApprover,
   isPendingApprovalsResult,
   money,
   oldestWait,
@@ -40,6 +42,9 @@ import {
  * <p><b>What it does not cover, it says.</b> Leave is never in this queue, and offers appear only
  * for someone an administrator has given an approval level. Both are named on the page rather than
  * silently missing — a queue that is short by one source looks exactly like a quiet day.
+ *
+ * <p><b>Someone who decides nothing gets no queue.</b> A Recruiter raises work and approves none of
+ * it, so the page is what they raised and its history. The server says which case applies.
  */
 
 type FilterKey = 'all' | 'yours' | 'unconfirmed';
@@ -91,6 +96,9 @@ export default function ApprovalsPage() {
   const oldest = useMemo(() => oldestWait(items), [items]);
   const unavailable = Object.entries(result?.unavailableSources ?? {});
   const raisedByYou = result?.raisedByYou ?? [];
+  // Neither is true until the server has answered, so nobody sees the other version flash past.
+  const approver = result !== null && isApprover(result);
+  const raiserOnly = result !== null && !approver;
   const held = money(result?.valueHeldUp ?? null);
   const yours = result?.assignedToYou ?? 0;
 
@@ -101,16 +109,25 @@ export default function ApprovalsPage() {
       <div className="space-y-4">
         <IdentityBand
           eyebrow="Approvals"
-          title="Waiting on you"
+          title={approver ? 'Waiting on you' : raiserOnly ? 'Raised by you' : 'Approvals'}
           subtitle={
-            result
+            raiserOnly
+              ? `${raisedByYou.length} ${raisedByYou.length === 1 ? 'item is' : 'items are'} waiting on someone else's approval`
+              : result
               ? `${result.total} ${result.total === 1 ? 'item' : 'items'} across ${covered}`
               : loading
                 ? 'Loading the queue…'
                 : 'The queue could not be read'
           }
           figures={
-            result
+            raiserOnly
+              ? [
+                  { label: 'Waiting on others', value: raisedByYou.length },
+                  ...(raisedByYou.length > 0
+                    ? [{ label: 'Oldest', value: daysLabel(oldestWait(raisedByYou)) }]
+                    : []),
+                ]
+              : result
               ? [
                   {
                     label: 'On you',
@@ -158,7 +175,7 @@ export default function ApprovalsPage() {
           />
         )}
 
-        {result && result.total === 0 && (
+        {result && approver && result.total === 0 && (
           <DecisionBar
             ask="Nothing is waiting for your approval."
             why={`Nothing you can approve is pending.${
@@ -190,9 +207,11 @@ export default function ApprovalsPage() {
                     {unavailableNote(source, reason)}
                   </li>
                 ))}
-                <li className="text-sm text-muted-foreground">
-                  Leave: approvals are per-manager and are handled on the leave screen.
-                </li>
+                {approver && (
+                  <li className="text-sm text-muted-foreground">
+                    Leave: approvals are per-manager and are handled on the leave screen.
+                  </li>
+                )}
               </ul>
               <p className="mt-2.5 text-xs text-muted-foreground">
                 The counts above exclude these. They are listed so a short queue is not read as a
@@ -231,38 +250,30 @@ export default function ApprovalsPage() {
           />
         )}
 
-        <div className="enterprise-card">
-          <div className="flex items-baseline justify-between gap-3 px-5 py-4 border-b border-border flex-wrap">
-            <h2 className="text-[0.8125rem] font-extrabold tracking-[-0.01em] text-foreground">
-              Longest waiting first
-            </h2>
-            <span className="text-xs text-muted-foreground">
-              {visible.length > 0
-                ? `${visible.length} shown`
-                : loading
-                  ? 'Loading…'
-                  : 'Nothing to show'}
-            </span>
-          </div>
+        {approver && (
+          <div className="enterprise-card">
+            <div className="flex items-baseline justify-between gap-3 px-5 py-4 border-b border-border flex-wrap">
+              <h2 className="text-[0.8125rem] font-extrabold tracking-[-0.01em] text-foreground">
+                Longest waiting first
+              </h2>
+              <span className="text-xs text-muted-foreground">
+                {visible.length > 0 ? `${visible.length} shown` : 'Nothing to show'}
+              </span>
+            </div>
 
-          {visible.length === 0 ? (
-            <p className="px-5 py-6 text-sm text-muted-foreground">
-              {loading
-                ? 'Loading…'
-                : failed
-                  ? 'The queue could not be read.'
-                  : filter === 'all'
-                    ? 'Nothing is pending approval.'
-                    : 'Nothing matches this filter.'}
-            </p>
-          ) : (
-            <ul>
-              {visible.map((item) => (
-                <ApprovalRow key={`${item.kind}-${item.id}`} item={item} />
-              ))}
-            </ul>
-          )}
-        </div>
+            {visible.length === 0 ? (
+              <p className="px-5 py-6 text-sm text-muted-foreground">
+                {filter === 'all' ? 'Nothing is pending approval.' : 'Nothing matches this filter.'}
+              </p>
+            ) : (
+              <ul>
+                {visible.map((item) => (
+                  <ApprovalRow key={`${item.kind}-${item.id}`} item={item} />
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         {/*
           The other side of approvals: what this user raised and is waiting on. A Recruiter raises
@@ -292,6 +303,8 @@ export default function ApprovalsPage() {
             )}
           </section>
         )}
+
+        <HistoryPanel />
       </div>
     </PageWrapper>
   );

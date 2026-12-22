@@ -46,6 +46,11 @@ export interface PendingApprovalsResult {
    * above it. Optional so an older server that does not send it reads as "nothing raised".
    */
   raisedByYou?: PendingApproval[];
+  /**
+   * Whether the viewer decides approvals at all. False for a Recruiter. An older server does not
+   * send it; read it through {@link isApprover}, which then assumes they do.
+   */
+  approver?: boolean;
   /** Source name → why it could not be read. Empty when everything answered. */
   unavailableSources: Record<string, string>;
   partial: boolean;
@@ -63,6 +68,11 @@ export interface PendingApprovalsResult {
 export function assignmentOf(item: PendingApproval): Assignment {
   const raw = (item as unknown as { assignment?: string }).assignment;
   return raw === 'YOURS' ? 'YOURS' : 'UNCONFIRMED';
+}
+
+/** Whether to show this viewer a queue. Hidden only when the server says they decide nothing. */
+export function isApprover(result: PendingApprovalsResult): boolean {
+  return result.approver !== false;
 }
 
 export function isPendingApprovalsResult(value: unknown): value is PendingApprovalsResult {
@@ -150,7 +160,7 @@ export function money(amount: number | null | undefined): string | null {
  * Leave and offers are unreachable from here because this queue never contains them; they are in
  * the union for completeness, not because a row can occur.
  */
-export function recordHref(item: PendingApproval): string | null {
+export function recordHref(item: Pick<PendingApproval, 'id' | 'kind'>): string | null {
   switch (item.kind) {
     case 'REQUISITION':
       return `/requisitions/${item.id}`;
@@ -182,6 +192,8 @@ export function unavailableNote(source: string, reason: string): string {
     'raisedByYou.requisitions': 'Requisitions you raised',
     'raisedByYou.jobAdverts': 'Job adverts you raised',
     'raisedByYou.salaryRecommendations': 'Salary recommendations you raised',
+    'raisedByYou.offers': 'Offers you raised',
+    viewer: 'Your user record',
   };
   return `${labels[source] ?? source}: ${reason}`;
 }

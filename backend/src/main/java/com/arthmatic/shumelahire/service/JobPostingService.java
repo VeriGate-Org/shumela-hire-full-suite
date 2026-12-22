@@ -489,6 +489,8 @@ public class JobPostingService {
         
         jobPosting.setStatus(JobPostingStatus.REJECTED);
         jobPosting.setRejectionReason(rejectionReason);
+        jobPosting.setRejectedBy(rejectedBy);
+        jobPosting.setRejectedAt(LocalDateTime.now());
         
         JobPosting rejectedJobPosting = jobPostingRepository.save(jobPosting);
         
