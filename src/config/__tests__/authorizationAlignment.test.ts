@@ -68,6 +68,10 @@ describe('Authorization alignment', () => {
     expectNavRoles('permissions', ['ADMIN']);
     expectNavRoles('recruiter-dashboard', ['ADMIN', 'HR_MANAGER', 'RECRUITER']);
     expectNavRoles('analytics', ['ADMIN', 'EXECUTIVE', 'HIRING_MANAGER', 'HR_MANAGER', 'RECRUITER']);
+    // Narrower than the GET in ReferenceCheckController (which also admits RECRUITER and
+    // HR_ADMINISTRATOR) — editing what every future reference check asks is a tenant-wide
+    // configuration change, not a read a recruiter needs for a phone call.
+    expectNavRoles('reference-check-questions', ['ADMIN', 'HR_MANAGER']);
   });
 
   it('offers an HR Administrator exactly the screens for coordinating recruitment and onboarding', () => {

@@ -25,6 +25,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -272,6 +273,35 @@ class ReferenceCheckServiceTest {
 
         assertDoesNotThrow(() -> service.enforceReferenceCheckCompletion(application),
                 "one completed check should satisfy a requisition configured to require only one");
+    }
+
+    @Test
+    @DisplayName("updateQuestions saves a trimmed, non-blank question set and returns it")
+    void updateQuestions_savesTrimmedQuestions() {
+        when(referenceCheckTemplateRepository.save(any(ReferenceCheckTemplate.class)))
+                .thenAnswer(inv -> {
+                    ReferenceCheckTemplate t = inv.getArgument(0);
+                    t.setId("default");
+                    return t;
+                });
+
+        List<String> saved = service.updateQuestions(
+                List.of("  Did they meet deadlines?  ", "", "   ", "Would you rehire them?"), "user-9");
+
+        assertEquals(List.of("Did they meet deadlines?", "Would you rehire them?"), saved);
+        ArgumentCaptor<ReferenceCheckTemplate> captor = ArgumentCaptor.forClass(ReferenceCheckTemplate.class);
+        verify(referenceCheckTemplateRepository).save(captor.capture());
+        assertEquals("user-9", captor.getValue().getUpdatedByUserId());
+        assertNotNull(captor.getValue().getUpdatedAt());
+    }
+
+    @Test
+    @DisplayName("updateQuestions rejects a list that is empty, or blank once trimmed")
+    void updateQuestions_rejectsBlankList() {
+        assertThrows(IllegalArgumentException.class, () -> service.updateQuestions(List.of(), "user-9"));
+        assertThrows(IllegalArgumentException.class, () -> service.updateQuestions(List.of("   ", ""), "user-9"));
+        assertThrows(IllegalArgumentException.class, () -> service.updateQuestions(null, "user-9"));
+        verify(referenceCheckTemplateRepository, never()).save(any());
     }
 
     @Test
