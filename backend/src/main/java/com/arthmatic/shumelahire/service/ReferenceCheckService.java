@@ -1,5 +1,6 @@
 package com.arthmatic.shumelahire.service;
 
+import com.arthmatic.shumelahire.entity.Applicant;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.entity.ReferenceCheck;
@@ -10,6 +11,7 @@ import com.arthmatic.shumelahire.entity.ReferenceCheckTemplate;
 import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.config.tenant.TenantContext;
 import com.arthmatic.shumelahire.entity.Tenant;
+import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ReferenceCheckDataRepository;
 import com.arthmatic.shumelahire.repository.ReferenceCheckTemplateDataRepository;
@@ -68,6 +70,9 @@ public class ReferenceCheckService {
 
     @Autowired
     private ApplicationDataRepository applicationRepository;
+
+    @Autowired
+    private ApplicantDataRepository applicantRepository;
 
     @Autowired
     private ApplicationJobPostingResolver jobPostingResolver;
@@ -152,6 +157,36 @@ public class ReferenceCheckService {
                         && rc.getStatus() != ReferenceCheckStatus.EXPIRED)
                 .filter(rc -> rc.getTokenExpiresAt() == null
                         || rc.getTokenExpiresAt().isAfter(LocalDateTime.now()));
+    }
+
+    /**
+     * The candidate name and job title to show the referee. {@code ReferenceCheck.getApplication()}
+     * (and, one level further, {@code Application.getApplicant()}) only ever carries an {@code id}
+     * — neither {@code DynamoReferenceCheckRepository} nor {@code DynamoApplicationRepository}
+     * hydrates the referenced record — so this fetches both explicitly rather than trusting the
+     * nested object graph. Falls back to generic text rather than failing the page.
+     */
+    @Transactional(readOnly = true)
+    public ReferenceCheckDisplayInfo resolveDisplayInfo(ReferenceCheck referenceCheck) {
+        String applicationId = referenceCheck.getApplication() != null
+                ? referenceCheck.getApplication().getId() : null;
+        Application application = applicationId != null
+                ? applicationRepository.findById(applicationId).orElse(null) : null;
+
+        String jobTitle = application != null && application.getJobTitle() != null
+                ? application.getJobTitle() : "";
+
+        String applicantId = application != null && application.getApplicant() != null
+                ? application.getApplicant().getId() : null;
+        Applicant applicant = applicantId != null
+                ? applicantRepository.findById(applicantId).orElse(null) : null;
+        String candidateName = applicant != null && applicant.getFullName() != null
+                ? applicant.getFullName() : "the candidate";
+
+        return new ReferenceCheckDisplayInfo(candidateName, jobTitle);
+    }
+
+    public record ReferenceCheckDisplayInfo(String candidateName, String jobTitle) {
     }
 
     /** The questions to render for a usable token — the tenant's current template, not whatever

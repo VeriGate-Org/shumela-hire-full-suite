@@ -64,6 +64,8 @@ class PublicReferenceCheckControllerTest {
     void getByToken_returnsOnlyWhatRefereeNeeds() {
         when(referenceCheckService.findUsableByToken("tok-valid"))
                 .thenReturn(Optional.of(referenceCheckFor("lerato@example.com", "+27000000000")));
+        when(referenceCheckService.resolveDisplayInfo(any()))
+                .thenReturn(new ReferenceCheckService.ReferenceCheckDisplayInfo("Lerato Dlamini", "Project Manager"));
         when(referenceCheckService.currentQuestions())
                 .thenReturn(List.of("How long have you known them?", "Would you re-employ them?"));
 
