@@ -52,6 +52,9 @@ class HrAdministratorAuthorisationTest {
             "InterviewController.updateInterview", "InterviewController.rescheduleInterview",
             "InterviewController.cancelInterview", "InterviewController.postponeInterview",
             "InterviewController.markReminderSent", "InterviewController.requestFeedback",
+            // Register #90: build and maintain the panel's question sets. Scoring is not here.
+            "InterviewQuestionBankController.createSet", "InterviewQuestionBankController.addQuestion",
+            "InterviewQuestionBankController.removeQuestion", "InterviewQuestionBankController.importAiSuggestions",
             "DocumentLibraryController.upload",
             // Checks and the consent they need.
             "BackgroundCheckController.initiateCheck", "BackgroundCheckController.cancelCheck",
