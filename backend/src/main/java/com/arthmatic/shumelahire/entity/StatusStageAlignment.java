@@ -51,10 +51,12 @@ public final class StatusStageAlignment {
             case OFFERED -> EnumSet.of(
                     PipelineStage.OFFER_EXTENDED, PipelineStage.OFFER_NEGOTIATION);
             case OFFER_ACCEPTED -> EnumSet.of(PipelineStage.OFFER_ACCEPTED);
-            // The pipeline has no "offer declined" stage. A declined offer ends the candidacy, and
-            // REJECTED is the terminal stage that says so — not a judgement on the candidate, just
-            // the only terminal stage the pipeline models for an ended, unsuccessful process.
-            case OFFER_DECLINED, REJECTED -> EnumSet.of(PipelineStage.REJECTED);
+            // A declined offer set from the status lands on REJECTED, the canonical stage for an
+            // ended, unsuccessful process. The more specific endings are left alone when a board
+            // move chose them.
+            case OFFER_DECLINED -> EnumSet.of(PipelineStage.REJECTED, PipelineStage.OFFER_DECLINED);
+            case REJECTED -> EnumSet.of(
+                    PipelineStage.REJECTED, PipelineStage.NO_SHOW, PipelineStage.DUPLICATE);
             case WITHDRAWN -> EnumSet.of(PipelineStage.WITHDRAWN);
             case HIRED -> EnumSet.of(PipelineStage.HIRED);
         };
@@ -71,6 +73,40 @@ public final class StatusStageAlignment {
         return consistentStages(status).stream()
                 .min((a, b) -> Integer.compare(a.getOrder(), b.getOrder()))
                 .orElseThrow();
+    }
+
+    /** Rejected, withdrawn or declined: over, and not with a hire. */
+    public static boolean hasEndedUnsuccessfully(ApplicationStatus status) {
+        return status != null && status.isTerminal() && status != ApplicationStatus.HIRED;
+    }
+
+    /**
+     * The status an application should have once its stage is {@code stage}: the other direction,
+     * for moves made on the pipeline board.
+     *
+     * <p>A status that already agrees is kept, so {@code INTERVIEW_COMPLETED} survives a move from a
+     * first interview to a panel. So is one that has ended: moving a card must not quietly reopen a
+     * candidacy that was rejected or withdrawn.
+     */
+    public static ApplicationStatus statusAfterMove(ApplicationStatus current, PipelineStage stage) {
+        if (current != null && (current.isTerminal() || consistentStages(current).contains(stage))) {
+            return current;
+        }
+        return switch (stage) {
+            case APPLICATION_RECEIVED -> ApplicationStatus.SUBMITTED;
+            case INITIAL_SCREENING, PHONE_SCREENING -> ApplicationStatus.SCREENING;
+            // Not COMPLETED: reaching an interview stage says one is due, not that it was held.
+            case FIRST_INTERVIEW, TECHNICAL_ASSESSMENT, SECOND_INTERVIEW, PANEL_INTERVIEW,
+                    MANAGER_INTERVIEW, FINAL_INTERVIEW -> ApplicationStatus.INTERVIEW_SCHEDULED;
+            case REFERENCE_CHECK, BACKGROUND_CHECK -> ApplicationStatus.REFERENCE_CHECK;
+            case OFFER_PREPARATION -> ApplicationStatus.OFFER_PENDING;
+            case OFFER_EXTENDED, OFFER_NEGOTIATION -> ApplicationStatus.OFFERED;
+            case OFFER_ACCEPTED -> ApplicationStatus.OFFER_ACCEPTED;
+            case HIRED -> ApplicationStatus.HIRED;
+            case WITHDRAWN -> ApplicationStatus.WITHDRAWN;
+            case OFFER_DECLINED -> ApplicationStatus.OFFER_DECLINED;
+            case REJECTED, NO_SHOW, DUPLICATE -> ApplicationStatus.REJECTED;
+        };
     }
 
     /**

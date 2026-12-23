@@ -157,6 +157,24 @@ class ApplicationManagementServiceTest {
     }
 
     @Test
+    void bulkMovesAndBulkRejectionsKeepStatusAndStageTogether() {
+        List<String> ids = List.of("1");
+        when(applicationRepository.findAllByIds(ids)).thenReturn(List.of(mockApplication));
+        mockApplication.setStatus(ApplicationStatus.SUBMITTED);
+        mockApplication.setPipelineStage(PipelineStage.APPLICATION_RECEIVED);
+
+        applicationManagementService.bulkAssignPipelineStage(ids, PipelineStage.INITIAL_SCREENING);
+        assertEquals(ApplicationStatus.SCREENING, mockApplication.getStatus());
+
+        // A forward bulk status change skips the stage rules, so it must not carry the stage along.
+        applicationManagementService.bulkUpdateStatus(ids, ApplicationStatus.OFFERED, null);
+        assertEquals(PipelineStage.INITIAL_SCREENING, mockApplication.getPipelineStage());
+
+        applicationManagementService.bulkUpdateStatus(ids, ApplicationStatus.REJECTED, "Not suitable");
+        assertEquals(PipelineStage.REJECTED, mockApplication.getPipelineStage());
+    }
+
+    @Test
     void testBulkRateApplications() {
         // Given
         Map<String, Integer> ratings = new HashMap<>();

@@ -66,6 +66,27 @@ class StatusStageAlignmentTest {
     }
 
     @Test
+    @DisplayName("Whatever stage a board move picks, the status it gives agrees with that stage")
+    void everyStageGivesAnAgreeingStatus() {
+        for (PipelineStage stage : PipelineStage.values()) {
+            ApplicationStatus status = StatusStageAlignment.statusAfterMove(ApplicationStatus.SUBMITTED, stage);
+            assertFalse(StatusStageAlignment.needsAlignment(stage, status), stage + " gives " + status);
+        }
+    }
+
+    @Test
+    @DisplayName("A move keeps a status that still agrees, and never reopens an ended candidacy")
+    void moveKeepsWhatStillHolds() {
+        assertEquals(ApplicationStatus.INTERVIEW_COMPLETED, StatusStageAlignment.statusAfterMove(
+                ApplicationStatus.INTERVIEW_COMPLETED, PipelineStage.PANEL_INTERVIEW));
+        assertEquals(ApplicationStatus.REJECTED, StatusStageAlignment.statusAfterMove(
+                ApplicationStatus.REJECTED, PipelineStage.FIRST_INTERVIEW));
+        // Back from an offer for another interview.
+        assertEquals(ApplicationStatus.INTERVIEW_SCHEDULED, StatusStageAlignment.statusAfterMove(
+                ApplicationStatus.OFFER_PENDING, PipelineStage.FINAL_INTERVIEW));
+    }
+
+    @Test
     @DisplayName("Each terminal status lands on its own terminal stage")
     void terminalStatusesAreTerminal() {
         assertEquals(PipelineStage.REJECTED,

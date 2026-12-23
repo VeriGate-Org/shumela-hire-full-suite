@@ -100,7 +100,8 @@ public class PipelineService {
         // Update application stage
         application.setPipelineStage(targetStage);
         application.setPipelineStageEnteredAt(LocalDateTime.now());
-        
+        alignStatus(application, reason);
+
         // Save transition and application
         PipelineTransition savedTransition = pipelineTransitionRepository.save(transition);
         applicationRepository.save(application);
@@ -127,6 +128,26 @@ public class PipelineService {
         teamNotifier.candidateMoved(application, currentStage, targetStage);
 
         return savedTransition;
+    }
+
+    /**
+     * The status follows the stage, or every screen that counts by status keeps the candidate where
+     * they were. No second notification: the caller already announces the move.
+     */
+    private static void alignStatus(Application application, String reason) {
+        ApplicationStatus before = application.getStatus();
+        ApplicationStatus after = StatusStageAlignment.statusAfterMove(before, application.getPipelineStage());
+        if (after == before) {
+            return;
+        }
+        application.setStatus(after);
+        // The same fields a status change fills in.
+        if (after == ApplicationStatus.WITHDRAWN) {
+            application.setWithdrawnAt(LocalDateTime.now());
+            application.setWithdrawalReason(reason);
+        } else if (after == ApplicationStatus.REJECTED || after == ApplicationStatus.OFFER_DECLINED) {
+            application.setRejectionReason(reason);
+        }
     }
 
     public PipelineTransition rejectApplication(String applicationId, PipelineStage rejectionStage, 
