@@ -71,6 +71,25 @@ public class CustomFieldController {
         }
     }
 
+    /**
+     * Every custom field in this tenant.
+     *
+     * <p>The admin console has always called {@code GET /api/custom-fields} for its tile count and
+     * this collection root did not exist — only the per-entity-type reads below — so the request
+     * came back {@code 405 Method Not Allowed} and the tile read "Could not be read" for every
+     * role, permanently. Confirmed in the production log group before adding this.
+     */
+    @GetMapping
+    public ResponseEntity<?> getAllFields() {
+        try {
+            return ResponseEntity.ok(customFieldService.getAllFields());
+        } catch (Exception e) {
+            logger.error("Error getting all custom fields", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ErrorResponse("Internal server error"));
+        }
+    }
+
     @GetMapping("/entity/{entityType}")
     public ResponseEntity<?> getFieldsByEntityType(@PathVariable CustomFieldEntityType entityType) {
         try {

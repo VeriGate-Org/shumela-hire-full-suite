@@ -129,7 +129,14 @@ describe('Authorization alignment', () => {
     expectNavRoles('training', ['ADMIN', 'HR_MANAGER', 'LINE_MANAGER', 'EXECUTIVE']);
     expectNavRoles('performance', ['ADMIN', 'HR_MANAGER', 'LINE_MANAGER', 'EXECUTIVE']);
     expectNavRoles('engagement', ['ADMIN', 'HR_MANAGER']);
-    expectNavRoles('compliance', ['ADMIN', 'HR_MANAGER']);
+    // Tenant configuration, not HR work: POPIA/DSAR handling, org structure and the record schema
+    // are an administrator's job, and offering them put three doors on the HR Manager's admin
+    // console that role has no business opening. Pinned here so a future permission tidy-up cannot
+    // hand them back by accident. The backend still admits HR_MANAGER to these APIs — this is the
+    // console narrowing only.
+    expectNavRoles('compliance', ['ADMIN']);
+    expectNavRoles('departments', ['ADMIN']);
+    expectNavRoles('custom-fields', ['ADMIN']);
     expectNavRoles('hr-analytics', ['ADMIN', 'HR_MANAGER', 'EXECUTIVE', 'HIRING_MANAGER', 'RECRUITER']);
     // ReportExportController is ADMIN/HR_MANAGER only — EXECUTIVE was never
     // admitted, so the entry it used to get here would have 403'd. The nav
