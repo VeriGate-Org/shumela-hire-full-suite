@@ -108,6 +108,31 @@ const toLocalInputValue = (backendDateTime: string): string => backendDateTime.s
 const toBackendDateTime = (localInputValue: string): string =>
   localInputValue.length === 16 ? `${localInputValue}:00` : localInputValue;
 
+// The datetime-local input's own `min` attribute — a browser-level floor so a time that's
+// already too soon can't even be picked, rather than only being caught after the fact. It
+// cannot express "weekdays only" or "08:00-18:00"; those stay in getScheduleError below.
+// Built from local getters only, like every other date in this file (see the comment above
+// toLocalInputValue) — never through toISOString, which would silently re-express it in UTC.
+export const minScheduledAt = (now: number = Date.now()): string => {
+  const d = new Date(now + 2 * 60 * 60 * 1000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+// Names the panelists an availability check found busy, in the same sentence shape whether
+// it's one or several: "Jane Doe is not available at this time" / "Jane Doe, John Smith are
+// not available at this time".
+export const describeUnavailablePanelists = (labels: string[]): string =>
+  `${labels.join(', ')} ${labels.length === 1 ? 'is' : 'are'} not available at this time`;
+
+// Suggestions are generated from one panelist's free slots (see checkAvailability) — this
+// keeps only the ones every OTHER panelist also has free, so a panel of three doesn't get
+// offered a time only one of them can actually make. otherChecks[i] holds one availability
+// boolean per other panelist for suggestions[i]; a suggestion with no companion checks (a
+// single-panelist interview) passes through unfiltered.
+export const suggestionsFreeForEveryone = (suggestions: string[], otherChecks: boolean[][]): string[] =>
+  suggestions.filter((_, i) => (otherChecks[i] ?? []).every(Boolean));
+
 const inputClass = (hasError?: boolean) =>
   `w-full p-3 border rounded-[2px] bg-card text-foreground focus:ring-2 focus:ring-ring/40 focus:border-ring focus:outline-none ${hasError ? 'border-destructive' : 'border-border'}`;
 
@@ -378,29 +403,41 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
     }
   };
 
+  const checkInterviewerAvailable = async (interviewerId: string, startTime: string): Promise<boolean> => {
+    const response = await apiFetch(
+      `/api/interviews/availability/interviewer/${interviewerId}?startTime=${startTime}&durationMinutes=${formData.durationMinutes}`,
+    );
+    if (!response.ok) return true; // a failed check should not itself read as a conflict
+    const data = await response.json();
+    return data.available !== false;
+  };
+
   const checkAvailability = async () => {
     // interviewerIds holds UUID strings (see interviewerOptions above) —
     // Number(...) on one of these is always NaN, which sent every
     // availability/suggestion request to ".../interviewer/NaN". Use the id
     // as-is; it's a path segment, not a number.
-    const primaryInterviewerId = formData.interviewerIds[0];
+    const [primaryInterviewerId, ...otherInterviewerIds] = formData.interviewerIds;
     if (!formData.scheduledAt || !primaryInterviewerId) return;
 
     try {
       setCheckingAvailability(true);
       const startTime = toBackendDateTime(formData.scheduledAt);
 
-      const availabilityResponse = await apiFetch(
-        `/api/interviews/availability/interviewer/${primaryInterviewerId}?startTime=${startTime}&durationMinutes=${formData.durationMinutes}`,
+      // Every panelist is checked, not just the first — a panel's second or third
+      // interviewer previously had no availability check run against them at all, so a
+      // conflict for any of them never surfaced here and was only discovered on submit.
+      const checks = await Promise.all(
+        formData.interviewerIds.map(async (id) => ({ id, available: await checkInterviewerAvailable(id, startTime) })),
       );
-
-      if (availabilityResponse.ok) {
-        const data = await availabilityResponse.json();
-        if (!data.available) {
-          setErrors((prev) => ({ ...prev, scheduledAt: 'Interviewer is not available at this time' }));
-        } else {
-          setErrors((prev) => ({ ...prev, scheduledAt: '' }));
-        }
+      const unavailable = checks.filter((c) => !c.available);
+      if (unavailable.length > 0) {
+        const labels = unavailable.map(
+          (c) => interviewerOptions.find((o) => o.value === c.id)?.label ?? c.id,
+        );
+        setErrors((prev) => ({ ...prev, scheduledAt: describeUnavailablePanelists(labels) }));
+      } else {
+        setErrors((prev) => ({ ...prev, scheduledAt: '' }));
       }
 
       const suggestionsResponse = await apiFetch(
@@ -409,7 +446,19 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
 
       if (suggestionsResponse.ok) {
         const suggestions = await suggestionsResponse.json() as string[];
-        setAvailability(suggestions);
+        if (otherInterviewerIds.length === 0) {
+          setAvailability(suggestions);
+        } else {
+          // Each suggestion is only free for the primary panelist by construction (see
+          // getSuggestedTimeSlots) — filter down to the ones everyone else is free for too,
+          // rather than offering a time that works for one person on the panel.
+          const otherChecks = await Promise.all(
+            suggestions.map((time) =>
+              Promise.all(otherInterviewerIds.map((id) => checkInterviewerAvailable(id, time))),
+            ),
+          );
+          setAvailability(suggestionsFreeForEveryone(suggestions, otherChecks));
+        }
       }
     } catch (error) {
       console.error('Error checking availability:', error);
@@ -432,9 +481,9 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
 
   // Returns why the current scheduledAt fails the weekday/business-hours/
   // lead-time rule, or null if it's fine. The Next button used to just go
-  // disabled with nothing but the static amber hint paragraph to explain
-  // why — indistinguishable from "nothing I pick ever works". This gives
-  // a specific, live reason instead.
+  // disabled with nothing but a static hint paragraph to explain why —
+  // indistinguishable from "nothing I pick ever works". This gives a
+  // specific, live reason instead, shown in the same slot as that hint.
   const getScheduleError = (): string | null => {
     if (!formData.scheduledAt) return null; // handled separately as "required"
     const d = new Date(formData.scheduledAt);
@@ -447,6 +496,19 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
     if (hoursAhead < 2) return 'Interviews must be scheduled at least 2 hours from now';
     return null;
   };
+
+  // Availability used to be checked only on blur — nothing on screen showed anything until
+  // you'd already finished typing a date, which read as "does this even work?" for anyone who
+  // paused mid-edit. A debounced effect checks as soon as there's a validly-shaped date,
+  // without waiting for the field to lose focus. Skipped while the date itself already fails
+  // getScheduleError's rule — no point asking the backend about a weekend or a Sunday 3am.
+  useEffect(() => {
+    if (!formData.scheduledAt || formData.interviewerIds.length === 0) return;
+    if (getScheduleError()) return;
+    const timeout = setTimeout(() => { void checkAvailability(); }, 400);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData.scheduledAt, formData.interviewerIds, formData.durationMinutes]);
 
   // Permissive until the application resolves (the prefill/edit fetches above are async), so this
   // never blocks a step before there's anything to judge it against — only an application that has
@@ -663,6 +725,16 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
 
   const renderScheduleStep = () => {
     const scheduleError = getScheduleError();
+    // One slot, one message: the rule by default, that same rule in red the moment it's
+    // broken, the specific panelist conflict once the backend has had a chance to answer, or
+    // a transient "checking" note while it's in flight. Previously this was two separate,
+    // sometimes-redundant blocks — a static amber rule banner below the grid that never
+    // changed, plus up to three stacked messages under the field it was restating.
+    const scheduleHint = scheduleError || errors.scheduledAt
+      || (checkingAvailability ? 'Checking availability…' : 'Weekdays only, 08:00 – 18:00. Must be at least 2 hours from now.');
+    const scheduleHintTone = scheduleError || errors.scheduledAt
+      ? 'text-red-500'
+      : checkingAvailability ? 'text-primary' : 'text-muted-foreground';
     return (
     <div>
       <h3 className="text-sm font-bold text-foreground mb-1">Date and Time</h3>
@@ -674,14 +746,12 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
           <input
             type="datetime-local"
             id="scheduled-at"
+            min={minScheduledAt()}
             value={formData.scheduledAt}
             onChange={(e) => handleInputChange('scheduledAt', e.target.value)}
-            onBlur={checkAvailability}
             className={inputClass(!!errors.scheduledAt || !!scheduleError)}
           />
-          {scheduleError && <p className="text-red-500 text-xs mt-1">{scheduleError}</p>}
-          {errors.scheduledAt && <p className="text-red-500 text-xs mt-1">{errors.scheduledAt}</p>}
-          {checkingAvailability && <p className="text-primary text-xs mt-1">Checking availability...</p>}
+          <p className={`text-xs mt-1 ${scheduleHintTone}`}>{scheduleHint}</p>
         </div>
         <div>
           <label htmlFor="duration-minutes" className={labelClass}>Duration (minutes) *</label>
@@ -699,13 +769,11 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
         </div>
       </div>
 
-      <div className="mt-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-[2px] text-xs text-amber-700 dark:text-amber-300">
-        Weekdays only, 08:00 — 18:00. Must be at least 2 hours from now.
-      </div>
-
       {availability.length > 0 && (
         <div className="mt-4 p-4 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-[2px]">
-          <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300 mb-2">Suggested available times</p>
+          <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300 mb-2">
+            {formData.interviewerIds.length > 1 ? 'Suggested times free for every panelist' : 'Suggested available times'}
+          </p>
           <div className="flex flex-wrap gap-2">
             {availability.map((time) => (
               <button
