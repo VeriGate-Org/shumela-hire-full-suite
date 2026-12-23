@@ -33,6 +33,9 @@ public class JobPostingService {
     private final UserDataRepository userRepository;
     private final HtmlSanitizerService htmlSanitizerService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private OwnWork ownWork;
+
     public JobPostingService(JobPostingDataRepository jobPostingRepository,
                              AuditLogService auditLogService,
                              JobViewLedger jobViewLedger,
@@ -355,11 +358,24 @@ public class JobPostingService {
             String searchTerm, String department, EmploymentType employmentType,
             ExperienceLevel experienceLevel, String location, Boolean remoteWork,
             JobPostingStatus status, Pageable pageable) {
-        
+        return searchJobPostingsWithFilters(searchTerm, department, employmentType, experienceLevel,
+                location, remoteWork, status, pageable, null);
+    }
+
+    /** As above, and when {@code ownerId} is given, only that person's own (see {@link OwnWork}). */
+    @Transactional(readOnly = true)
+    public Page<JobPostingResponse> searchJobPostingsWithFilters(
+            String searchTerm, String department, EmploymentType employmentType,
+            ExperienceLevel experienceLevel, String location, Boolean remoteWork,
+            JobPostingStatus status, Pageable pageable, String ownerId) {
+
         Page<JobPosting> jobPostings = jobPostingRepository.findJobsWithFilters(
-                searchTerm, department, employmentType, experienceLevel, 
-                location, remoteWork, status, pageable);
-        
+                searchTerm, department, employmentType, experienceLevel,
+                location, remoteWork, status, ownerId == null ? pageable : OwnWork.EVERYTHING);
+        if (ownerId != null) {
+            jobPostings = OwnWork.page(jobPostings.getContent(), ownWork.postingFilter(ownerId), pageable);
+        }
+
         return jobPostings.map(JobPostingResponse::fromEntity);
     }
     
@@ -661,7 +677,14 @@ public class JobPostingService {
      */
     @Transactional(readOnly = true)
     public JobPostingSummaryResponse summary() {
-        return JobPostingSummaryResponse.from(jobPostingRepository.findAll(), LocalDateTime.now());
+        return summary(null);
+    }
+
+    /** When {@code ownerId} is given, only that person's own adverts (see {@link OwnWork}). */
+    @Transactional(readOnly = true)
+    public JobPostingSummaryResponse summary(String ownerId) {
+        return JobPostingSummaryResponse.from(
+                ownerId == null ? jobPostingRepository.findAll() : ownWork.postingsOf(ownerId), LocalDateTime.now());
     }
 
     @Transactional(readOnly = true)

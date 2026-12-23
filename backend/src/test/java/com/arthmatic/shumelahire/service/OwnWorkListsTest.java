@@ -1,12 +1,16 @@
 package com.arthmatic.shumelahire.service;
 
+import com.arthmatic.shumelahire.controller.JobPostingController;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ApplicationStatus;
 import com.arthmatic.shumelahire.entity.Interview;
 import com.arthmatic.shumelahire.entity.InterviewStatus;
 import com.arthmatic.shumelahire.entity.JobPosting;
+import com.arthmatic.shumelahire.entity.JobPostingStatus;
 import com.arthmatic.shumelahire.entity.Offer;
 import com.arthmatic.shumelahire.entity.OfferStatus;
+import com.arthmatic.shumelahire.entity.Requisition;
+import com.arthmatic.shumelahire.entity.Requisition.RequisitionStatus;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
@@ -14,27 +18,32 @@ import com.arthmatic.shumelahire.repository.OfferDataRepository;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 import com.arthmatic.shumelahire.repository.UserDataRepository;
 import com.arthmatic.shumelahire.security.ActorResolver;
+import com.arthmatic.shumelahire.service.kpi.TimeToHireKpiService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * The "Your vacancies" filter on Applications, Interviews and Offers: the list is filtered before
+ * The "Your vacancies" filter on Requisitions, Job Postings, Applications, Interviews and Offers: the list is filtered before
  * it is paged, and the counts above it cover the same records.
  */
 class OwnWorkListsTest {
@@ -127,6 +136,81 @@ class OwnWorkListsTest {
     }
 
     @Test
+    @DisplayName("Requisitions: raised by me, assigned to me or on my team, in the order asked for")
+    void requisitions() {
+        Requisition raised = requisition("r-raised", 3);
+        raised.setCreatedBy(ME);
+        Requisition assigned = requisition("r-assigned", 1);
+        assigned.setAssignedRecruiterIds(List.of("colleague", ME));
+        Requisition team = requisition("r-team", 2);
+        team.setTeamMemberIds(List.of(ME));
+        List<Requisition> all = List.of(requisition("r-theirs", 0), raised, assigned, team);
+        RequisitionDataRepository repository = mock(RequisitionDataRepository.class);
+        Sort longestWait = Sort.by("updatedAt");
+        // Sorts only when asked to, as the real repository does.
+        when(repository.findAll(any(Pageable.class))).thenAnswer(call -> {
+            Pageable page = call.getArgument(0);
+            return cut(page.getSort().equals(longestWait)
+                    ? all.stream().sorted(Comparator.comparing(Requisition::getUpdatedAt)).toList() : all, page);
+        });
+        when(repository.findByStatus(eq(RequisitionStatus.DRAFT), any())).thenAnswer(call -> cut(all, call.getArgument(1)));
+        when(repository.findByStatusOrderByCreatedAtDesc(any())).thenReturn(List.of());
+        when(repository.findByStatusOrderByCreatedAtDesc(RequisitionStatus.DRAFT)).thenReturn(all);
+        RequisitionService service = new RequisitionService();
+        ReflectionTestUtils.setField(service, "requisitionRepository", repository);
+
+        var own = service.search(null, PageRequest.of(0, 2, longestWait), ME);
+        assertEquals(List.of("r-assigned", "r-team"), own.getContent().stream().map(Requisition::getId).toList());
+        assertEquals(3, own.getTotalElements());
+        assertEquals(3, service.search(RequisitionStatus.DRAFT, FIRST_ONE, ME).getTotalElements());
+        assertEquals(3, service.summary(ME).getTotal());
+
+        assertEquals(4, service.search(null, FIRST_ONE, null).getTotalElements());
+        assertEquals(4, service.summary().getTotal());
+
+        TimeToHireKpiService kpi = new TimeToHireKpiService();
+        ReflectionTestUtils.setField(kpi, "requisitionRepository", repository);
+        assertEquals(3, kpi.summary(ME).getTotalConsidered());
+        assertEquals(4, kpi.summary().getTotalConsidered());
+    }
+
+    @Test
+    @DisplayName("Job postings: mine, and those advertised from my requisitions")
+    void jobPostings() {
+        Requisition assigned = requisition("r-1", 0);
+        assigned.setAssignedRecruiterIds(List.of(ME));
+        RequisitionDataRepository requisitions = mock(RequisitionDataRepository.class);
+        when(requisitions.findAll()).thenReturn(List.of(assigned));
+        List<JobPosting> all = List.of(posting("theirs", "colleague", "r-2"), posting("raised", ME, null),
+                posting("from-mine", "colleague", "r-1"));
+        JobPostingDataRepository postings = mock(JobPostingDataRepository.class);
+        when(postings.findAll()).thenReturn(all);
+        when(postings.findJobsWithFilters(any(), any(), any(), any(), any(), any(), any(), any(Pageable.class)))
+                .thenAnswer(call -> cut(all, call.getArgument(7)));
+        JobPostingService service = new JobPostingService(postings, null, null, null, null, requisitions, null, null);
+        ReflectionTestUtils.setField(service, "ownWork", new OwnWork(postings, requisitions, applications));
+
+        var second = service.searchJobPostingsWithFilters(null, null, null, null, null, null, null,
+                PageRequest.of(1, 1), ME);
+        assertEquals("from-mine", second.getContent().get(0).getId());
+        assertEquals(2, second.getTotalElements());
+        assertEquals(2, service.summary(ME).getTotal());
+
+        assertEquals(3, service.searchJobPostingsWithFilters(null, null, null, null, null, null, null, FIRST_ONE)
+                .getTotalElements());
+        assertEquals(3, service.summary().getTotal());
+    }
+
+    @Test
+    @DisplayName("Job postings refuse an unmatched caller with a 403, not a 500")
+    void jobPostingsRefuseAnUnknownCaller() {
+        JobPostingController controller = new JobPostingController(mock(JobPostingService.class),
+                new ActorResolver(mock(UserDataRepository.class)));
+        assertThrows(AccessDeniedException.class, () -> controller.searchJobPostingsWithFilters(
+                null, null, null, null, null, null, null, 0, 10, "createdAt", "desc", true, null));
+    }
+
+    @Test
     @DisplayName("Someone who cannot be matched to a user is refused, not shown everyone's")
     void unknownCallerIsRefused() {
         ActorResolver resolver = new ActorResolver(mock(UserDataRepository.class));
@@ -138,6 +222,24 @@ class OwnWorkListsTest {
         int start = (int) Math.min(page.getOffset(), all.size());
         int end = Math.min(start + page.getPageSize(), all.size());
         return new PageImpl<>(new ArrayList<>(all.subList(start, end)), page, all.size());
+    }
+
+    private static Requisition requisition(String id, int daysLater) {
+        Requisition requisition = new Requisition();
+        requisition.setId(id);
+        requisition.setCreatedBy("colleague");
+        requisition.setStatus(RequisitionStatus.DRAFT);
+        requisition.setUpdatedAt(LocalDateTime.of(2026, 12, 1, 8, 0).plusDays(daysLater));
+        return requisition;
+    }
+
+    private static JobPosting posting(String id, String createdBy, String requisitionId) {
+        JobPosting posting = new JobPosting();
+        posting.setId(id);
+        posting.setCreatedBy(createdBy);
+        posting.setRequisitionId(requisitionId);
+        posting.setStatus(JobPostingStatus.DRAFT);
+        return posting;
     }
 
     private static Application application(String id, String postingId) {

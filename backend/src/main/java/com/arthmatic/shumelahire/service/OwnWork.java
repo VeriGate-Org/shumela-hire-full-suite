@@ -21,8 +21,8 @@ import java.util.stream.Collectors;
 
 /**
  * What counts as one person's own work, for the "Your vacancies" filter on the recruiter dashboard
- * and the Applications, Pipeline, Interviews and Offers pages. One definition, so the dashboard and
- * the pages it links to cannot disagree.
+ * and the Requisitions, Job Postings, Applications, Pipeline, Interviews and Offers pages. One
+ * definition, so the dashboard and the pages it links to cannot disagree.
  *
  * <p>A vacancy is theirs when they posted or submitted it, or when it is advertised from a
  * requisition they raised or are assigned to (as a recruiter or on its team), whoever then posted
@@ -48,17 +48,24 @@ public class OwnWork {
         this.applications = applications;
     }
 
-    public List<JobPosting> postingsOf(String userId) {
+    /** Requisitions they raised, or are assigned to as a recruiter or on the team. */
+    public static Predicate<Requisition> requisitionsOf(String userId) {
+        return requisition -> userId.equals(requisition.getCreatedBy())
+                || contains(requisition.getAssignedRecruiterIds(), userId)
+                || contains(requisition.getTeamMemberIds(), userId);
+    }
+
+    public Predicate<JobPosting> postingFilter(String userId) {
         Set<String> requisitionIds = requisitions.findAll().stream()
-                .filter(requisition -> userId.equals(requisition.getCreatedBy())
-                        || contains(requisition.getAssignedRecruiterIds(), userId)
-                        || contains(requisition.getTeamMemberIds(), userId))
+                .filter(requisitionsOf(userId))
                 .map(Requisition::getId)
                 .collect(Collectors.toSet());
-        return jobPostings.findAll().stream()
-                .filter(posting -> posting.isRaisedBy(userId)
-                        || (posting.getRequisitionId() != null && requisitionIds.contains(posting.getRequisitionId())))
-                .toList();
+        return posting -> posting.isRaisedBy(userId)
+                || (posting.getRequisitionId() != null && requisitionIds.contains(posting.getRequisitionId()));
+    }
+
+    public List<JobPosting> postingsOf(String userId) {
+        return jobPostings.findAll().stream().filter(postingFilter(userId)).toList();
     }
 
     public Set<String> applicationIdsOf(String userId) {

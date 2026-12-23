@@ -125,7 +125,7 @@ export default function RecruiterDashboard({ actions, roleLabel }: RoleDashboard
 
       <DutyDecisionBar
         duties={[
-          duty('advertsPastDeadline', 'advert is past its closing date', 'adverts are past their closing date', 'Open job postings', '/job-postings'),
+          duty('advertsPastDeadline', 'advert is past its closing date', 'adverts are past their closing date', 'Open job postings', page('/job-postings')),
           duty('offersLapsed', 'offer expired without an answer', 'offers expired without an answer', 'Open offers', page('/offers')),
           duty('offersExpiringSoon', 'offer expires soon', 'offers expire soon', 'Open offers', page('/offers')),
           duty('interviewsAwaitingFeedback', 'interview has no feedback', 'interviews have no feedback', 'Open interviews', page('/interviews')),

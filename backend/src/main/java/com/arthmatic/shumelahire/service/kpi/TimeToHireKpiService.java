@@ -5,6 +5,7 @@ import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.entity.Requisition.RequisitionStatus;
 import com.arthmatic.shumelahire.entity.RequisitionKpiBucket;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
+import com.arthmatic.shumelahire.service.OwnWork;
 import com.arthmatic.shumelahire.service.common.WorkingDayCalculator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -30,7 +31,16 @@ public class TimeToHireKpiService {
     private WorkingDayCalculator workingDayCalculator;
 
     public TimeToHireKpiSummaryResponse summary() {
-        return TimeToHireKpiSummaryResponse.from(allRequisitions(), this::classify, this::workingDaysElapsed);
+        return summary(null);
+    }
+
+    /** When {@code ownerId} is given, only that person's own requisitions (see {@link OwnWork}). */
+    public TimeToHireKpiSummaryResponse summary(String ownerId) {
+        List<Requisition> requisitions = allRequisitions();
+        if (ownerId != null) {
+            requisitions.removeIf(OwnWork.requisitionsOf(ownerId).negate());
+        }
+        return TimeToHireKpiSummaryResponse.from(requisitions, this::classify, this::workingDaysElapsed);
     }
 
     private List<Requisition> allRequisitions() {

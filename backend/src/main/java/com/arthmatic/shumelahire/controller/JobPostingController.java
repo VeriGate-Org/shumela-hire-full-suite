@@ -254,14 +254,17 @@ public class JobPostingController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "publishedAt") String sort,
             @RequestParam(defaultValue = "desc") String direction,
+            @RequestParam(defaultValue = "false") boolean mine,
             Authentication authentication) {
+        // Outside the try: a refusal must stay a 403, not become a 500.
+        String ownerId = actorResolver.ownerFilter(mine, authentication);
         try {
             Sort.Direction sortDirection = Sort.Direction.fromString(direction);
             Pageable pageable = PageRequest.of(page, size, Sort.by(sortDirection, sort));
 
             Page<JobPostingResponse> results = jobPostingService.searchJobPostingsWithFilters(
                     search, department, employmentType, experienceLevel,
-                    location, remoteWork, status, pageable);
+                    location, remoteWork, status, pageable, ownerId);
             return ResponseEntity.ok(forViewer(results, authentication));
         } catch (Exception e) {
             logger.error("Error searching job postings with filters", e);
@@ -582,8 +585,9 @@ public class JobPostingController {
      * GET /api/job-postings/summary
      */
     @GetMapping("/summary")
-    public ResponseEntity<JobPostingSummaryResponse> summary() {
-        return ResponseEntity.ok(jobPostingService.summary());
+    public ResponseEntity<JobPostingSummaryResponse> summary(
+            @RequestParam(defaultValue = "false") boolean mine, Authentication authentication) {
+        return ResponseEntity.ok(jobPostingService.summary(actorResolver.ownerFilter(mine, authentication)));
     }
 
     @GetMapping("/statistics")
