@@ -7,6 +7,7 @@ import EmptyState from '@/components/EmptyState';
 import { getEnumLabel } from '@/utils/enumLabels';
 import { useAuth } from '@/contexts/AuthContext';
 import { getApplicantId, getApplications, getInterviewsForApplication } from '@/services/candidateService';
+import { sanitizeHtmlForRender, wrapLegacyPlainText } from '@/lib/richText';
 import {
   CalendarIcon,
   ClockIcon,
@@ -617,7 +618,10 @@ export default function InterviewSchedulePage() {
                             <ExclamationTriangleIcon className="w-3.5 h-3.5" />
                             Preparation Tips
                           </div>
-                          <p className="text-[0.8125rem] text-gray-500 leading-relaxed">{interview.notes}</p>
+                          <div
+                            className="prose prose-sm max-w-none text-[0.8125rem] text-gray-500 leading-relaxed"
+                            dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(interview.notes)) }}
+                          />
                         </div>
                       )}
 
@@ -914,7 +918,10 @@ export default function InterviewSchedulePage() {
                 {selectedInterview.notes && (
                   <div className="mt-6 p-4 bg-violet-50 border border-violet-100 rounded-card">
                     <h4 className="font-semibold text-violet-800 mb-2 text-sm uppercase tracking-wider">Interview Notes</h4>
-                    <p className="text-violet-700 text-sm">{selectedInterview.notes}</p>
+                    <div
+                      className="prose prose-sm max-w-none text-violet-700 text-sm"
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(selectedInterview.notes)) }}
+                    />
                   </div>
                 )}
 

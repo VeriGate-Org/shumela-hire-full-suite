@@ -14,6 +14,8 @@ import { CardSkeleton } from '@/components/LoadingComponents';
 import ErrorState from '@/components/ErrorState';
 import DocumentLibraryPicker from '@/components/documents/DocumentLibraryPicker';
 import { interviewPanelService } from '@/services/interviewPanelService';
+import RichTextEditor from '@/components/richtext/RichTextEditor';
+import { sanitizeHtmlForRender, wrapLegacyPlainText } from '@/lib/richText';
 
 interface InterviewSchedulerProps {
   interviewId?: number;
@@ -826,22 +828,18 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
 
       <div className="mb-4">
         <label className={labelClass}>Interview Agenda</label>
-        <textarea
+        <RichTextEditor
           value={formData.agenda}
-          onChange={(e) => handleInputChange('agenda', e.target.value)}
-          rows={3}
-          className={inputClass()}
+          onChange={(html) => handleInputChange('agenda', html)}
           placeholder="Outline the topics and structure of the interview..."
         />
       </div>
 
       <div className="mb-4">
         <label className={labelClass}>Instructions for Candidate</label>
-        <textarea
+        <RichTextEditor
           value={formData.instructions}
-          onChange={(e) => handleInputChange('instructions', e.target.value)}
-          rows={3}
-          className={inputClass()}
+          onChange={(html) => handleInputChange('instructions', html)}
           placeholder="What to prepare, where to go, what to bring..."
         />
       </div>
@@ -894,12 +892,12 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
           </div>
           {formData.agenda && (
             <div className="md:col-span-2">
-              <ReviewCard label="Agenda" value={formData.agenda} />
+              <ReviewCard label="Agenda" html={formData.agenda} />
             </div>
           )}
           {formData.instructions && (
             <div className="md:col-span-2">
-              <ReviewCard label="Candidate Instructions" value={formData.instructions} />
+              <ReviewCard label="Candidate Instructions" html={formData.instructions} />
             </div>
           )}
         </div>
@@ -981,11 +979,18 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
   );
 }
 
-function ReviewCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function ReviewCard({ label, value, sub, html }: { label: string; value?: string; sub?: string; html?: string }) {
   return (
     <div className="bg-muted/50 border border-border rounded-[2px] p-4">
       <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-[0.05em] mb-1">{label}</div>
-      <div className="text-sm font-semibold text-foreground break-words">{value}</div>
+      {html !== undefined ? (
+        <div
+          className="prose prose-sm max-w-none text-sm text-foreground"
+          dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(html)) }}
+        />
+      ) : (
+        <div className="text-sm font-semibold text-foreground break-words">{value}</div>
+      )}
       {sub && <div className="text-xs text-muted-foreground mt-0.5">{sub}</div>}
     </div>
   );

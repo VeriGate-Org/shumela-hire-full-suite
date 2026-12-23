@@ -37,16 +37,33 @@ public class DocumentLibraryController {
     @Autowired
     private ActorResolver actorResolver;
 
+    /**
+     * The non-file fields are {@code @RequestPart}, not {@code @RequestParam}.
+     *
+     * <p>{@code @RequestParam} resolves a text field through the servlet <em>parameter map</em>,
+     * which aws-serverless-java-container does not populate from a multipart body — so in every
+     * deployed environment this answered
+     * {@code 400 "Required request parameter 'title' ... is not present"} to a perfectly
+     * well-formed upload, while the same request worked locally under plain Tomcat (which does
+     * populate it). The file part always arrived, because {@code MultipartFile} resolves through
+     * {@code MultipartResolutionDelegate} — the parts map — rather than the parameter map; that
+     * split is what made the failure look like a client mistake.
+     *
+     * <p>{@code category} is taken as a String and converted here: binding an enum directly would
+     * need a message converter that can read one from a part body, which there isn't.
+     * The wire format is unchanged — same field names, same multipart encoding, no client change.
+     */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<?> upload(Authentication authentication,
-                                     @RequestParam("file") MultipartFile file,
-                                     @RequestParam String title,
-                                     @RequestParam(required = false) String description,
-                                     @RequestParam DocumentLibraryCategory category) {
+                                     @RequestPart("file") MultipartFile file,
+                                     @RequestPart("title") String title,
+                                     @RequestPart(value = "description", required = false) String description,
+                                     @RequestPart("category") String category) {
         try {
+            DocumentLibraryCategory parsedCategory = DocumentLibraryCategory.valueOf(category.trim());
             String actorId = actorResolver.userId(authentication).orElse(null);
-            DocumentLibraryItem saved = documentLibraryService.upload(title, description, category, file, actorId);
+            DocumentLibraryItem saved = documentLibraryService.upload(title, description, parsedCategory, file, actorId);
             return ResponseEntity.status(HttpStatus.CREATED).body(saved);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
