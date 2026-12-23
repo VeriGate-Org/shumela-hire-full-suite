@@ -368,6 +368,7 @@ public class DynamoOfferRepository extends DynamoRepository<OfferItem, Offer>
         }
         offer.setJobTitle(item.getJobTitle());
         offer.setDepartment(item.getDepartment());
+        offer.setDivision(item.getDivision());
         offer.setReportingManager(item.getReportingManager());
         offer.setWorkLocation(item.getWorkLocation());
         offer.setRemoteWorkAllowed(item.getRemoteWorkAllowed());
@@ -422,6 +423,10 @@ public class DynamoOfferRepository extends DynamoRepository<OfferItem, Offer>
         if (item.getLatestStartDate() != null) {
             offer.setLatestStartDate(LocalDate.parse(item.getLatestStartDate()));
         }
+        offer.setAsrClauseApplicable(item.getAsrClauseApplicable());
+        offer.setAsrReviewYear(item.getAsrReviewYear());
+        offer.setOfferLetterTemplateId(item.getOfferLetterTemplateId());
+        offer.setContractTemplateId(item.getContractTemplateId());
         if (item.getOfferExpiryDate() != null) {
             offer.setOfferExpiryDate(TimestampUtils.parseTimestamp(item.getOfferExpiryDate()));
         }
@@ -574,6 +579,7 @@ public class DynamoOfferRepository extends DynamoRepository<OfferItem, Offer>
         }
         item.setJobTitle(entity.getJobTitle());
         item.setDepartment(entity.getDepartment());
+        item.setDivision(entity.getDivision());
         item.setReportingManager(entity.getReportingManager());
         item.setWorkLocation(entity.getWorkLocation());
         item.setRemoteWorkAllowed(entity.getRemoteWorkAllowed());
@@ -625,6 +631,10 @@ public class DynamoOfferRepository extends DynamoRepository<OfferItem, Offer>
         if (entity.getLatestStartDate() != null) {
             item.setLatestStartDate(entity.getLatestStartDate().toString());
         }
+        item.setAsrClauseApplicable(entity.getAsrClauseApplicable());
+        item.setAsrReviewYear(entity.getAsrReviewYear());
+        item.setOfferLetterTemplateId(entity.getOfferLetterTemplateId());
+        item.setContractTemplateId(entity.getContractTemplateId());
         if (entity.getOfferExpiryDate() != null) {
             item.setOfferExpiryDate(entity.getOfferExpiryDate().format(ISO_FMT));
         }

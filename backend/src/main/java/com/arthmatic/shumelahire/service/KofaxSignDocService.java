@@ -14,6 +14,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -54,6 +55,9 @@ public class KofaxSignDocService implements ESignatureService {
     @Autowired
     private ESignatureEventApplier eventApplier;
 
+    @Autowired
+    private ContractDocumentService contractDocumentService;
+
     private final RestTemplate restTemplate = new RestTemplate();
 
     private String cachedAccessToken;
@@ -63,11 +67,17 @@ public class KofaxSignDocService implements ESignatureService {
     public String sendForSignature(Offer offer, String signerEmail, String signerName) {
         logger.info("Sending offer {} for e-signature to {} via Kofax SignDoc", offer.getOfferNumber(), signerEmail);
 
-        String documentContent = buildOfferDocument(offer);
+        byte[] documentBytes;
+        try {
+            documentBytes = contractDocumentService.renderOfferPackage(offer);
+        } catch (IOException e) {
+            logger.error("Failed to render contract document for offer {}: {}", offer.getOfferNumber(), e.getMessage());
+            throw new RuntimeException("Failed to render contract document", e);
+        }
         String packageId = createPackage(
             "Offer Letter - " + offer.getOfferNumber(),
-            documentContent.getBytes(),
-            "text/html",
+            documentBytes,
+            "application/pdf",
             signerEmail, signerName
         );
         startPackage(packageId);
@@ -280,19 +290,6 @@ public class KofaxSignDocService implements ESignatureService {
             case "CANCELED", "CANCELLED" -> "voided";
             default -> state.toLowerCase(Locale.ROOT);
         };
-    }
-
-    private String buildOfferDocument(Offer offer) {
-        return "<html><body>" +
-            "<h1>Offer of Employment</h1>" +
-            "<p>Offer Number: " + offer.getOfferNumber() + "</p>" +
-            "<p>Position: " + offer.getJobTitle() + "</p>" +
-            "<p>Department: " + offer.getDepartment() + "</p>" +
-            "<p>Base Salary: " + offer.getCurrency() + " " + offer.getBaseSalary() + "</p>" +
-            "<p>Start Date: " + offer.getStartDate() + "</p>" +
-            "<br/><p>Signature: _______________</p>" +
-            "<p>Date: _______________</p>" +
-            "</body></html>";
     }
 
     private HttpHeaders createAuthHeaders() {

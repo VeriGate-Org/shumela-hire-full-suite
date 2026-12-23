@@ -50,6 +50,7 @@ public class OfferItem {
     private String negotiationStatus;
     private String jobTitle;
     private String department;
+    private String division;
     private String reportingManager;
     private String workLocation;
     private Boolean remoteWorkAllowed;
@@ -81,6 +82,8 @@ public class OfferItem {
     private Boolean startDateFlexible;
     private String earliestStartDate;
     private String latestStartDate;
+    private Boolean asrClauseApplicable;
+    private Integer asrReviewYear;
     private String offerExpiryDate;
     private String offerSentAt;
     private String candidateViewedAt;
@@ -217,6 +220,9 @@ public class OfferItem {
     public String getDepartment() { return department; }
     public void setDepartment(String department) { this.department = department; }
 
+    public String getDivision() { return division; }
+    public void setDivision(String division) { this.division = division; }
+
     public String getReportingManager() { return reportingManager; }
     public void setReportingManager(String reportingManager) { this.reportingManager = reportingManager; }
 
@@ -309,6 +315,12 @@ public class OfferItem {
 
     public String getLatestStartDate() { return latestStartDate; }
     public void setLatestStartDate(String latestStartDate) { this.latestStartDate = latestStartDate; }
+
+    public Boolean getAsrClauseApplicable() { return asrClauseApplicable; }
+    public void setAsrClauseApplicable(Boolean asrClauseApplicable) { this.asrClauseApplicable = asrClauseApplicable; }
+
+    public Integer getAsrReviewYear() { return asrReviewYear; }
+    public void setAsrReviewYear(Integer asrReviewYear) { this.asrReviewYear = asrReviewYear; }
 
     public String getOfferExpiryDate() { return offerExpiryDate; }
     public void setOfferExpiryDate(String offerExpiryDate) { this.offerExpiryDate = offerExpiryDate; }

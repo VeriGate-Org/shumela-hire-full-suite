@@ -46,6 +46,13 @@ public class Offer extends TenantAwareEntity {
 
     private String department;
 
+    /**
+     * The level above department the real contract letters name separately ("Group Risk
+     * Division" / "Client Support and Growth Division") — {@code department} alone can't carry
+     * it. Register #92, contract document generation.
+     */
+    private String division;
+
     private String reportingManager;
 
     private String workLocation;
@@ -111,6 +118,15 @@ public class Offer extends TenantAwareEntity {
     private LocalDate earliestStartDate;
 
     private LocalDate latestStartDate;
+
+    /**
+     * Whether this permanent offer's initial package already absorbs the annual salary review
+     * normally run in July — a per-offer HR judgement call nothing else in this model can derive.
+     * Register #92, contract document generation.
+     */
+    private Boolean asrClauseApplicable = false;
+
+    private Integer asrReviewYear;
 
     // Offer Lifecycle
     private LocalDateTime offerExpiryDate;
@@ -415,6 +431,14 @@ public class Offer extends TenantAwareEntity {
         this.department = department;
     }
 
+    public String getDivision() {
+        return division;
+    }
+
+    public void setDivision(String division) {
+        this.division = division;
+    }
+
     public String getReportingManager() {
         return reportingManager;
     }
@@ -661,6 +685,22 @@ public class Offer extends TenantAwareEntity {
 
     public void setLatestStartDate(LocalDate latestStartDate) {
         this.latestStartDate = latestStartDate;
+    }
+
+    public Boolean getAsrClauseApplicable() {
+        return asrClauseApplicable;
+    }
+
+    public void setAsrClauseApplicable(Boolean asrClauseApplicable) {
+        this.asrClauseApplicable = asrClauseApplicable;
+    }
+
+    public Integer getAsrReviewYear() {
+        return asrReviewYear;
+    }
+
+    public void setAsrReviewYear(Integer asrReviewYear) {
+        this.asrReviewYear = asrReviewYear;
     }
 
     public LocalDateTime getOfferExpiryDate() {
