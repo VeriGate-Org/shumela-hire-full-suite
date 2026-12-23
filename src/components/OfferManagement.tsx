@@ -295,6 +295,7 @@ export default function OfferManagement() {
   const [showLetterModal, setShowLetterModal] = useState(false);
   const [letterOffer, setLetterOffer] = useState<Offer | null>(null);
   const [letterGenerated, setLetterGenerated] = useState<Record<number, boolean>>({});
+  const [letterLoading, setLetterLoading] = useState<number | null>(null);
   const [showPayrollModal, setShowPayrollModal] = useState(false);
   const [payrollOffer, setPayrollOffer] = useState<Offer | null>(null);
   const [payrollSending, setPayrollSending] = useState(false);
@@ -664,7 +665,10 @@ export default function OfferManagement() {
         if (actionType === 'approve' && selectedOffer) {
           setLetterGenerated(prev => ({ ...prev, [selectedOffer.id]: true }));
           toast('Offer approved -- letter generated automatically', 'success');
-          window.open('/reports/offer-letter-sample.pdf', '_blank');
+          openOfferDocumentPreview(selectedOffer.id).catch(error => {
+            console.error('Error generating offer letter preview:', error);
+            toast(error instanceof Error ? error.message : 'Failed to generate offer letter preview', 'error');
+          });
         }
         if (actionType === 'accept' && selectedOffer) {
           setPayrollOffer(selectedOffer);
@@ -750,21 +754,54 @@ export default function OfferManagement() {
     );
   }
 
+  const openOfferDocumentPreview = async (offerId: number) => {
+    const blob = await contractDocumentService.previewOfferDocument(offerId);
+    const url = window.URL.createObjectURL(blob);
+    window.open(url, '_blank');
+    // Revoked after a delay rather than immediately: the new tab needs time to actually
+    // fetch the blob URL before it's invalidated out from under it.
+    setTimeout(() => window.URL.revokeObjectURL(url), 30000);
+  };
+
   const handlePreviewDocument = async () => {
     if (!eSignOffer) return;
     setPreviewLoading(true);
     try {
-      const blob = await contractDocumentService.previewOfferDocument(eSignOffer.id);
-      const url = window.URL.createObjectURL(blob);
-      window.open(url, '_blank');
-      // Revoked after a delay rather than immediately: the new tab needs time to actually
-      // fetch the blob URL before it's invalidated out from under it.
-      setTimeout(() => window.URL.revokeObjectURL(url), 30000);
+      await openOfferDocumentPreview(eSignOffer.id);
     } catch (error) {
       console.error('Error generating document preview:', error);
       toast(error instanceof Error ? error.message : 'Failed to generate document preview', 'error');
     } finally {
       setPreviewLoading(false);
+    }
+  };
+
+  const handleGenerateLetter = async () => {
+    if (!letterOffer) return;
+    setLetterLoading(letterOffer.id);
+    try {
+      await openOfferDocumentPreview(letterOffer.id);
+      setLetterGenerated(prev => ({ ...prev, [letterOffer.id]: true }));
+      toast('Offer letter generated successfully', 'success');
+      setShowLetterModal(false);
+      setLetterOffer(null);
+    } catch (error) {
+      console.error('Error generating offer letter:', error);
+      toast(error instanceof Error ? error.message : 'Failed to generate offer letter', 'error');
+    } finally {
+      setLetterLoading(null);
+    }
+  };
+
+  const handleViewLetter = async (offer: Offer) => {
+    setLetterLoading(offer.id);
+    try {
+      await openOfferDocumentPreview(offer.id);
+    } catch (error) {
+      console.error('Error generating offer letter preview:', error);
+      toast(error instanceof Error ? error.message : 'Failed to generate offer letter preview', 'error');
+    } finally {
+      setLetterLoading(null);
     }
   };
 
@@ -1268,14 +1305,13 @@ export default function OfferManagement() {
                           </button>
                         )}
                         {letterGenerated[offer.id] && (
-                          <a
-                            href="/reports/offer-letter-sample.pdf"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="btn-secondary px-3.5 py-1.5 text-xs inline-flex items-center"
+                          <button
+                            onClick={() => handleViewLetter(offer)}
+                            disabled={letterLoading === offer.id}
+                            className="btn-secondary px-3.5 py-1.5 text-xs"
                           >
-                            View Letter
-                          </a>
+                            {letterLoading === offer.id ? 'Generating...' : 'View Letter'}
+                          </button>
                         )}
                         {offer.status === 'SENT' && (!eSignStatuses[offer.id] || eSignStatuses[offer.id] === 'not_sent') && (
                           <button
@@ -1772,16 +1808,11 @@ id="offer-notice"
                 Cancel
               </button>
               <button
-                onClick={() => {
-                  setLetterGenerated(prev => ({ ...prev, [letterOffer.id]: true }));
-                  toast('Offer letter generated successfully', 'success');
-                  setShowLetterModal(false);
-                  setLetterOffer(null);
-                  window.open('/reports/offer-letter-sample.pdf', '_blank');
-                }}
+                onClick={handleGenerateLetter}
+                disabled={letterLoading === letterOffer.id}
                 className="btn-primary px-5 py-2 text-sm"
               >
-                Generate Letter
+                {letterLoading === letterOffer.id ? 'Generating...' : 'Generate Letter'}
               </button>
             </div>
           </div>
