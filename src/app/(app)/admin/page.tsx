@@ -98,6 +98,7 @@ export default function AdminConsolePage() {
     built.push({ ...area('document-templates'), detail: null, state: 'settled' });
     built.push({ ...area('branding'), detail: null, state: 'settled' });
     built.push({ ...area('reference-check-questions'), detail: null, state: 'settled' });
+    built.push({ ...area('interview-questions'), detail: null, state: 'settled' });
 
     // Filtered on both gates, the same two the sidebar entries applied before this console
     // replaced them. A tile is a door, and a door to a page this tenant does not license — or this

@@ -4,7 +4,7 @@ import React from 'react';
 import IdentityBand from '@/components/record/IdentityBand';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFeatureGate } from '@/contexts/FeatureGateContext';
-import { CardGrid, CountCard, DutyDecisionBar, ListCard, PanelGrid, listOf, plural, totalOf, useReading } from '../desk';
+import { CardGrid, CountCard, DutyDecisionBar, ListCard, PanelGrid, QuickLinks, listOf, plural, totalOf, useReading } from '../desk';
 import type { ListRow, RoleDashboardViewProps } from '../desk';
 import { useApprovals } from '../useApprovals';
 
@@ -82,6 +82,10 @@ export default function HrAdministratorDashboard({ actions, roleLabel }: RoleDas
           empty="Nothing you raised is waiting on someone else." href="/approvals" action="Open approvals"
         />
       </PanelGrid>
+      {/* This role holds interview_questions:manage but not view_admin_console, so the
+          Administration sidebar entry and console tile (the usual way in) are both invisible to
+          it — this is the only way an HR Administrator can reach the question bank at all. */}
+      <QuickLinks links={[{ label: 'Interview question bank', href: '/settings/interview-questions' }]} />
     </div>
   );
 }
