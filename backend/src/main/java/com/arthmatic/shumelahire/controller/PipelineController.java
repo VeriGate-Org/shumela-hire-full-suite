@@ -104,6 +104,23 @@ public class PipelineController {
         }
     }
 
+    /**
+     * Correct applications whose status and stage were left disagreeing before board moves updated
+     * both. Reports what it would change unless {@code apply=true}.
+     * POST /api/pipeline/repair-status
+     */
+    @PostMapping("/repair-status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<com.arthmatic.shumelahire.service.StatusStageRepairService.Result> repairStatus(
+            @RequestParam(defaultValue = "false") boolean apply,
+            org.springframework.security.core.Authentication authentication) {
+        return ResponseEntity.ok(statusStageRepairService.repair(
+                apply, actorResolver.userId(authentication).orElse("SYSTEM")));
+    }
+
+    @Autowired
+    private com.arthmatic.shumelahire.service.StatusStageRepairService statusStageRepairService;
+
     // Query operations
     @GetMapping("/applications/{applicationId}/timeline")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")

@@ -1,6 +1,7 @@
 package com.arthmatic.shumelahire.service;
 
 import com.arthmatic.shumelahire.entity.Application;
+import com.arthmatic.shumelahire.entity.ApplicationStatus;
 import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.entity.PipelineTransition;
 import com.arthmatic.shumelahire.entity.TransitionType;
@@ -67,6 +68,22 @@ class PipelineServiceTest {
                 application, PipelineStage.BACKGROUND_CHECK, PipelineStage.OFFER_PREPARATION);
         verify(applicationRepository).save(application);
         assertEquals(PipelineStage.OFFER_PREPARATION, application.getPipelineStage());
+    }
+
+    @Test
+    @DisplayName("A board move takes the status with it, so lists and counts by status follow")
+    void statusFollowsTheMove() {
+        application.setStatus(ApplicationStatus.SUBMITTED);
+        service.moveApplicationToStage(application, PipelineStage.OFFER_PREPARATION, TransitionType.PROGRESSION,
+                "cleared", null, "hr-1", false, null);
+        assertEquals(ApplicationStatus.OFFER_PENDING, application.getStatus());
+        verify(notificationService, never()).notifyStatusChange(any(), any());
+
+        service.moveApplicationToStage(application, PipelineStage.WITHDRAWN, TransitionType.WITHDRAWAL,
+                "took another job", null, "hr-1", false, null);
+        assertEquals(ApplicationStatus.WITHDRAWN, application.getStatus());
+        assertNotNull(application.getWithdrawnAt());
+        assertEquals("took another job", application.getWithdrawalReason());
     }
 
     @Test

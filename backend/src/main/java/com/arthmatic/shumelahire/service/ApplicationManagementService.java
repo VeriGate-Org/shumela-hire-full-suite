@@ -3,6 +3,7 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.ApplicationStatus;
 import com.arthmatic.shumelahire.entity.PipelineStage;
+import com.arthmatic.shumelahire.entity.StatusStageAlignment;
 import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
@@ -220,6 +221,14 @@ public class ApplicationManagementService {
                 ApplicationStatus previousStatus = application.getStatus();
                 application.setStatus(newStatus);
                 application.setUpdatedAt(LocalDateTime.now());
+                PipelineStage stage = application.getPipelineStage();
+                if (StatusStageAlignment.hasEndedUnsuccessfully(newStatus) && (stage == null || !stage.isTerminal())) {
+                    // Off the board. Ending a candidacy is allowed from any stage; a bulk change to
+                    // any other status still leaves the stage alone, because nothing here applies
+                    // the rules a forward move has to pass.
+                    application.setPipelineStage(StatusStageAlignment.canonicalStage(newStatus));
+                    application.setPipelineStageEnteredAt(LocalDateTime.now());
+                }
 
                 // Add reason for status change
                 if (reason != null && !reason.trim().isEmpty()) {
@@ -303,6 +312,7 @@ public class ApplicationManagementService {
 
                 PipelineStage previousStage = application.getPipelineStage();
                 application.setPipelineStage(pipelineStage);
+                application.setStatus(StatusStageAlignment.statusAfterMove(application.getStatus(), pipelineStage));
                 application.setPipelineStageEnteredAt(LocalDateTime.now());
                 application.setUpdatedAt(LocalDateTime.now());
 
