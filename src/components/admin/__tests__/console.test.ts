@@ -192,6 +192,17 @@ describe('the console is offered to both roles that can use it', () => {
     expect(page).toContain("may('compliance') ?");
     expect(page).toContain('may(id) ? apiFetch(url)');
   });
+
+  it('shows a tile for every registered area', () => {
+    // Interview question bank was registered here and gated on a real permission, but
+    // admin/page.tsx never called area('interview-questions') to actually build its tile — the
+    // one area in ADMIN_AREAS with no way to reach it from the UI at all.
+    const page = read('app', '(app)', 'admin', 'page.tsx');
+
+    for (const a of ADMIN_AREAS) {
+      expect(page).toContain(`area('${a.id}')`);
+    }
+  });
 });
 
 describe('controls that did nothing', () => {
