@@ -42,6 +42,7 @@ class InterviewAssignedTest {
     @Mock private ApplicantDataRepository applicantRepository;
     @Mock private JobPostingDataRepository jobPostingRepository;
     @Mock private InterviewFeedbackDataRepository interviewFeedbackRepository;
+    @Mock private InterviewPanelService interviewPanelService;
 
     private InterviewService service;
 
@@ -53,6 +54,7 @@ class InterviewAssignedTest {
         ReflectionTestUtils.setField(service, "applicantRepository", applicantRepository);
         ReflectionTestUtils.setField(service, "jobPostingRepository", jobPostingRepository);
         ReflectionTestUtils.setField(service, "interviewFeedbackRepository", interviewFeedbackRepository);
+        ReflectionTestUtils.setField(service, "interviewPanelService", interviewPanelService);
         when(interviewFeedbackRepository.findByInterviewIdAndSubmittedBy(anyString(), anyString()))
                 .thenReturn(Optional.empty());
     }

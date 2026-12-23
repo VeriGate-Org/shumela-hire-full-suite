@@ -64,6 +64,9 @@ public class InterviewService {
     @Autowired
     private OwnWork ownWork;
 
+    @Autowired
+    private InterviewPanelService interviewPanelService;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     // Core CRUD operations
@@ -104,10 +107,15 @@ public class InterviewService {
             createdBy,
             "INTERVIEW_CREATED",
             "Interview", savedInterview.getId(),
-            String.format("Interview '%s' scheduled for %s", 
-                savedInterview.getTitle(), 
+            String.format("Interview '%s' scheduled for %s",
+                savedInterview.getTitle(),
                 savedInterview.getScheduledAt())
         );
+
+        // Every path to a booked interview lands here (see the engagement-recording comment
+        // above) — reschedule/cancel/completion all notify the candidate, but nothing told them
+        // about the original booking at all.
+        notificationService.notifyInterviewScheduled(savedInterview);
 
         return savedInterview;
     }
@@ -582,6 +590,16 @@ public class InterviewService {
     private void hydrateInterviews(List<Interview> interviews) {
         if (interviews == null || interviews.isEmpty()) return;
 
+        // Who actually wrote this interview up, and who was expected to — feeds
+        // Interview.requiresFeedback()/getFeedbackCount(), both otherwise reading an in-memory
+        // list nothing else ever populates. Independent of the application/applicant/job-posting
+        // hydration below, so it runs even for a batch with no resolvable application.
+        for (Interview interview : interviews) {
+            if (interview.getId() == null) continue;
+            interview.setFeedbacks(interviewFeedbackRepository.findByInterviewIdOrderBySubmittedAtDesc(interview.getId()));
+            interview.setExpectedPanelistUserIds(new ArrayList<>(expectedPanelistUserIds(interview)));
+        }
+
         // Collect unique applicationIds
         Set<String> appIds = interviews.stream()
                 .map(Interview::getApplicationId)
@@ -807,6 +825,9 @@ public class InterviewService {
         if (ownerId != null) {
             interviews = interviews.stream().filter(ownWork.interviewsOf(ownerId)).toList();
         }
+        // Real feedback/panel data, not the in-memory fields nothing else populates — see
+        // Interview.requiresFeedback().
+        hydrateInterviews(interviews);
         return InterviewSummaryResponse.from(interviews, LocalDateTime.now());
     }
 
@@ -814,10 +835,40 @@ public class InterviewService {
         return interviewRepository.findInterviewsRequiringFeedback();
     }
 
+    /** The primary interviewer plus the real panel roster (register #90) — everyone expected to
+     *  independently write this interview up. */
+    private Set<String> expectedPanelistUserIds(Interview interview) {
+        Set<String> ids = new LinkedHashSet<>();
+        if (interview.getInterviewerId() != null) {
+            ids.add(interview.getInterviewerId());
+        }
+        interviewPanelService.getPanelForInterview(interview.getId())
+            .forEach(member -> ids.add(member.getUserId()));
+        return ids;
+    }
+
     public void requestFeedback(String interviewId) {
         Interview interview = getInterviewById(interviewId);
+
+        // Chasing is for whoever hasn't written theirs up yet — not the whole expected panel
+        // regardless, and not Interview.requiresFeedback()'s old "has anyone submitted at all"
+        // reading, which marked the interview done the moment any one panelist responded.
+        Set<String> outstanding = new LinkedHashSet<>(expectedPanelistUserIds(interview));
+        Set<String> alreadySubmitted = interviewFeedbackRepository.findByInterviewIdOrderBySubmittedAtDesc(interviewId)
+            .stream()
+            .map(InterviewFeedback::getSubmittedBy)
+            .collect(Collectors.toSet());
+        outstanding.removeAll(alreadySubmitted);
+
+        // Nobody left to chase — leave feedbackRequestedAt untouched rather than stamping "we just
+        // asked" when no notification actually went out.
+        if (outstanding.isEmpty()) {
+            return;
+        }
+
         interview.setFeedbackRequestedAt(LocalDateTime.now());
         interviewRepository.save(interview);
-        notificationService.notifyInterviewFeedbackRequested(interview);
+
+        notificationService.notifyInterviewFeedbackRequested(interview, outstanding);
     }
 }

@@ -42,6 +42,7 @@ class InterviewReminderTest {
     @Mock private InterviewFeedbackDataRepository interviewFeedbackRepository;
     @Mock private AuditLogService auditLogService;
     @Mock private NotificationService notificationService;
+    @Mock private InterviewPanelService interviewPanelService;
 
     @InjectMocks
     private InterviewService service;

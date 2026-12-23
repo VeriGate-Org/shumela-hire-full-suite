@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @Transactional
@@ -106,23 +107,16 @@ public class NotificationService {
     }
 
     @Async
-    public void notifyInterviewScheduled(Application application, String interviewDetails) {
-        logger.info("Sending interview notification for application {}", application.getId());
-
-        String subject = "Interview Update";
+    public void notifyInterviewScheduled(Interview interview) {
+        Application app = interview.getApplication();
+        String subject = "Interview Scheduled";
         String message = String.format(
-            "Dear %s,\n\n" +
-            "Interview update for your application for the position '%s'.\n\n" +
-            "%s\n\n" +
-            "Best regards,\n" +
-            "HR Team",
-            candidateNameOf(application),
-            application.getJobTitle(),
-            interviewDetails
-        );
-
-        sendNotification(application.getApplicant().getId(), subject, message,
-                        NotificationChannel.EMAIL, "STATUS_CHANGE");
+            "Dear %s,\n\nYour %s for the position '%s' has been scheduled.\n\n" +
+            "Date: %s\n\nBest regards,\nHR Team",
+            candidateNameOf(app), interview.getRound().getDisplayName().toLowerCase(), app.getJobTitle(),
+            interview.getScheduledAt());
+        sendNotificationDirect(app.getApplicant().getId(), subject, message,
+            NotificationType.INTERVIEW_SCHEDULED, NotificationPriority.HIGH);
     }
 
     @Async
@@ -251,13 +245,15 @@ public class NotificationService {
     }
 
     @Async
-    public void notifyInterviewFeedbackRequested(Interview interview) {
+    public void notifyInterviewFeedbackRequested(Interview interview, Set<String> panelistUserIds) {
         Application app = interview.getApplication();
-        sendInternalNotification(interview.getInterviewerId(),
-            "Feedback Requested",
-            String.format("Please submit your feedback for the interview with %s for the position '%s'.",
-                candidateNameOf(app), app == null ? "the position" : app.getJobTitle()),
-            NotificationType.INTERVIEW_FEEDBACK_REQUESTED, NotificationPriority.HIGH);
+        String message = String.format(
+            "Please submit your feedback for the interview with %s for the position '%s'.",
+            candidateNameOf(app), app == null ? "the position" : app.getJobTitle());
+        for (String panelistUserId : panelistUserIds) {
+            sendInternalNotification(panelistUserId, "Feedback Requested", message,
+                NotificationType.INTERVIEW_FEEDBACK_REQUESTED, NotificationPriority.HIGH);
+        }
     }
 
     // --- Applicant resolution -------------------------------------------------
