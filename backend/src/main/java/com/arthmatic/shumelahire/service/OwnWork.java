@@ -78,10 +78,14 @@ public class OwnWork {
     public Predicate<Application> applicationsOf(String userId) {
         Set<String> postingIds = postingsOf(userId).stream().map(JobPosting::getId).collect(Collectors.toSet());
         return application -> {
-            String postingId = application.getJobPostingId() != null ? application.getJobPostingId()
-                    : application.getJobPosting() != null ? application.getJobPosting().getId() : null;
+            String postingId = postingIdOf(application);
             return postingId != null && postingIds.contains(postingId);
         };
+    }
+
+    static String postingIdOf(Application application) {
+        return application.getJobPostingId() != null ? application.getJobPostingId()
+                : application.getJobPosting() != null ? application.getJobPosting().getId() : null;
     }
 
     public Predicate<Interview> interviewsOf(String userId) {

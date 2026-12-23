@@ -181,6 +181,12 @@ export default function ApplicationsPage() {
     }
   }, [mine]);
 
+  // The dashboard's counts link here with the filter they counted.
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get('filter');
+    if (QUEUE_FILTERS.some((filter) => filter.key === requested)) setActiveFilter(requested!);
+  }, []);
+
   const statusesFor = (filterKey: string) =>
     QUEUE_FILTERS.find((filter) => filter.key === filterKey)?.statuses ?? [];
 

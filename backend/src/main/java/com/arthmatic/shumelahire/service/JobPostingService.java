@@ -359,21 +359,31 @@ public class JobPostingService {
             ExperienceLevel experienceLevel, String location, Boolean remoteWork,
             JobPostingStatus status, Pageable pageable) {
         return searchJobPostingsWithFilters(searchTerm, department, employmentType, experienceLevel,
-                location, remoteWork, status, pageable, null);
+                location, remoteWork, status, pageable, null, false);
     }
 
-    /** As above, and when {@code ownerId} is given, only that person's own (see {@link OwnWork}). */
+    /**
+     * As above, and when {@code ownerId} is given, only that person's own (see {@link OwnWork}).
+     * {@code closingSoon} keeps only the adverts {@link #summary} counts as closing soon.
+     */
     @Transactional(readOnly = true)
     public Page<JobPostingResponse> searchJobPostingsWithFilters(
             String searchTerm, String department, EmploymentType employmentType,
             ExperienceLevel experienceLevel, String location, Boolean remoteWork,
-            JobPostingStatus status, Pageable pageable, String ownerId) {
+            JobPostingStatus status, Pageable pageable, String ownerId, boolean closingSoon) {
 
+        boolean narrowed = ownerId != null || closingSoon;
         Page<JobPosting> jobPostings = jobPostingRepository.findJobsWithFilters(
                 searchTerm, department, employmentType, experienceLevel,
-                location, remoteWork, status, ownerId == null ? pageable : OwnWork.EVERYTHING);
-        if (ownerId != null) {
-            jobPostings = OwnWork.page(jobPostings.getContent(), ownWork.postingFilter(ownerId), pageable);
+                location, remoteWork, status, narrowed ? OwnWork.EVERYTHING : pageable);
+        if (narrowed) {
+            LocalDateTime now = LocalDateTime.now();
+            java.util.function.Predicate<JobPosting> keep =
+                    ownerId == null ? posting -> true : ownWork.postingFilter(ownerId);
+            if (closingSoon) {
+                keep = keep.and(posting -> JobPostingSummaryResponse.isClosingSoon(posting, now));
+            }
+            jobPostings = OwnWork.page(jobPostings.getContent(), keep, pageable);
         }
 
         return jobPostings.map(JobPostingResponse::fromEntity);

@@ -191,10 +191,20 @@ class OwnWorkListsTest {
         ReflectionTestUtils.setField(service, "ownWork", new OwnWork(postings, requisitions, applications));
 
         var second = service.searchJobPostingsWithFilters(null, null, null, null, null, null, null,
-                PageRequest.of(1, 1), ME);
+                PageRequest.of(1, 1), ME, false);
         assertEquals("from-mine", second.getContent().get(0).getId());
         assertEquals(2, second.getTotalElements());
         assertEquals(2, service.summary(ME).getTotal());
+
+        // The one closing soon is last, so cutting the page first would miss it.
+        all.get(2).setStatus(JobPostingStatus.PUBLISHED);
+        all.get(2).setApplicationDeadline(LocalDateTime.now().plusDays(6));
+        var closing = service.searchJobPostingsWithFilters(null, null, null, null, null, null, null, FIRST_ONE, null, true);
+        assertEquals("from-mine", closing.getContent().get(0).getId());
+        assertEquals(1, closing.getTotalElements());
+        assertEquals(1, service.summary().getClosingSoon());
+        all.get(2).setApplicationDeadline(LocalDateTime.now().plusDays(8));
+        assertEquals(0, service.summary().getClosingSoon());
 
         assertEquals(3, service.searchJobPostingsWithFilters(null, null, null, null, null, null, null, FIRST_ONE)
                 .getTotalElements());
@@ -207,7 +217,7 @@ class OwnWorkListsTest {
         JobPostingController controller = new JobPostingController(mock(JobPostingService.class),
                 new ActorResolver(mock(UserDataRepository.class)));
         assertThrows(AccessDeniedException.class, () -> controller.searchJobPostingsWithFilters(
-                null, null, null, null, null, null, null, 0, 10, "createdAt", "desc", true, null));
+                null, null, null, null, null, null, null, 0, 10, "createdAt", "desc", true, false, null));
     }
 
     @Test

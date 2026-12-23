@@ -38,6 +38,7 @@ function summary(overrides: Partial<JobPostingSummary> = {}): JobPostingSummary 
     },
     total: 26,
     openToApplicants: 8,
+    closingSoon: 2,
     pastDeadline: 3,
     oldestExpiredDays: 11,
     oldestExpiredId: 'p-old',

@@ -61,6 +61,11 @@ export const CLOSED_STATUSES = ['REJECTED', 'WITHDRAWN', 'OFFER_DECLINED'];
 export const QUEUE_FILTERS: { key: string; label: string; statuses: string[] }[] = [
   { key: 'unscreened', label: 'Unscreened', statuses: ['SUBMITTED'] },
   { key: 'live', label: 'All live', statuses: [] },
+  {
+    key: 'in-process',
+    label: 'In process',
+    statuses: ['SCREENING', 'INTERVIEW_SCHEDULED', 'INTERVIEW_COMPLETED', 'REFERENCE_CHECK'],
+  },
   { key: 'screening', label: 'Screening', statuses: ['SCREENING'] },
   {
     key: 'interview',
@@ -68,6 +73,7 @@ export const QUEUE_FILTERS: { key: string; label: string; statuses: string[] }[]
     statuses: ['INTERVIEW_SCHEDULED', 'INTERVIEW_COMPLETED', 'REFERENCE_CHECK'],
   },
   { key: 'offer', label: 'Offer', statuses: ['OFFER_PENDING', 'OFFERED', 'OFFER_ACCEPTED'] },
+  { key: 'hired', label: 'Hired', statuses: ['HIRED'] },
   { key: 'closed', label: 'Closed', statuses: CLOSED_STATUSES },
 ];
 

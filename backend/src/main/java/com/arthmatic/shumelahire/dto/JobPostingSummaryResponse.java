@@ -36,6 +36,19 @@ public class JobPostingSummaryResponse {
      */
     private long pastDeadline;
 
+    /** Closing within this many days counts as closing soon. */
+    public static final int CLOSING_SOON_DAYS = 7;
+
+    /** Open to applicants, and closing within {@link #CLOSING_SOON_DAYS}. Also counted as open. */
+    private long closingSoon;
+
+    /** The one rule for "closing soon", used by this count and by the list it links to. */
+    public static boolean isClosingSoon(JobPosting posting, LocalDateTime now) {
+        LocalDateTime deadline = posting.getApplicationDeadline();
+        return posting.getStatus() == JobPostingStatus.PUBLISHED && deadline != null
+                && !deadline.isBefore(now) && !deadline.isAfter(now.plusDays(CLOSING_SOON_DAYS));
+    }
+
     /** Days since the oldest past-deadline advert expired, or null if none have. */
     private Long oldestExpiredDays;
 
@@ -90,6 +103,9 @@ public class JobPostingSummaryResponse {
                 // Includes an advert with no deadline at all: it is published and taking
                 // applications, which is what "open" means here.
                 summary.openToApplicants++;
+                if (isClosingSoon(posting, now)) {
+                    summary.closingSoon++;
+                }
             }
         }
 
@@ -110,6 +126,9 @@ public class JobPostingSummaryResponse {
 
     public long getOpenToApplicants() { return openToApplicants; }
     public void setOpenToApplicants(long openToApplicants) { this.openToApplicants = openToApplicants; }
+
+    public long getClosingSoon() { return closingSoon; }
+    public void setClosingSoon(long closingSoon) { this.closingSoon = closingSoon; }
 
     public long getPastDeadline() { return pastDeadline; }
     public void setPastDeadline(long pastDeadline) { this.pastDeadline = pastDeadline; }

@@ -139,6 +139,12 @@ export default function JobPostingsPage() {
 
   const searchParams = useSearchParams();
 
+  // The dashboard's counts link here with the filter they counted.
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get('filter');
+    if (QUEUE_FILTERS.some((filter) => filter.key === requested)) setStatusFilter(requested!);
+  }, []);
+
   // Set theme to admin for job postings page
   useEffect(() => {
     setCurrentRole('ADMIN');
@@ -209,6 +215,7 @@ export default function JobPostingsPage() {
       if (requested) {
         params.set('status', requested);
       }
+      if (statusFilter === 'closing-soon') params.set('closingSoon', 'true');
 
       const response = await apiFetch(withOwnWork(`/api/job-postings/search?${params.toString()}`, mine));
       if (request !== latestList.current) return;

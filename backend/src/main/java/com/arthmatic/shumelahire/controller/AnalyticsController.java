@@ -35,6 +35,9 @@ public class AnalyticsController {
     @Autowired
     private ActorResolver actorResolver;
 
+    @Autowired
+    private com.arthmatic.shumelahire.service.RecruiterJobsService recruiterJobsService;
+
     // Dashboard endpoints
     /**
      * The recruitment overview this dashboard actually needs.
@@ -61,6 +64,19 @@ public class AnalyticsController {
         return ResponseEntity.ok(ownerId == null
                 ? recruiterDashboardService.overview()
                 : recruiterDashboardService.overviewFor(ownerId));
+    }
+
+    /**
+     * Each open vacancy with its candidates by stage and its time to hire.
+     * GET /api/analytics/recruiter-jobs
+     *
+     * <p>Separate from the overview, which must not wait for it or fail with it.
+     */
+    @GetMapping("/recruiter-jobs")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER')")
+    public ResponseEntity<com.arthmatic.shumelahire.dto.RecruiterJobsResponse> getRecruiterJobs(
+            @RequestParam(defaultValue = "false") boolean mine, Authentication authentication) {
+        return ResponseEntity.ok(recruiterJobsService.jobs(actorResolver.ownerFilter(mine, authentication)));
     }
 
     @GetMapping("/dashboard")

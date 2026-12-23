@@ -8,6 +8,7 @@ import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.entity.JobPostingStatus;
 import com.arthmatic.shumelahire.entity.Offer;
 import com.arthmatic.shumelahire.entity.OfferStatus;
+import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
@@ -82,6 +83,40 @@ class RecruiterDashboardOwnWorkTest {
         assertEquals(2, overview.getApplications());
         assertEquals(2, overview.getUnscreened());
         assertEquals(1, overview.getApplicationsLast7Days());
+    }
+
+    @Test
+    @DisplayName("In process, at offer and hired this year, by when the Hired stage was entered")
+    void countsWhereCandidatesAre() {
+        LocalDateTime now = LocalDateTime.now();
+        Application thisYear = at(ApplicationStatus.HIRED);
+        thisYear.setPipelineStage(PipelineStage.HIRED);
+        thisYear.setPipelineStageEnteredAt(now);
+        Application lastYear = at(ApplicationStatus.HIRED);
+        lastYear.setPipelineStage(PipelineStage.HIRED);
+        lastYear.setPipelineStageEnteredAt(now.minusYears(1));
+        lastYear.setUpdatedAt(now);
+        // A bulk status change leaves the stage behind.
+        Application bulk = at(ApplicationStatus.HIRED);
+        bulk.setPipelineStage(PipelineStage.OFFER_ACCEPTED);
+        bulk.setPipelineStageEnteredAt(now.minusYears(1));
+        bulk.setUpdatedAt(now);
+        when(applications.findByJobPostingIdOrderBySubmittedAtDesc("posted-by-me")).thenReturn(List.of(
+                at(ApplicationStatus.SCREENING), at(ApplicationStatus.REFERENCE_CHECK), at(ApplicationStatus.OFFERED),
+                at(ApplicationStatus.REJECTED), thisYear, lastYear, bulk));
+
+        var overview = service.overviewFor(ME);
+
+        assertEquals(2, overview.getInProcess());
+        assertEquals(1, overview.getAtOffer());
+        assertEquals(3, overview.getHired());
+        assertEquals(2, overview.getHiredThisYear());
+    }
+
+    private static Application at(ApplicationStatus status) {
+        Application application = application("a-" + status, "posted-by-me");
+        application.setStatus(status);
+        return application;
     }
 
     @Test
