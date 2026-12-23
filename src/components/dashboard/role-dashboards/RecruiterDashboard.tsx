@@ -14,7 +14,9 @@ import {
   FUNNEL_STAGES,
   STAGE_LABELS,
 } from '../overview';
-import { DutyDecisionBar, ListCard, PanelGrid, candidateNameOf, listOf, useReading } from '../desk';
+import { CountCard, DutyDecisionBar, ListCard, PanelGrid, candidateNameOf, derive, listOf, useReading } from '../desk';
+import JobsPanel from '../JobsPanel';
+import { RecruiterJobs, isRecruiterJobs } from '../recruiterJobs';
 import type { Duty, RoleDashboardViewProps } from '../desk';
 import { useApprovals } from '../useApprovals';
 import { getStatusLabel } from '@/utils/enumLabels';
@@ -63,13 +65,15 @@ export default function RecruiterDashboard({ actions, roleLabel }: RoleDashboard
   const own = useOwnWork();
   const mineOnly = own.mine;
   // Carried into the pages these figures link to, so they open on the same records.
-  const page = (href: string) => (mineOnly ? href : `${href}?everyone=1`);
+  const page = (href: string) => (mineOnly ? href : `${href}${href.includes('?') ? '&' : '?'}everyone=1`);
   // Guarded rather than trusted: an error body is an object too, and reading .applications off it
   // would render a desk that looks real and empty.
   const reading = useReading<RecruiterOverview>(own.ready ? withOwnWork('/api/analytics/recruiter-overview', mineOnly) : null, (body) =>
     isRecruiterOverview(body) ? body : null);
   const overview = reading ?? null;
   const loading = reading === undefined;
+  const jobs = useReading<RecruiterJobs>(own.ready ? withOwnWork('/api/analytics/recruiter-jobs', mineOnly) : null, (body) =>
+    isRecruiterJobs(body) ? body : null);
   const recent = useReading<RecentApplication[]>(
     own.ready ? withOwnWork('/api/applications/manage/search?size=5&sortBy=submittedAt&sortDirection=desc', mineOnly) : null, listOf);
   const { raised } = useApprovals();
@@ -101,11 +105,6 @@ export default function RecruiterDashboard({ actions, roleLabel }: RoleDashboard
           overview
             ? [
                 {
-                  label: 'Unscreened',
-                  value: overview.unscreened,
-                  tone: (overview.unscreened > 0 ? 'warning' : undefined) as 'warning' | undefined,
-                },
-                {
                   label: 'Awaiting feedback',
                   value: overview.interviewsAwaitingFeedback,
                   tone: (overview.interviewsAwaitingFeedback > 0 ? 'warning' : undefined) as
@@ -133,6 +132,37 @@ export default function RecruiterDashboard({ actions, roleLabel }: RoleDashboard
         ]}
         settled="No unscreened applications, no interviews without feedback, and no offers expiring."
       />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <CountCard title="To screen" count={derive(reading, (o) => o.unscreened)} label="not screened"
+          note={overview ? `${overview.applicationsLast7Days} received in the last 7 days` : null}
+          href={page('/applications?filter=unscreened')} action="Screen applications" />
+        <CountCard title="In process" count={derive(reading, (o) => o.inProcess ?? null)} label="being assessed"
+          href={page('/applications?filter=in-process')} action="View candidates" />
+        <CountCard title="Offers" count={derive(reading, (o) => o.atOffer ?? null)} label="at offer stage"
+          href={page('/applications?filter=offer')} action="View candidates" />
+        <CountCard title="Hired" count={derive(reading, (o) => o.hiredThisYear ?? null)} label="this year"
+          note={typeof overview?.hired === 'number' ? `${overview.hired} in total` : null}
+          href={page('/applications?filter=hired')} action="View all hired" />
+        <CountCard title="Adverts closing" count={derive(reading, (o) => o.advertsClosingSoon ?? null)} label="in the next 7 days"
+          note={overview ? `${overview.openAdverts} open to applicants` : null}
+          href={page('/job-postings?filter=closing-soon')} action="View adverts" />
+      </div>
+
+      <JobsPanel key={String(mineOnly)} reading={jobs} mine={mineOnly} />
+
+      {jobs && (
+        <DistributionStrip
+          buckets={[
+            { label: 'On target', count: jobs.timeToHire.ON_TARGET ?? 0, detail: 'Open, within target' },
+            { label: 'Overdue', count: jobs.timeToHire.OVERDUE ?? 0, detail: 'Open, past target', tone: 'critical' },
+            { label: 'Target met', count: jobs.timeToHire.TARGET_MET ?? 0, detail: 'Filled in time', tone: 'positive' },
+            { label: 'Closed late', count: jobs.timeToHire.CLOSED_LATE ?? 0, detail: 'Filled past target', tone: 'warning' },
+            { label: 'No target', count: jobs.timeToHire.NO_TARGET ?? 0, detail: 'No target was set' },
+          ]}
+          footnote={`Time to hire, counted from approval, on ${mineOnly ? 'your requisitions' : 'every requisition'}.`}
+        />
+      )}
 
       {stages.length > 0 && (
         <DistributionStrip

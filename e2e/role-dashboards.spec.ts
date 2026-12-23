@@ -54,7 +54,8 @@ const API: Array<[RegExp, Role[] | 'ALL', (role: Role) => unknown]> = [
   [/^\/api\/offers\/applicant\//, [...STAFF, ...CANDIDATE], () => [{ id: 'o1', status: 'SENT', jobTitle: 'Risk Analyst', offerExpiryDate: inDays(5) }, { id: 'o2', status: 'DRAFT' }]],
   [/^\/api\/reference-checks\/needs-follow-up$/, ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR'], () => [{ id: 'r1' }]],
   [/^\/api\/onboarding\/new-starters$/, ['ADMIN', 'HR_MANAGER', 'HR_ADMINISTRATOR'], () => [{ applicationId: 'a', checklistId: null }]],
-  [/^\/api\/analytics\/recruiter-overview$/, STAFF, () => ({ openAdverts: 5, advertsPastDeadline: 1, applications: 40, applicationsLast7Days: 6, unscreened: 7, interviewsAwaitingFeedback: 2, offersExpiringSoon: 1, offersLapsed: 0, offersSettled: 1, offersAccepted: 1, pipelineAvailable: false })],
+  [/^\/api\/analytics\/recruiter-overview$/, STAFF, () => ({ openAdverts: 5, advertsPastDeadline: 1, applications: 40, applicationsLast7Days: 6, unscreened: 7, inProcess: 5, atOffer: 1, hired: 12, hiredThisYear: 4, advertsClosingSoon: 2, interviewsAwaitingFeedback: 2, offersExpiringSoon: 1, offersLapsed: 0, offersSettled: 1, offersAccepted: 1, pipelineAvailable: false })],
+  [/^\/api\/analytics\/recruiter-jobs$/, STAFF, () => ({ jobs: [{ requisitionId: 'req-1', postingId: 'p1', jobTitle: 'Compliance Officer', department: 'Risk', grade: 'P-Band', advert: 'OPEN', closesAt: inDays(3), daysOpen: 70, workingDaysElapsed: 50, targetWorkingDays: 45, timeToHire: 'OVERDUE', candidates: { toScreen: 7, screening: 3, interview: 2, offer: 1, hired: 0, ended: 337 } }], timeToHire: { ON_TARGET: 3, TARGET_MET: 1, OVERDUE: 1, CLOSED_LATE: 0, NO_TARGET: 0 } })],
   [/^\/api\/analytics\/hr-overview$/, ['ADMIN', 'HR_MANAGER', 'EXECUTIVE'], () => ({ headcount: { totalEmployees: 412, newHiresThisMonth: 5, terminationsThisMonth: 2 }, turnover: { annualTurnoverRate: 8.5 }, departmentDistribution: [{ department: 'Risk', count: 40, percentage: 10 }] })],
   [/^\/api\/applications\/manage\/search$/, STAFF, () => page1(APPLICATIONS)],
   [/^\/api\/applications\/manage\/mine$/, ['HIRING_MANAGER', 'ADMIN'], () => APPLICATIONS],
@@ -195,4 +196,30 @@ test('RECRUITER: opens on their own vacancies, and the filter can be removed', a
   await expect(main(page)).toContainText('2 applications have not been screened.');
   await expect(main(page)).not.toContainText('Risk Analyst');
   expect(problems).toEqual([]);
+});
+
+test('RECRUITER: sees each open job, and every count opens the list it counted', async ({ page }, info) => {
+  const problems = await open(page, 'RECRUITER', RECRUITMENT_ONLY);
+  const jobs = region(page, 'Your open jobs');
+  await expect(jobs.getByRole('row', { name: /Compliance Officer/ })).toContainText('5 working days over');
+  await expect(jobs.getByRole('link', { name: 'Compliance Officer' })).toHaveAttribute('href', '/requisitions/req-1');
+  await expect(region(page, 'To screen')).toContainText('6 received in the last 7 days');
+  await expect(region(page, 'Hired')).toContainText('4 this year');
+  await expect(region(page, 'Hired')).toContainText('12 in total');
+  await expect(main(page)).toContainText('Time to hire, counted from approval, on your requisitions.');
+  await page.screenshot({ path: info.outputPath('jobs.png'), fullPage: true });
+  expect(problems).toEqual([]);
+
+  await page.getByRole('button', { name: 'Remove filter: Your vacancies' }).click();
+  await expect(region(page, 'Open jobs')).toContainText('Compliance Officer');
+  await expect(region(page, 'Hired').getByRole('link')).toHaveAttribute('href', '/applications?filter=hired&everyone=1');
+
+  for (const [path, api, sent] of [
+    ['/applications?filter=in-process', '/api/applications?', /SCREENING.*REFERENCE_CHECK/],
+    ['/job-postings?filter=closing-soon', '/api/job-postings/search?', /closingSoon=true/],
+  ] as const) {
+    const request = page.waitForRequest((r) => r.url().includes(api) && sent.test(decodeURIComponent(r.url())));
+    await page.goto(path);
+    expect((await request).url()).toContain('mine=true');
+  }
 });

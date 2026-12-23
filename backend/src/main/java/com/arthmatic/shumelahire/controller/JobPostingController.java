@@ -255,6 +255,7 @@ public class JobPostingController {
             @RequestParam(defaultValue = "publishedAt") String sort,
             @RequestParam(defaultValue = "desc") String direction,
             @RequestParam(defaultValue = "false") boolean mine,
+            @RequestParam(defaultValue = "false") boolean closingSoon,
             Authentication authentication) {
         // Outside the try: a refusal must stay a 403, not become a 500.
         String ownerId = actorResolver.ownerFilter(mine, authentication);
@@ -264,7 +265,7 @@ public class JobPostingController {
 
             Page<JobPostingResponse> results = jobPostingService.searchJobPostingsWithFilters(
                     search, department, employmentType, experienceLevel,
-                    location, remoteWork, status, pageable, ownerId);
+                    location, remoteWork, status, pageable, ownerId, closingSoon);
             return ResponseEntity.ok(forViewer(results, authentication));
         } catch (Exception e) {
             logger.error("Error searching job postings with filters", e);

@@ -11,6 +11,8 @@ export interface JobPostingSummary {
   countsByStatus: Record<string, number>;
   total: number;
   openToApplicants: number;
+  /** Open, and closing within seven days. Absent from an older server. */
+  closingSoon?: number;
   pastDeadline: number;
   oldestExpiredDays?: number | null;
   oldestExpiredId?: string | null;
@@ -158,6 +160,8 @@ export const QUEUE_FILTERS: { key: string; label: string; states: PostingState[]
   { key: 'attention', label: 'Needs attention', states: ['past-deadline', 'awaiting-approval'] },
   { key: 'all', label: 'All', states: [] },
   { key: 'open', label: 'Open', states: ['open'] },
+  // The server picks these: the page it sends is already only adverts closing soon.
+  { key: 'closing-soon', label: 'Closing soon', states: ['open'] },
   { key: 'awaiting-approval', label: 'Awaiting approval', states: ['awaiting-approval'] },
   { key: 'draft', label: 'Draft', states: ['draft', 'approved'] },
   { key: 'closed', label: 'Closed', states: ['closed'] },
@@ -181,6 +185,8 @@ export function filterCount(
       return summary.total;
     case 'open':
       return summary.openToApplicants;
+    case 'closing-soon':
+      return summary.closingSoon ?? null;
     case 'awaiting-approval':
       return summary.awaitingApproval;
     case 'draft':

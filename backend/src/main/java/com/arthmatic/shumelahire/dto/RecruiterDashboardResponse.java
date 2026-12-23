@@ -1,5 +1,9 @@
 package com.arthmatic.shumelahire.dto;
 
+import com.arthmatic.shumelahire.entity.Application;
+import com.arthmatic.shumelahire.entity.ApplicationStatus;
+import com.arthmatic.shumelahire.entity.PipelineStage;
+import java.time.LocalDateTime;
 import com.arthmatic.shumelahire.entity.Offer;
 import com.arthmatic.shumelahire.entity.OfferStatus;
 
@@ -57,6 +61,19 @@ public class RecruiterDashboardResponse {
     /** Applications nobody has screened. */
     private long unscreened;
 
+    /** Candidates being screened, interviewed or reference-checked. */
+    private long inProcess;
+
+    /** Candidates with an offer being prepared, extended or accepted, and not yet hired. */
+    private long atOffer;
+
+    /** Everyone ever hired, and those hired since 1 January. */
+    private long hired;
+    private long hiredThisYear;
+
+    /** Open adverts closing within {@link JobPostingSummaryResponse#CLOSING_SOON_DAYS} days. */
+    private long advertsClosingSoon;
+
     /** Interviews completed with no write-up recorded. The second exception count. */
     private long interviewsAwaitingFeedback;
 
@@ -105,11 +122,17 @@ public class RecruiterDashboardResponse {
         if (postings != null) {
             dashboard.openAdverts = postings.getOpenToApplicants();
             dashboard.advertsPastDeadline = postings.getPastDeadline();
+            dashboard.advertsClosingSoon = postings.getClosingSoon();
         }
 
         if (applications != null) {
             dashboard.applications = applications.getTotal();
             dashboard.unscreened = applications.getUnscreened();
+            dashboard.inProcess = count(applications, ApplicationStatus.SCREENING, ApplicationStatus.INTERVIEW_SCHEDULED,
+                    ApplicationStatus.INTERVIEW_COMPLETED, ApplicationStatus.REFERENCE_CHECK);
+            dashboard.atOffer = count(applications, ApplicationStatus.OFFER_PENDING, ApplicationStatus.OFFERED,
+                    ApplicationStatus.OFFER_ACCEPTED);
+            dashboard.hired = count(applications, ApplicationStatus.HIRED);
         }
         dashboard.applicationsLast7Days = applicationsLast7Days;
 
@@ -146,6 +169,43 @@ public class RecruiterDashboardResponse {
 
         return dashboard;
     }
+
+    private static long count(ApplicationSummaryResponse applications, ApplicationStatus... statuses) {
+        long total = 0;
+        for (ApplicationStatus status : statuses) {
+            total += applications.getCountsByStatus().getOrDefault(status.name(), 0L);
+        }
+        return total;
+    }
+
+    /**
+     * How many of these hired candidates were hired in {@code now}'s calendar year.
+     *
+     * <p>The hire date is when the Hired stage was entered. A bulk status change does not move the
+     * stage, so those fall back to when the record last changed.
+     */
+    public static long hiredInYearOf(LocalDateTime now, List<Application> hired) {
+        return hired.stream()
+                .map(a -> a.getPipelineStage() == PipelineStage.HIRED && a.getPipelineStageEnteredAt() != null
+                        ? a.getPipelineStageEnteredAt() : a.getUpdatedAt())
+                .filter(at -> at != null && at.getYear() == now.getYear())
+                .count();
+    }
+
+    public long getInProcess() { return inProcess; }
+    public void setInProcess(long inProcess) { this.inProcess = inProcess; }
+
+    public long getAtOffer() { return atOffer; }
+    public void setAtOffer(long atOffer) { this.atOffer = atOffer; }
+
+    public long getHired() { return hired; }
+    public void setHired(long hired) { this.hired = hired; }
+
+    public long getHiredThisYear() { return hiredThisYear; }
+    public void setHiredThisYear(long hiredThisYear) { this.hiredThisYear = hiredThisYear; }
+
+    public long getAdvertsClosingSoon() { return advertsClosingSoon; }
+    public void setAdvertsClosingSoon(long advertsClosingSoon) { this.advertsClosingSoon = advertsClosingSoon; }
 
     public long getOpenAdverts() { return openAdverts; }
     public void setOpenAdverts(long openAdverts) { this.openAdverts = openAdverts; }

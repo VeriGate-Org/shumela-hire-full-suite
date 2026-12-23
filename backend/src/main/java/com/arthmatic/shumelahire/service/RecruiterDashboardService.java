@@ -85,7 +85,7 @@ public class RecruiterDashboardService {
         PipelineAnalyticsResponse pipeline = pipelineOrNull(
                 () -> pipelineService.getPipelineAnalytics(now.minusDays(PIPELINE_WINDOW_DAYS), now));
 
-        return RecruiterDashboardResponse.from(
+        RecruiterDashboardResponse overview = RecruiterDashboardResponse.from(
                 jobPostingService.summary(),
                 applicationService.summary(),
                 interviewService.summary(),
@@ -93,6 +93,9 @@ public class RecruiterDashboardService {
                 offerRepository.findAll(),
                 pipeline,
                 applicationRepository.countBySubmittedAtBetween(now.minusDays(7), now));
+        overview.setHiredThisYear(RecruiterDashboardResponse.hiredInYearOf(now,
+                applicationRepository.findByStatusOrderBySubmittedAtDesc(ApplicationStatus.HIRED)));
+        return overview;
     }
 
     /**
@@ -131,7 +134,7 @@ public class RecruiterDashboardService {
                         && !a.getSubmittedAt().isBefore(now.minusDays(7)) && !a.getSubmittedAt().isAfter(now))
                 .count();
 
-        return RecruiterDashboardResponse.from(
+        RecruiterDashboardResponse overview = RecruiterDashboardResponse.from(
                 JobPostingSummaryResponse.from(postings, now),
                 ApplicationSummaryResponse.from(byStatus, now),
                 InterviewSummaryResponse.from(interviews, now),
@@ -140,6 +143,9 @@ public class RecruiterDashboardService {
                 pipelineOrNull(() -> pipelineService.getPipelineAnalytics(
                         now.minusDays(PIPELINE_WINDOW_DAYS), now, applicationIds)),
                 lastSevenDays);
+        overview.setHiredThisYear(
+                RecruiterDashboardResponse.hiredInYearOf(now, byStatus.get(ApplicationStatus.HIRED)));
+        return overview;
     }
 
     private static PipelineAnalyticsResponse pipelineOrNull(Supplier<PipelineAnalyticsResponse> read) {

@@ -21,6 +21,12 @@ export interface RecruiterOverview {
   applications: number;
   applicationsLast7Days: number;
   unscreened: number;
+  /** The five below are absent from an older server, and then read as unavailable. */
+  inProcess?: number;
+  atOffer?: number;
+  hired?: number;
+  hiredThisYear?: number;
+  advertsClosingSoon?: number;
   interviewsAwaitingFeedback: number;
   offersExpiringSoon: number;
   offersLapsed: number;
