@@ -106,7 +106,7 @@ export default function RecruiterDashboard({ actions, roleLabel }: RoleDashboard
                   tone: (overview.unscreened > 0 ? 'warning' : undefined) as 'warning' | undefined,
                 },
                 {
-                  label: 'Interviews unwritten',
+                  label: 'Awaiting feedback',
                   value: overview.interviewsAwaitingFeedback,
                   tone: (overview.interviewsAwaitingFeedback > 0 ? 'warning' : undefined) as
                     | 'warning'

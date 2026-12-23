@@ -129,7 +129,7 @@ export function exceptions(
   const all = [
     { key: 'past-deadline', label: 'Adverts past deadline', count: overview.advertsPastDeadline },
     { key: 'offers-lapsed', label: 'Offers already expired', count: overview.offersLapsed },
-    { key: 'unwritten', label: 'Interviews unwritten', count: overview.interviewsAwaitingFeedback },
+    { key: 'unwritten', label: 'Awaiting feedback', count: overview.interviewsAwaitingFeedback },
     { key: 'expiring', label: 'Offers expiring', count: overview.offersExpiringSoon },
     { key: 'unscreened', label: 'Applications unscreened', count: overview.unscreened },
   ];
