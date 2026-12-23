@@ -80,6 +80,10 @@ describe('Authorization alignment', () => {
     // panels score against without deciding pipeline/application outcomes, matching its documented
     // "oversees, doesn't decide" scope.
     expectNavRoles('interview-questions', ['ADMIN', 'HR_MANAGER', 'HR_ADMINISTRATOR']);
+    // Wider than the question bank by one: RECRUITER too, matching DocumentLibraryController's
+    // own write roles (upload admits ADMIN/HR_MANAGER/RECRUITER/HR_ADMINISTRATOR). Granting the
+    // nav entry to anyone the backend would refuse just produces a screen that 403s.
+    expectNavRoles('interview-guides', ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR']);
   });
 
   it('offers an Employee internal jobs, their own applications and nothing else', () => {

@@ -140,6 +140,13 @@ public class InterviewService {
         existingInterview.setAgenda(updatedInterview.getAgenda());
         existingInterview.setInterviewerId(updatedInterview.getInterviewerId());
         existingInterview.setAdditionalInterviewers(updatedInterview.getAdditionalInterviewers());
+        // Omitting this did not drop the attachment, as an older comment on the entity claimed:
+        // the field is copied onto the already-loaded interview, which still carries its own guide,
+        // so the value survived every edit — it simply could never be changed or removed again.
+        // Copied unconditionally, unlike questionSetId below: InterviewScheduler always sends this
+        // field, and sends null when the user clears the picker, so a null-guard would keep
+        // detaching impossible.
+        existingInterview.setInterviewGuideDocumentId(updatedInterview.getInterviewGuideDocumentId());
         if (updatedInterview.getQuestionSetId() != null) {
             existingInterview.setQuestionSetId(updatedInterview.getQuestionSetId());
         }

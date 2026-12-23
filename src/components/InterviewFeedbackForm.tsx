@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/api-fetch';
 import { useToast } from '@/components/Toast';
 import { CardSkeleton } from '@/components/LoadingComponents';
 import ErrorState from '@/components/ErrorState';
+import AttachedGuideLink from '@/components/documents/AttachedGuideLink';
 
 interface Interview {
   id: number;
@@ -18,6 +19,7 @@ interface Interview {
   statusDisplayName: string;
   scheduledAt: string;
   durationMinutes: number;
+  interviewGuideDocumentId?: string | null;
   application: {
     id: number;
     applicant: {
@@ -392,6 +394,8 @@ export default function InterviewFeedbackForm({ interview, onSuccess, onCancel }
           )}
 
           <div className="space-y-8">
+            <AttachedGuideLink documentId={interview.interviewGuideDocumentId} />
+
             {/* Register #90: the inline declare-prompt every real IDC interview rating form opens
                 with, before any question — "Is there anything you would like to declare before we
                 commence with interview (e.g. Family, business interest, etc.)". A free-text aside,

@@ -61,14 +61,16 @@ public class Interview extends TenantAwareEntity {
     private String additionalInterviewers;
 
     /** Pointer into the document library (register #56) — always-latest, not pinned: a new
-     *  version uploaded against this id is picked up on next view. */
+     *  version uploaded against this id is picked up on next view. Copied unconditionally in
+     *  InterviewService.updateInterview, so the picker can both swap and clear it. */
     private String interviewGuideDocumentId;
 
     /** The structured question set (register #90) panelists score this interview against — null
      *  means no question set is assigned, and scoring falls back to InterviewFeedback's generic
-     *  numeric fields. Explicitly copied in InterviewService.updateInterview's field-by-field
-     *  update — interviewGuideDocumentId above is not, and is silently dropped on update as a
-     *  result; this field is deliberately not following that precedent. */
+     *  numeric fields. Copied in InterviewService.updateInterview's field-by-field update, but
+     *  only when non-null: unlike interviewGuideDocumentId above, nothing in the UI clears this
+     *  field deliberately, so a null here means "not supplied by this caller" rather than
+     *  "detach it". */
     private String questionSetId;
 
     private String feedback;

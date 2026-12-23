@@ -9,6 +9,7 @@ import {
   InterviewQuestionSet,
   InterviewQuestionCategory,
 } from '@/services/interviewQuestionBankService';
+import AttachedGuideLink from '@/components/documents/AttachedGuideLink';
 import {
   interviewScoringService,
   InterviewQuestionScore,
@@ -19,6 +20,7 @@ interface Interview {
   id: number;
   title: string;
   questionSetId?: string;
+  interviewGuideDocumentId?: string | null;
   application: {
     id: number;
     applicant: { id: number; name: string; surname: string; email: string };
@@ -257,6 +259,8 @@ export default function InterviewScoreCapture({ interview, onSuccess, onCancel }
               {error}
             </div>
           )}
+
+          <AttachedGuideLink documentId={interview.interviewGuideDocumentId} />
 
           <div>
             <label className="block text-sm font-medium text-foreground mb-1">
