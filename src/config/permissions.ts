@@ -42,16 +42,21 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'manage_offers', 'view_internal_jobs',
     'manage_applications', 'manage_workflow', 'view_salary_data',
     'view_analytics', 'view_recruiter_analytics', 'view_reports',
-    'view_training', 'manage_training', 'manage_departments', 'view_requisitions', 'manage_requisitions',
+    'view_training', 'manage_training', 'view_requisitions', 'manage_requisitions',
     'manage_job_profiles',
     // HR module permissions
     'manage_leave', 'view_attendance', 'manage_attendance', 'manage_documents',
     'view_performance', 'manage_performance', 'manage_engagement',
-    'manage_compliance', 'view_own_profile',
+    'view_own_profile',
     // Company documents
     'view_company_documents', 'manage_company_documents',
-    // New permissions
-    'custom_fields:manage', 'reference_check_questions:manage', 'interview_questions:manage',
+    // Recruitment configuration this role owns: the question sets and guides panels work from.
+    // Deliberately NOT manage_departments, manage_compliance or custom_fields:manage — those are
+    // tenant configuration (org structure, POPIA/DSAR handling, record schema) rather than HR
+    // work, and offering them here put three doors on the admin console that belong to an
+    // administrator. The backend still admits HR_MANAGER to those APIs; this is the console
+    // narrowing only, so nothing that already works elsewhere breaks.
+    'reference_check_questions:manage', 'interview_questions:manage',
     'interview_guides:manage', 'manage_onboarding',
     'feed:view', 'feed:post', 'feed:moderate',
   ],

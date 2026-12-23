@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,6 +82,22 @@ public class CustomFieldService {
     public List<CustomFieldResponse> getAllFieldsByEntityType(CustomFieldEntityType entityType) {
         List<CustomField> fields = customFieldRepository.findByEntityType(entityType);
         return fields.stream()
+                .map(CustomFieldResponse::fromEntity)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Every custom field configured in this tenant, whatever it is attached to.
+     *
+     * <p>The admin console asks "how many custom fields does this tenant have", a question that
+     * spans entity types. Iterating the enum rather than adding a repository query keeps this to
+     * one small read per type — there are two — and avoids a method every storage backend would
+     * have to implement for a figure only one screen wants.
+     */
+    @Transactional(readOnly = true)
+    public List<CustomFieldResponse> getAllFields() {
+        return Arrays.stream(CustomFieldEntityType.values())
+                .flatMap(type -> customFieldRepository.findByEntityType(type).stream())
                 .map(CustomFieldResponse::fromEntity)
                 .collect(Collectors.toList());
     }
