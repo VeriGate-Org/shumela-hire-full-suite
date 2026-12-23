@@ -42,7 +42,6 @@ import {
   IdentificationIcon,
   WrenchIcon,
   BoltIcon,
-  CpuChipIcon,
   ChatBubbleLeftIcon,
 } from '@heroicons/react/24/outline';
 import {
@@ -56,7 +55,7 @@ import {
 import { ComponentType } from 'react';
 import type { UserRole } from '@/contexts/AuthContext';
 
-export type NavSection = 'overview' | 'recruitment' | 'hr_core' | 'talent' | 'engagement' | 'workflow' | 'analytics' | 'administration' | 'personal' | 'system' | 'platform' | 'communication' | 'integrations' | 'candidate_portal';
+export type NavSection = 'overview' | 'recruitment' | 'hr_core' | 'talent' | 'engagement' | 'analytics' | 'administration' | 'personal' | 'system' | 'platform' | 'communication' | 'integrations' | 'candidate_portal';
 
 export interface NavigationEntry {
   id: string;
@@ -155,9 +154,6 @@ export const navigationRegistry: NavigationEntry[] = [
   { id: 'recognition', label: 'Recognition', href: '/engagement/recognition', icon: TrophyIcon, section: 'engagement', requiredPermissions: ['view_own_profile'], requiredFeature: 'RECOGNITION_REWARDS' },
   { id: 'social-feed', label: 'Social Feed', href: '/feed', icon: MegaphoneIcon, section: 'engagement', requiredPermissions: ['feed:view'], requiredFeature: 'SOCIAL_FEED' },
   { id: 'wellness', label: 'Wellness', href: '/engagement/wellness', icon: HeartIcon, section: 'engagement', requiredPermissions: ['view_own_profile'], requiredFeature: 'EMPLOYEE_ENGAGEMENT' },
-
-  // AI Tools (single-link section)
-  { id: 'ai-tools', label: 'AI Tools', href: '/ai-tools', icon: CpuChipIcon, section: 'workflow', requiredPermissions: ['manage_jobs'], requiredFeature: 'AI_ENABLED', allowedRoles: ['ADMIN', 'HR_MANAGER', 'HIRING_MANAGER', 'RECRUITER'] },
 
   // Analytics
   // An analytics entry must be gated on the module that owns the DATA, not on
@@ -258,7 +254,6 @@ export const SECTION_ORDER: NavSection[] = [
   'integrations',
   'candidate_portal',
   'communication',
-  'workflow',
   'personal',
   'system',
   'platform',
@@ -275,13 +270,15 @@ export const SECTION_ICONS: Record<NavSection, ComponentType<any>> = {
   integrations: BoltIcon,
   candidate_portal: UserPlusIcon,
   communication: ChatBubbleLeftIcon,
-  workflow: CpuChipIcon,
   personal: UserIcon,
   system: Cog6ToothIcon,
   platform: ServerStackIcon,
 };
 
-export const SINGLE_LINK_SECTIONS = new Set<NavSection>(['overview', 'workflow']);
+// 'administration' and 'system' each hold exactly one entry (the admin console, Help Center) —
+// without this, clicking the rail icon opened a one-item panel instead of navigating straight
+// there, forcing a second click on the only thing in it.
+export const SINGLE_LINK_SECTIONS = new Set<NavSection>(['overview', 'administration', 'system']);
 
 // Applicants and Employees share the same simplified nav: just Personal
 // (tracking applications, profile/interviews/offers, plus Browse Jobs for
@@ -306,7 +303,6 @@ export const sectionLabels: Record<NavSection, string> = {
   hr_core: 'HR',
   talent: 'Talent',
   engagement: 'Engagement',
-  workflow: 'AI Tools',
   analytics: 'Analytics',
   administration: 'Administration',
   integrations: 'Integrations',

@@ -41,7 +41,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'manage_offers', 'view_internal_jobs',
     'manage_applications', 'manage_workflow', 'view_salary_data',
     'view_analytics', 'view_recruiter_analytics', 'view_reports',
-    'view_training', 'manage_training', 'manage_departments', 'manage_integrations', 'view_requisitions', 'manage_requisitions',
+    'view_training', 'manage_training', 'manage_departments', 'view_requisitions', 'manage_requisitions',
     'manage_job_profiles',
     // HR module permissions
     'manage_leave', 'view_attendance', 'manage_attendance', 'manage_documents',

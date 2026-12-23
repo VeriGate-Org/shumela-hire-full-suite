@@ -17,7 +17,7 @@ import java.util.*;
 
 @RestController
 @RequestMapping("/api/integrations")
-@PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
+@PreAuthorize("hasRole('ADMIN')")
 public class IntegrationStatusController {
 
     @Autowired(required = false)
