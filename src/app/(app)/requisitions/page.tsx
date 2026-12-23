@@ -1,7 +1,7 @@
 'use client';
 
 import { isHrAdministrator } from '@/config/permissions';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useViewOnly } from '@/hooks/useViewOnly';
 import PageWrapper from '@/components/PageWrapper';
@@ -12,6 +12,8 @@ import IdentityBand from '@/components/record/IdentityBand';
 import DecisionBar, { PrimaryAction } from '@/components/record/DecisionBar';
 import DistributionStrip from '@/components/record/DistributionStrip';
 import FilterChips from '@/components/record/FilterChips';
+import OwnWorkFilter from '@/components/record/OwnWorkFilter';
+import { useOwnWork, withOwnWork } from '@/hooks/useOwnWork';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiFetch } from '@/lib/api-fetch';
@@ -44,6 +46,11 @@ export default function RequisitionsPage() {
   // or filter and nothing to raise.
   const approvedOnly = isHrAdministrator(user?.role);
   const signedIn = Boolean(user);
+  const own = useOwnWork();
+  const { ready, mine } = own;
+  // Only the newest request may fill the page: a slower answer to a filter since changed is dropped.
+  const latestList = useRef(0);
+  const latestSummary = useRef(0);
   const viewOnly = useViewOnly() || approvedOnly;
   const [requisitions, setRequisitions] = useState<RequisitionData[]>([]);
   const [summary, setSummary] = useState<RequisitionSummary | null>(null);
@@ -57,6 +64,7 @@ export default function RequisitionsPage() {
   const filter = QUEUE_FILTERS.find((f) => f.key === activeFilter) ?? QUEUE_FILTERS[0];
 
   const loadRequisitions = useCallback(async (page: number, statuses: RequisitionStatus[]) => {
+    const request = ++latestList.current;
     setLoading(true);
     setError(null);
     try {
@@ -70,23 +78,25 @@ export default function RequisitionsPage() {
       // reports a total that matches what is on screen.
       if (statuses.length === 1) params.append('status', statuses[0]);
 
-      const response = await apiFetch(`/api/requisitions?${params.toString()}`);
+      const response = await apiFetch(withOwnWork(`/api/requisitions?${params.toString()}`, mine));
       if (!response.ok) throw new Error('Failed to load requisitions. Please try again.');
 
       const data = await response.json();
+      if (request !== latestList.current) return;
       const list = data.content ?? (Array.isArray(data) ? data : []);
       setRequisitions(list);
       setTotalPages(data.totalPages ?? 1);
       setTotalElements(data.totalElements ?? list.length);
     } catch (err) {
+      if (request !== latestList.current) return;
       setRequisitions([]);
       setTotalPages(0);
       setTotalElements(0);
       setError(err instanceof Error ? err.message : 'An unexpected error occurred.');
     } finally {
-      setLoading(false);
+      if (request === latestList.current) setLoading(false);
     }
-  }, []);
+  }, [mine]);
 
   /**
    * Counts for the whole queue, separate from the page of records.
@@ -97,21 +107,29 @@ export default function RequisitionsPage() {
   const loadSummary = useCallback(async () => {
     // Before the session loads the role is unknown, and the server refuses an HR Administrator.
     if (!signedIn || approvedOnly) return;
+    const request = ++latestSummary.current;
     try {
-      const response = await apiFetch('/api/requisitions/summary');
-      setSummary(response.ok ? await response.json() : null);
+      const response = await apiFetch(withOwnWork('/api/requisitions/summary', mine));
+      const payload = response.ok ? await response.json() : null;
+      if (request === latestSummary.current) setSummary(payload);
     } catch {
-      setSummary(null);
+      if (request === latestSummary.current) setSummary(null);
     }
-  }, [signedIn, approvedOnly]);
+  }, [signedIn, approvedOnly, mine]);
 
   useEffect(() => {
-    loadRequisitions(currentPage, filter.statuses);
-  }, [currentPage, filter.statuses, loadRequisitions]);
+    // The role decides whether the filter applies, so nothing is asked for until it is known.
+    if (ready && signedIn) loadRequisitions(currentPage, filter.statuses);
+  }, [ready, signedIn, currentPage, filter.statuses, loadRequisitions]);
 
   useEffect(() => {
-    loadSummary();
-  }, [loadSummary]);
+    if (ready) loadSummary();
+  }, [ready, loadSummary]);
+
+  const changeOwn = (next: boolean) => {
+    own.setMine(next);
+    setCurrentPage(0);
+  };
 
   // The server already returns the queue in wait order. This keeps anything settled below
   // anything awaiting a decision, which status ordering alone does not express.
@@ -158,7 +176,7 @@ export default function RequisitionsPage() {
         title="Requisitions"
         subtitle={
           summary
-            ? `${summary.total} ${summary.total === 1 ? 'requisition' : 'requisitions'} across the organisation`
+            ? `${summary.total} ${summary.total === 1 ? 'requisition' : 'requisitions'} ${mine ? 'on your vacancies' : 'across the organisation'}`
             : approvedOnly
               ? 'Cleared for advertising. Open one to prepare its job posting.'
               : 'Counts unavailable'
@@ -187,6 +205,8 @@ export default function RequisitionsPage() {
             : []
         }
       />
+
+      <OwnWorkFilter own={{ ...own, setMine: changeOwn }} shows="requisitions" />
 
       {summary && summary.awaitingDecision > 0 && (
         <DecisionBar
@@ -218,7 +238,9 @@ export default function RequisitionsPage() {
           buckets={buckets}
           footnote={
             <>
-              Counts describe the <b className="font-bold text-foreground">whole queue</b>, not the loaded page.
+              Counts describe{' '}
+              <b className="font-bold text-foreground">{mine ? 'all your requisitions' : 'the whole queue'}</b>, not
+              the loaded page.
             </>
           }
         />
@@ -229,7 +251,7 @@ export default function RequisitionsPage() {
         </p>
       )}
 
-      {signedIn && !approvedOnly && <TimeToHireKpiDashboard />}
+      {ready && signedIn && !approvedOnly && <TimeToHireKpiDashboard mine={mine} />}
 
       <section className="mt-3.5 overflow-hidden rounded-card border border-border bg-card shadow-[var(--shadow-sm)]">
         {!approvedOnly && <FilterChips
@@ -283,7 +305,11 @@ export default function RequisitionsPage() {
               title="Nothing here"
               description={
                 activeFilter === 'all'
-                  ? approvedOnly ? 'No requisitions have been approved yet.' : 'No requisitions have been raised yet.'
+                  ? approvedOnly
+                    ? 'No requisitions have been approved yet.'
+                    : mine
+                      ? 'You have not raised or been assigned to any requisitions yet.'
+                      : 'No requisitions have been raised yet.'
                   : 'No requisitions match this filter.'
               }
               action={activeFilter === 'all' && !viewOnly ? { label: 'New requisition', href: '/requisitions/new' } : undefined}

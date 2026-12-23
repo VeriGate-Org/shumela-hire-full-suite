@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -100,6 +101,18 @@ public class RequisitionService {
         return requisitionRepository.findByStatus(status, pageable);
     }
 
+    /**
+     * The queue, in one status or all of them when {@code status} is null. When {@code ownerId} is
+     * given, only that person's own (see {@link OwnWork}), chosen before the page is cut.
+     */
+    public Page<Requisition> search(RequisitionStatus status, Pageable pageable, String ownerId) {
+        Pageable read = ownerId == null ? pageable
+                : PageRequest.of(0, Integer.MAX_VALUE, pageable.getSort());
+        Page<Requisition> found = status == null ? findAll(read) : findByStatus(status, read);
+        return ownerId == null ? found
+                : OwnWork.page(found.getContent(), OwnWork.requisitionsOf(ownerId), pageable);
+    }
+
     /** Every requisition this Hiring Manager is assigned to — the anchor for the "mine" views
      *  across Job Postings, Applications and Interviews, which all join off these ids. */
     public List<Requisition> findByHiringManagerId(String hiringManagerId) {
@@ -117,9 +130,16 @@ public class RequisitionService {
      * that is true, against a figure computed from twenty rows that is not.
      */
     public RequisitionSummaryResponse summary() {
+        return summary(null);
+    }
+
+    /** As above, and when {@code ownerId} is given, counting only that person's own. */
+    public RequisitionSummaryResponse summary(String ownerId) {
         Map<RequisitionStatus, List<Requisition>> byStatus = new EnumMap<>(RequisitionStatus.class);
         for (RequisitionStatus status : RequisitionStatus.values()) {
-            byStatus.put(status, requisitionRepository.findByStatusOrderByCreatedAtDesc(status));
+            List<Requisition> found = requisitionRepository.findByStatusOrderByCreatedAtDesc(status);
+            byStatus.put(status, ownerId == null ? found
+                    : found.stream().filter(OwnWork.requisitionsOf(ownerId)).toList());
         }
         return RequisitionSummaryResponse.from(byStatus, LocalDateTime.now());
     }

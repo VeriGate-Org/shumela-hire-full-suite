@@ -238,7 +238,7 @@ const RecruiterDashboard: React.FC = () => {
         <div className="enterprise-card p-5 border-l-4 border-accent-teal">
           <p className="text-sm font-bold text-foreground">Nothing needs attention.</p>
           <p className="text-xs text-muted-foreground mt-1">
-            No adverts past deadline, no unwritten interviews, no expiring offers.
+            No adverts past deadline, no interviews awaiting feedback, no expiring offers.
           </p>
         </div>
       )}

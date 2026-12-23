@@ -48,24 +48,27 @@ public class RequisitionController {
     public ResponseEntity<Page<Requisition>> list(
             Authentication authentication,
             @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "false") boolean mine,
             @PageableDefault(size = 20, sort = "createdAt") Pageable pageable) {
+
+        String ownerId = actorResolver.ownerFilter(mine, authentication);
 
         // An HR Administrator prepares postings from approved requisitions and sees no others.
         if (RequisitionAccess.seesOnlyApproved(authentication)) {
             if (status != null && !RequisitionStatus.APPROVED.name().equals(status)) {
                 return ResponseEntity.ok(Page.empty(pageable));
             }
-            return ResponseEntity.ok(requisitionService.findByStatus(RequisitionStatus.APPROVED, pageable));
+            return ResponseEntity.ok(requisitionService.search(RequisitionStatus.APPROVED, pageable, ownerId));
         }
         if (status != null) {
             try {
                 RequisitionStatus rs = RequisitionStatus.valueOf(status);
-                return ResponseEntity.ok(requisitionService.findByStatus(rs, pageable));
+                return ResponseEntity.ok(requisitionService.search(rs, pageable, ownerId));
             } catch (IllegalArgumentException e) {
                 return ResponseEntity.badRequest().build();
             }
         }
-        return ResponseEntity.ok(requisitionService.findAll(pageable));
+        return ResponseEntity.ok(requisitionService.search(null, pageable, ownerId));
     }
 
     /**
@@ -105,8 +108,9 @@ public class RequisitionController {
      */
     @GetMapping("/summary")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
-    public ResponseEntity<RequisitionSummaryResponse> summary() {
-        return ResponseEntity.ok(requisitionService.summary());
+    public ResponseEntity<RequisitionSummaryResponse> summary(
+            @RequestParam(defaultValue = "false") boolean mine, Authentication authentication) {
+        return ResponseEntity.ok(requisitionService.summary(actorResolver.ownerFilter(mine, authentication)));
     }
 
     /**
@@ -116,8 +120,9 @@ public class RequisitionController {
      */
     @GetMapping("/kpi-summary")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE')")
-    public ResponseEntity<com.arthmatic.shumelahire.dto.TimeToHireKpiSummaryResponse> kpiSummary() {
-        return ResponseEntity.ok(timeToHireKpiService.summary());
+    public ResponseEntity<com.arthmatic.shumelahire.dto.TimeToHireKpiSummaryResponse> kpiSummary(
+            @RequestParam(defaultValue = "false") boolean mine, Authentication authentication) {
+        return ResponseEntity.ok(timeToHireKpiService.summary(actorResolver.ownerFilter(mine, authentication)));
     }
 
     /**

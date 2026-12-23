@@ -36,18 +36,21 @@ const BUCKET_TONE: Record<TimeToHireKpiBucketName, Bucket['tone']> = {
  * four-bucket spec has no label for a requisition not yet approved, filled within target, or
  * rejected after approval — those requisitions genuinely belong in none of the four tiles.</p>
  */
-export default function TimeToHireKpiDashboard() {
+export default function TimeToHireKpiDashboard({ mine = false }: { /** Only the caller's own requisitions. */ mine?: boolean }) {
   const [summary, setSummary] = useState<TimeToHireKpiSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<TimeToHireKpiBucketName | null>(null);
 
   useEffect(() => {
+    // An answer to a filter since changed is dropped.
+    let current = true;
     requisitionService
-      .getKpiSummary()
-      .then(setSummary)
-      .catch(() => setSummary(null))
-      .finally(() => setLoading(false));
-  }, []);
+      .getKpiSummary(mine)
+      .then((next) => { if (current) setSummary(next); })
+      .catch(() => { if (current) setSummary(null); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [mine]);
 
   if (loading) {
     return null;

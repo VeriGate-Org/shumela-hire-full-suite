@@ -140,8 +140,8 @@ class RequisitionService {
   }
 
   /** The four-bucket time-to-hire dashboard — register #40. */
-  async getKpiSummary(): Promise<TimeToHireKpiSummary> {
-    const response = await apiFetch('/api/requisitions/kpi-summary');
+  async getKpiSummary(mine = false): Promise<TimeToHireKpiSummary> {
+    const response = await apiFetch(`/api/requisitions/kpi-summary${mine ? '?mine=true' : ''}`);
     if (!response.ok) throw new Error(await refusalMessage(response));
     return await response.json();
   }
