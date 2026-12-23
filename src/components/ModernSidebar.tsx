@@ -185,17 +185,20 @@ const ModernSidebar: React.FC<ModernSidebarProps> = ({
 
         <div className="sidebar-scroll flex-1 overflow-y-auto py-1">
           {orderedSections.map(({ section, items }) => {
-            const Icon = SECTION_ICONS[section];
             const label = sectionLabels[section] || section;
             const single = SINGLE_LINK_SECTIONS.has(section);
             const here = items.some(item => isActiveRoute(item.href));
 
             // A one-item section is a destination, not a container. It navigates, and never
             // opens a panel — which is the whole reason six of nine sections stop costing a
-            // disclosure triangle they had no use for.
+            // disclosure triangle they had no use for. It shows the item's own icon, not the
+            // section's: Help Center was showing the generic System gear rather than a question
+            // mark, because the section-level icon and the one item inside it are not always
+            // the same picture.
             if (single) {
               const item = items[0];
               if (!item) return null;
+              const ItemIcon = item.icon;
               return (
                 <Link
                   key={section}
@@ -206,11 +209,12 @@ const ModernSidebar: React.FC<ModernSidebarProps> = ({
                   onMouseEnter={hoverAway}
                   className={`rail-item ${here ? 'rail-item-active' : ''}`}
                 >
-                  {Icon && <Icon className="h-5 w-5" />}
+                  {ItemIcon && <ItemIcon className="h-5 w-5" />}
                 </Link>
               );
             }
 
+            const Icon = SECTION_ICONS[section];
             return (
               <button
                 key={section}

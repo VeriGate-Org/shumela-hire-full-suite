@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { navigationRegistry } from '../navigationRegistry';
+import { navigationRegistry, SINGLE_LINK_SECTIONS } from '../navigationRegistry';
 import { rolePermissions } from '../permissions';
 
 /**
@@ -126,5 +126,45 @@ describe('pages that exist have a way in', () => {
     });
 
     expect(orphaned).toEqual([]);
+  });
+});
+
+describe('AI Tools was removed, not just hidden', () => {
+  it('has no navigation entry or section left behind', () => {
+    expect(navigationRegistry.find((entry) => entry.id === 'ai-tools')).toBeUndefined();
+    expect(navigationRegistry.some((entry) => (entry.section as string) === 'workflow')).toBe(false);
+  });
+});
+
+describe('a single-link section is a destination, not a container', () => {
+  it('holds exactly one navigation entry each', () => {
+    // SINGLE_LINK_SECTIONS makes ModernSidebar render the rail icon as a direct link to that one
+    // entry instead of a panel toggle. A second entry in the same section would be silently
+    // unreachable, the same way Recruitment's items behind a one-child icon once were.
+    for (const section of SINGLE_LINK_SECTIONS) {
+      const entries = navigationRegistry.filter((entry) => entry.section === section);
+      expect(entries).toHaveLength(1);
+    }
+  });
+
+  it('includes Administration and Help Center, which each cost an extra click before this fix', () => {
+    expect(SINGLE_LINK_SECTIONS.has('administration')).toBe(true);
+    expect(SINGLE_LINK_SECTIONS.has('system')).toBe(true);
+  });
+
+  it('renders the item\'s own icon, not the section\'s generic one', () => {
+    // Help Center's section-level icon is the generic System gear (Cog6ToothIcon); its own entry
+    // icon is a question mark. Rendering SECTION_ICONS[section] here showed the wrong one — the
+    // bug only stayed invisible for AI Tools because that section's icon happened to match its
+    // one item's icon by coincidence.
+    const code = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'components', 'ModernSidebar.tsx'),
+      'utf8',
+    );
+    const singleLinkBranch = code.slice(code.indexOf('if (single) {'), code.indexOf('const Icon = SECTION_ICONS[section];'));
+
+    expect(singleLinkBranch).toContain('const ItemIcon = item.icon;');
+    expect(singleLinkBranch).toContain('<ItemIcon');
+    expect(singleLinkBranch).not.toContain('SECTION_ICONS[section]');
   });
 });

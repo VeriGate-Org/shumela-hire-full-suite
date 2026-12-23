@@ -59,7 +59,11 @@ describe('Authorization alignment', () => {
     // act on it.
     expectNavRoles('applications', ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR']);
     expectNavRoles('applicants', ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR']);
-    expectNavRoles('integrations', ['ADMIN', 'HR_MANAGER']);
+    // IntegrationStatusController, SageIntegrationController and SsoController are all ADMIN-only
+    // at the method level — HR_MANAGER previously saw this settings area too, backed only by a
+    // frontend permission that outran the real backend (and for sso-configuration specifically,
+    // the backend was already ADMIN-only; the expectation below had simply drifted).
+    expectNavRoles('integrations', ['ADMIN']);
     // ReportingController admits HIRING_MANAGER as of the same change that
     // granted the role view_reports — a hiring manager reads reports on their
     // own vacancies.
@@ -127,8 +131,8 @@ describe('Authorization alignment', () => {
     // admitted, so the entry it used to get here would have 403'd. The nav
     // entry now pins the role set instead of inheriting it from view_reports.
     expectNavRoles('report-export', ['ADMIN', 'HR_MANAGER']);
-    expectNavRoles('sage-integration', ['ADMIN', 'HR_MANAGER']);
-    expectNavRoles('sso-configuration', ['ADMIN', 'HR_MANAGER']);
+    expectNavRoles('sage-integration', ['ADMIN']);
+    expectNavRoles('sso-configuration', ['ADMIN']);
   });
 
   /**
