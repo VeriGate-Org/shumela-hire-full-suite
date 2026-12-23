@@ -45,6 +45,7 @@ class InterviewMyUpcomingTest {
     @Mock private JobPostingDataRepository jobPostingRepository;
     @Mock private InterviewFeedbackDataRepository interviewFeedbackRepository;
     @Mock private RequisitionDataRepository requisitionRepository;
+    @Mock private InterviewPanelService interviewPanelService;
 
     private InterviewService service;
 
@@ -57,6 +58,7 @@ class InterviewMyUpcomingTest {
         ReflectionTestUtils.setField(service, "jobPostingRepository", jobPostingRepository);
         ReflectionTestUtils.setField(service, "interviewFeedbackRepository", interviewFeedbackRepository);
         ReflectionTestUtils.setField(service, "requisitionRepository", requisitionRepository);
+        ReflectionTestUtils.setField(service, "interviewPanelService", interviewPanelService);
     }
 
     private Requisition requisition(String id) {

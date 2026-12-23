@@ -1,5 +1,6 @@
 package com.arthmatic.shumelahire.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotNull;
@@ -7,7 +8,10 @@ import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Interview extends TenantAwareEntity {
@@ -136,6 +140,16 @@ public class Interview extends TenantAwareEntity {
     @JsonIgnoreProperties({"interview"})
     private List<InterviewFeedback> feedbacks = new ArrayList<>();
 
+    /**
+     * Who was expected to write this interview up — the primary interviewer plus the real panel
+     * roster (register #90) — populated alongside {@code feedbacks} wherever an interview is
+     * hydrated for a response. Not persisted: it's a point-in-time view of the panel, not a stored
+     * fact about the interview. Empty until hydration runs, which {@link #requiresFeedback()}
+     * treats as "no known panel" rather than "panel of zero" — see there.
+     */
+    @JsonIgnore
+    private List<String> expectedPanelistUserIds = new ArrayList<>();
+
     // Constructors
     public Interview() {
         this.createdAt = LocalDateTime.now();
@@ -178,9 +192,35 @@ public class Interview extends TenantAwareEntity {
         return status == InterviewStatus.IN_PROGRESS;
     }
 
+    /**
+     * Completed, and not everyone expected to write it up has.
+     *
+     * <p>Used to read {@code feedbacks.isEmpty()} — "has anyone submitted at all" — which was
+     * already wrong two ways: {@code feedbacks} is never populated from storage by anything (see
+     * {@code InterviewService.hydrateInterviews}, the only place that now does), and even hydrated,
+     * "anyone" marks a three-panelist interview done the moment the first of them writes theirs up.
+     * This compares the real submitted set against {@link #expectedPanelistUserIds} instead. An
+     * empty expected list means hydration hasn't run (or there truly is no known panel) rather than
+     * a panel of zero, so it falls back to the old "has anyone submitted" reading rather than
+     * claiming nobody need write anything up.
+     */
     @JsonProperty("requiresFeedback")
     public boolean requiresFeedback() {
-        return status == InterviewStatus.COMPLETED && (feedbacks == null || feedbacks.isEmpty());
+        if (status != InterviewStatus.COMPLETED) {
+            return false;
+        }
+        if (expectedPanelistUserIds == null || expectedPanelistUserIds.isEmpty()) {
+            return feedbacks == null || feedbacks.isEmpty();
+        }
+        Set<String> submitted = submittedByUserIds();
+        return !submitted.containsAll(expectedPanelistUserIds);
+    }
+
+    private Set<String> submittedByUserIds() {
+        if (feedbacks == null) {
+            return Collections.emptySet();
+        }
+        return feedbacks.stream().map(InterviewFeedback::getSubmittedBy).collect(Collectors.toSet());
     }
 
     @JsonProperty("feedbackCount")
@@ -452,6 +492,11 @@ public class Interview extends TenantAwareEntity {
 
     public List<InterviewFeedback> getFeedbacks() { return feedbacks; }
     public void setFeedbacks(List<InterviewFeedback> feedbacks) { this.feedbacks = feedbacks; }
+
+    public List<String> getExpectedPanelistUserIds() { return expectedPanelistUserIds; }
+    public void setExpectedPanelistUserIds(List<String> expectedPanelistUserIds) {
+        this.expectedPanelistUserIds = expectedPanelistUserIds;
+    }
 
     public static final String TYPE_PHONE = "PHONE";
     public static final String TYPE_VIDEO = "VIDEO";
