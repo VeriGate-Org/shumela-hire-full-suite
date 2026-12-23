@@ -18,7 +18,10 @@ import { ArrowDownTrayIcon, TrashIcon, DocumentTextIcon } from '@heroicons/react
 export default function InterviewGuidesPage() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const hasAccess = ['ADMIN', 'HR_MANAGER', 'RECRUITER'].includes(user?.role ?? '');
+  // Matches DocumentLibraryController's upload roles. HR_ADMINISTRATOR was missing here while the
+  // backend admitted it, so the one role whose job is maintaining recruitment paperwork was the
+  // one role shut out of the library screen.
+  const hasAccess = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR'].includes(user?.role ?? '');
 
   const [items, setItems] = useState<DocumentLibraryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -46,7 +49,7 @@ export default function InterviewGuidesPage() {
       <PageWrapper>
         <IdentityBand eyebrow="Recruitment" title="Interview Guides" subtitle="You do not have permission to view this page" />
         <div className="enterprise-card p-8 text-center">
-          <p className="text-sm text-muted-foreground">Managed by administrators, HR managers and recruiters.</p>
+          <p className="text-sm text-muted-foreground">Managed by administrators, HR managers, recruiters and HR administrators.</p>
         </div>
       </PageWrapper>
     );

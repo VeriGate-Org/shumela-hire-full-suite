@@ -68,6 +68,7 @@ interface Interview extends CalendarInterview {
   agenda?: string;
   additionalInterviewers?: string;
   questionSetId?: string;
+  interviewGuideDocumentId?: string | null;
   feedback?: string;
   rating?: number;
   communicationSkills?: number;

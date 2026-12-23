@@ -138,6 +138,13 @@ export const ADMIN_AREAS: AdminArea[] = [
     permission: 'interview_questions:manage',
   },
   {
+    id: 'interview-guides',
+    label: 'Interview guide library',
+    href: '/admin/interview-guides',
+    description: 'Reusable interview guides panels work from, versioned in place',
+    permission: 'interview_guides:manage',
+  },
+  {
     id: 'document-templates',
     label: 'Document templates',
     href: '/admin/document-templates',
