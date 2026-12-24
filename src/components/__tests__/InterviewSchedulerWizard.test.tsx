@@ -8,7 +8,7 @@
  * the closest substitute to a real browser walkthrough this environment can perform.
  */
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import InterviewScheduler from '@/components/InterviewScheduler';
 
@@ -74,6 +74,9 @@ const APPLICATIONS = [
 
 const INTERVIEWERS = [{ id: 'user-1', name: 'Regina Mokwatlo', role: 'HIRING_MANAGER' }];
 
+const REQUISITION_QUESTION_SETS = [{ id: 'set-req-1', title: 'Legal Advisor Panel', questions: [], isActive: true }];
+const GENERIC_QUESTION_SETS = [{ id: 'set-generic-1', title: 'Technical Interviews', questions: [], isActive: true }];
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockApiFetch.mockImplementation((url: string) => {
@@ -81,6 +84,8 @@ beforeEach(() => {
     if (url === '/api/auth/interviewers') return ok(INTERVIEWERS);
     if (url.startsWith('/api/interviews/calendar/')) return ok([]);
     if (url.includes('/panel')) return ok([]);
+    if (url === '/api/interview-question-sets/generic') return ok(GENERIC_QUESTION_SETS);
+    if (url === '/api/interview-question-sets/requisition/req-1') return ok(REQUISITION_QUESTION_SETS);
     if (url.startsWith('/api/interviews?')) return ok({ id: 'interview-1' });
     return ok({});
   });
@@ -112,11 +117,17 @@ describe('InterviewScheduler — rebuilt 5-step wizard', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
 
     // Step 2 — Setup: guided sentence with inline round/type selects and an interviewer picker.
+    // The question-set picker is attached here, at scheduling time, rather than left for whoever
+    // opens the interview to score it later — register #102.
     await screen.findByText(/Schedule a/);
     await user.selectOptions(screen.getByLabelText('Interview Type'), 'PHONE');
     await user.click(screen.getByText('Select interviewers...'));
     await user.click(await screen.findByText('Regina Mokwatlo'));
     await user.keyboard('{Escape}');
+    const questionSetSelect = await screen.findByLabelText('Question Set');
+    expect(within(questionSetSelect).getByText('Legal Advisor Panel')).toBeInTheDocument();
+    expect(within(questionSetSelect).getByText('Technical Interviews')).toBeInTheDocument();
+    await user.selectOptions(questionSetSelect, 'set-req-1');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Next' }));
 
@@ -157,9 +168,10 @@ describe('InterviewScheduler — rebuilt 5-step wizard', () => {
     await user.click(screen.getByRole('button', { name: 'Schedule Interview' }));
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(expect.objectContaining({ id: 'interview-1' })));
-    expect(mockApiFetch).toHaveBeenCalledWith(
-      expect.stringMatching(/^\/api\/interviews\?createdBy=/),
-      expect.objectContaining({ method: 'POST' }),
+    const createCall = mockApiFetch.mock.calls.find(
+      ([url, options]) => /^\/api\/interviews\?createdBy=/.test(url) && options?.method === 'POST',
     );
+    expect(createCall).toBeDefined();
+    expect(JSON.parse(createCall![1].body)).toMatchObject({ questionSetId: 'set-req-1' });
   });
 });
