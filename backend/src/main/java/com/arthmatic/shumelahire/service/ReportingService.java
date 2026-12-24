@@ -231,6 +231,18 @@ public class ReportingService {
         return InterviewsReportPdfRenderer.render(rows, startDate, endDate);
     }
 
+    /** The same report, scoped to one interview — register #104. Lets a Recruiter/HR Manager/Admin
+     *  download a candidate's scores right from the Application page (where {@code
+     *  InterviewSummaryPanel} already shows them on screen) instead of generating the bulk,
+     *  whole-date-range report from the Reports page and finding the one row that matters. */
+    public byte[] generateSingleInterviewReportPdf(String interviewId) throws IOException {
+        Interview interview = interviewRepository.findById(interviewId)
+                .orElseThrow(() -> new IllegalArgumentException("Interview not found"));
+        InterviewReportRow row = buildInterviewReportRows(List.of(interview)).get(0);
+        String subtitle = row.applicantName + (row.jobTitle != null && !row.jobTitle.isBlank() ? " — " + row.jobTitle : "");
+        return InterviewsReportPdfRenderer.render(List.of(row), subtitle);
+    }
+
     public String generateApplicantsCSV() {
         StringBuilder csv = new StringBuilder();
         

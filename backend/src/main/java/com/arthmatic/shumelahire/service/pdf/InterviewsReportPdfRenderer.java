@@ -52,11 +52,19 @@ public final class InterviewsReportPdfRenderer {
 
     private InterviewsReportPdfRenderer() {}
 
+    /** Bulk, date-range report — register #103. */
     public static byte[] render(List<InterviewReportRow> rows, LocalDateTime startDate, LocalDateTime endDate) throws IOException {
+        String subtitle = "Scheduled " + startDate.toLocalDate() + " to " + endDate.toLocalDate()
+                + " · " + rows.size() + " interview" + (rows.size() == 1 ? "" : "s");
+        return render(rows, subtitle);
+    }
+
+    /** Single interview, from its own Application page — register #104. Same renderer, a
+     *  candidate-focused subtitle instead of a date range, since "Scheduled X to X · 1 interview"
+     *  reads oddly for a document that's already about one specific interview. */
+    public static byte[] render(List<InterviewReportRow> rows, String subtitle) throws IOException {
         try (PDDocument document = new PDDocument()) {
             ReportBrandKit brand = new ReportBrandKit(document, "IDC");
-            String subtitle = "Scheduled " + startDate.toLocalDate() + " to " + endDate.toLocalDate()
-                    + " · " + rows.size() + " interview" + (rows.size() == 1 ? "" : "s");
 
             // Row height is fixed, so — the same trick VacancyReportService's Shortlist Pack
             // already uses for its own one-page-per-candidate layout — the total page count is

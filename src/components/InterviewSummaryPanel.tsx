@@ -9,6 +9,8 @@ import StatusPill from '@/components/StatusPill';
 import InterviewScoreCapture from '@/components/InterviewScoreCapture';
 import { interviewScoringService, SectionAverage } from '@/services/interviewScoringService';
 import type { InterviewQuestionCategory } from '@/services/interviewQuestionBankService';
+import { interviewReportService } from '@/services/interviewReportService';
+import { useToast } from '@/components/Toast';
 import {
   CalendarIcon,
   ClockIcon,
@@ -24,6 +26,7 @@ import {
   ArrowPathIcon,
   ChatBubbleBottomCenterTextIcon,
   ChevronDownIcon,
+  DocumentArrowDownIcon,
 } from '@heroicons/react/24/outline';
 import { StarIcon as StarIconSolid } from '@heroicons/react/24/solid';
 
@@ -157,6 +160,7 @@ export default function InterviewSummaryPanel({
   onSchedule,
 }: InterviewSummaryPanelProps) {
   const { user } = useAuth();
+  const { toast } = useToast();
   // Books and moves interviews; the panel runs and scores them.
   const conducts = !isHrAdministrator(user?.role);
   const [interviews, setInterviews] = useState<InterviewData[]>([]);
@@ -165,6 +169,7 @@ export default function InterviewSummaryPanel({
   const [error, setError] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [feedbackInterviewId, setFeedbackInterviewId] = useState<number | null>(null);
+  const [downloadingReportId, setDownloadingReportId] = useState<number | null>(null);
   const [rescheduleId, setRescheduleId] = useState<number | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState('');
   const [rescheduleReason, setRescheduleReason] = useState('');
@@ -258,6 +263,20 @@ export default function InterviewSummaryPanel({
     });
     setCancelId(null);
     setCancelReason('');
+  };
+
+  // Register #104: the same branded PDF the bulk Interviews report (register #103) produces,
+  // scoped to just this one interview — right from the Application page its scores are already
+  // shown on, instead of only the whole-date-range report on the Reports page.
+  const handleDownloadReport = async (interviewId: number) => {
+    setDownloadingReportId(interviewId);
+    try {
+      await interviewReportService.downloadInterviewReportPdf(String(interviewId));
+    } catch {
+      toast('Could not download that interview’s report. Try again.', 'error');
+    } finally {
+      setDownloadingReportId(null);
+    }
   };
 
   // Aggregate feedback across all completed interviews. communicationSkills/technicalSkills/
@@ -649,6 +668,20 @@ export default function InterviewSummaryPanel({
                           );
                         })}
                       </div>
+                    )}
+
+                    {/* Register #104: anything worth downloading means either legacy feedback or
+                        real structured scores exist — matches the two display blocks above. */}
+                    {isCompleted && (feedbacks.length > 0 || (interview.questionSetId && interview.sectionAverages && Object.keys(interview.sectionAverages).length > 0)) && (
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadReport(interview.id)}
+                        disabled={downloadingReportId !== null}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/80 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <DocumentArrowDownIcon className="w-3.5 h-3.5" />
+                        {downloadingReportId === interview.id ? 'Generating...' : 'Download PDF'}
+                      </button>
                     )}
 
                     {/* Action forms */}

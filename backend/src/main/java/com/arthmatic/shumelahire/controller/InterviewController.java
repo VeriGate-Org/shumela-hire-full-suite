@@ -42,6 +42,9 @@ public class InterviewController {
     private InterviewScoringService interviewScoringService;
 
     @Autowired
+    private com.arthmatic.shumelahire.service.ReportingService reportingService;
+
+    @Autowired
     private com.arthmatic.shumelahire.security.ActorResolver actorResolver;
 
     // Create interview
@@ -105,6 +108,24 @@ public class InterviewController {
             return ResponseEntity.ok(interview);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
+        }
+    }
+
+    // Register #104: a single-interview download of the same branded PDF the bulk Interviews
+    // report (register #103) already produces — right from the Application page where its scores
+    // are already shown, rather than only the whole-date-range report on the Reports page.
+    @GetMapping("/{id}/report/pdf")
+    public ResponseEntity<byte[]> downloadInterviewReportPdf(@PathVariable String id) {
+        try {
+            byte[] pdf = reportingService.generateSingleInterviewReportPdf(id);
+            org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+            headers.add("Content-Disposition", "attachment; filename=interview-" + id + ".pdf");
+            headers.add("Content-Type", "application/pdf");
+            return new ResponseEntity<>(pdf, headers, HttpStatus.OK);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (java.io.IOException e) {
+            return ResponseEntity.internalServerError().build();
         }
     }
 

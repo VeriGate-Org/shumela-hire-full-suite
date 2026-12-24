@@ -214,4 +214,39 @@ class ReportingServiceInterviewCsvTest {
             assertThat(document.getNumberOfPages()).isEqualTo(1);
         }
     }
+
+    @Test
+    @DisplayName("register #104: the single-interview PDF carries that interview's own real data, with a candidate-focused subtitle, not a date range")
+    void singleInterviewPdfContainsRealData() throws Exception {
+        Interview interview = interviewWithApplicant("interview-7", "Thandi");
+        interview.setInterviewerId("user-1");
+
+        User interviewer = new User();
+        interviewer.setFirstName("Nomvula");
+        interviewer.setLastName("Dlamini");
+
+        when(interviewRepository.findById("interview-7")).thenReturn(Optional.of(interview));
+        when(userRepository.findById("user-1")).thenReturn(Optional.of(interviewer));
+        when(interviewFeedbackRepository.findByInterviewIdOrderBySubmittedAtDesc("interview-7")).thenReturn(List.of());
+        when(interviewScoringService.computeSectionAverages("interview-7")).thenReturn(Map.of());
+
+        byte[] pdf = service.generateSingleInterviewReportPdf("interview-7");
+
+        assertThat(pdf).isNotEmpty();
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            assertThat(document.getNumberOfPages()).isEqualTo(1);
+            String text = new PDFTextStripper().getText(document);
+            assertThat(text).contains("Thandi Molefe", "Nomvula Dlamini", "Communications Speci");
+            assertThat(text).doesNotContain("Scheduled ");
+        }
+    }
+
+    @Test
+    @DisplayName("register #104: an unknown interview id is a real not-found, not a crash")
+    void singleInterviewPdfRejectsUnknownId() {
+        when(interviewRepository.findById("missing")).thenReturn(Optional.empty());
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> service.generateSingleInterviewReportPdf("missing"));
+    }
 }
