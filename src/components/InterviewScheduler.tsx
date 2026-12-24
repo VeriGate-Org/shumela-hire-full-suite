@@ -814,30 +814,32 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
       <h3 className="text-sm font-bold text-foreground mb-1">Interview Setup</h3>
       <p className="text-xs text-muted-foreground mb-5">Configure the interview round, type, and panel.</p>
 
-      <p className="max-w-[36rem] text-lg font-bold leading-relaxed text-foreground">
-        Schedule a{' '}
-        <select
-          aria-label="Interview Round"
-          value={formData.round}
-          onChange={(e) => handleInputChange('round', e.target.value)}
-          className="cursor-pointer appearance-none border-0 border-b-2 border-dashed border-border bg-transparent pr-1 font-extrabold text-primary focus:border-ring focus:outline-none"
-        >
-          {INTERVIEW_ROUNDS.map((r) => (
-            <option key={r.value} value={r.value}>{r.label}</option>
-          ))}
-        </select>{' '}
-        <select
-          aria-label="Interview Type"
-          value={formData.type}
-          onChange={(e) => handleInputChange('type', e.target.value)}
-          className="cursor-pointer appearance-none border-0 border-b-2 border-dashed border-border bg-transparent pr-1 font-extrabold text-primary focus:border-ring focus:outline-none"
-        >
-          {INTERVIEW_TYPES.map((t) => (
-            <option key={t.value} value={t.value}>{t.label}</option>
-          ))}
-        </select>{' '}
-        interview.
-      </p>
+      <div className="overflow-x-auto">
+        <p className="whitespace-nowrap text-lg font-bold leading-relaxed text-foreground">
+          Schedule a{' '}
+          <select
+            aria-label="Interview Round"
+            value={formData.round}
+            onChange={(e) => handleInputChange('round', e.target.value)}
+            className="cursor-pointer appearance-none border-0 border-b-2 border-dashed border-border bg-transparent pr-1 font-extrabold text-primary focus:border-ring focus:outline-none"
+          >
+            {INTERVIEW_ROUNDS.map((r) => (
+              <option key={r.value} value={r.value}>{r.label}</option>
+            ))}
+          </select>{' '}
+          <select
+            aria-label="Interview Type"
+            value={formData.type}
+            onChange={(e) => handleInputChange('type', e.target.value)}
+            className="cursor-pointer appearance-none border-0 border-b-2 border-dashed border-border bg-transparent pr-1 font-extrabold text-primary focus:border-ring focus:outline-none"
+          >
+            {INTERVIEW_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>{t.label}</option>
+            ))}
+          </select>{' '}
+          interview.
+        </p>
+      </div>
 
       <div className="mt-5 mb-5 flex items-center gap-3 rounded-control border border-border bg-muted/50 p-3">
         {editingTitle ? (
