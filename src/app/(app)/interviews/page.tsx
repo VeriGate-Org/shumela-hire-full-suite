@@ -34,7 +34,6 @@ import {
   whenLabel,
 } from './queue';
 import InterviewCalendar, { type Interview as CalendarInterview } from '@/components/InterviewCalendar';
-import InterviewFeedbackForm from '@/components/InterviewFeedbackForm';
 import InterviewScoreCapture from '@/components/InterviewScoreCapture';
 import ErrorState from '@/components/ErrorState';
 import { useToast } from '@/components/Toast';
@@ -524,27 +523,17 @@ export default function InterviewsPage() {
               Back to Calendar
             </button>
 
-            {/* Register #90: an interview scored against a structured question set uses the
-                per-question score capture instead of the four generic star sliders. */}
-            {selectedInterview.questionSetId ? (
-              <InterviewScoreCapture
-                interview={selectedInterview}
-                onSuccess={handleFeedbackSubmitted}
-                onCancel={() => {
-                  setView('calendar');
-                  setSelectedInterview(null);
-                }}
-              />
-            ) : (
-              <InterviewFeedbackForm
-                interview={selectedInterview}
-                onSuccess={handleFeedbackSubmitted}
-                onCancel={() => {
-                  setView('calendar');
-                  setSelectedInterview(null);
-                }}
-              />
-            )}
+            {/* Register #99: the four-generic-star-slider InterviewFeedbackForm is retired —
+                every interview is now scored against a real question set via InterviewScoreCapture,
+                which itself offers the assign-a-set step when one hasn't been picked yet. */}
+            <InterviewScoreCapture
+              interview={selectedInterview}
+              onSuccess={handleFeedbackSubmitted}
+              onCancel={() => {
+                setView('calendar');
+                setSelectedInterview(null);
+              }}
+            />
           </section>
         )}
 

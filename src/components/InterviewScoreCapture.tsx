@@ -54,12 +54,12 @@ const SECTION_LABELS: Record<InterviewQuestionCategory, string> = {
 };
 
 /**
- * Register #90: the interviewer-facing replacement for InterviewFeedbackForm's four generic
- * star-rating sliders — renders the interview's assigned question set, grouped by section, each
- * question scored 1–5 with an optional note, live section averages, and the same
- * declarationNote/free-text/recommendation fields InterviewFeedbackForm already submits. Used in
- * place of InterviewFeedbackForm once an interview has a questionSetId; InterviewFeedbackForm
- * remains the form for interviews with none.
+ * Register #90, with the legacy fallback retired in #99: the sole interviewer-facing feedback
+ * form, replacing the old four generic star-rating sliders — renders the interview's assigned
+ * question set, grouped by section, each question scored 1–5 with an optional note, live section
+ * averages, and the same declarationNote/free-text/recommendation fields the old form submitted.
+ * If the interview has no question set yet, offers to assign one (from the generic sets) before
+ * scoring can begin, rather than falling back to the old form.
  */
 export default function InterviewScoreCapture({ interview, onSuccess, onCancel }: InterviewScoreCaptureProps) {
   const { user } = useAuth();
