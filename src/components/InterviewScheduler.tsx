@@ -14,6 +14,8 @@ import { CardSkeleton } from '@/components/LoadingComponents';
 import ErrorState from '@/components/ErrorState';
 import DocumentLibraryPicker from '@/components/documents/DocumentLibraryPicker';
 import { interviewPanelService } from '@/services/interviewPanelService';
+import { interviewQuestionBankService } from '@/services/interviewQuestionBankService';
+import type { InterviewQuestionSet } from '@/services/interviewQuestionBankService';
 import RichTextEditor from '@/components/richtext/RichTextEditor';
 import { sanitizeHtmlForRender, wrapLegacyPlainText } from '@/lib/richText';
 
@@ -95,6 +97,10 @@ interface InterviewData {
   // left. Same defect as the interviewerIds and getActorId comments below.
   applicationId: string;
   interviewGuideDocumentId: string | null;
+  // '' means "leave whatever's already assigned alone" (editing) or "none yet" (new) — never an
+  // explicit detach. updateInterview's own questionSetId null-guard already treats null this same
+  // way, so sending '' as null here can't silently clear a set assigned through some other path.
+  questionSetId: string;
 }
 
 interface InterviewSaveResponse {
@@ -224,6 +230,7 @@ const DEFAULT_INTERVIEW_DATA: InterviewData = {
   interviewerIds: [],
   applicationId: '',
   interviewGuideDocumentId: null,
+  questionSetId: '',
 };
 
 /**
@@ -250,6 +257,8 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
   const skipCandidateStep = !!prefilledApplicationId;
   const [currentStep, setCurrentStep] = useState(interviewId || skipCandidateStep ? 1 : 0);
   const [interviewers, setInterviewers] = useState<Interviewer[]>([]);
+  const [genericQuestionSets, setGenericQuestionSets] = useState<InterviewQuestionSet[]>([]);
+  const [requisitionQuestionSets, setRequisitionQuestionSets] = useState<InterviewQuestionSet[]>([]);
   // Whether the Teams integration preview on the Details step has been demonstrated. Presentation
   // only — nothing is connected to Microsoft Graph, and the panel says so on screen.
   const [teamsPreviewUsed, setTeamsPreviewUsed] = useState(false);
@@ -358,6 +367,21 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
     [applications, formData.applicationId],
   );
 
+  // Sets scoped to this candidate's own requisition, alongside the generic ones loaded on mount —
+  // a requisition-specific set is exactly the kind of thing more will be added as (Arthur, 24 Dec).
+  useEffect(() => {
+    const requisitionId = selectedApplication?.requisitionId;
+    if (!requisitionId) {
+      setRequisitionQuestionSets([]);
+      return;
+    }
+    let cancelled = false;
+    interviewQuestionBankService.getSetsForRequisition(requisitionId).then((sets) => {
+      if (!cancelled) setRequisitionQuestionSets(sets);
+    });
+    return () => { cancelled = true; };
+  }, [selectedApplication?.requisitionId]);
+
   const loadApplications = useCallback(async () => {
     try {
       setApplicationsLoading(true);
@@ -392,6 +416,7 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
           ...data,
           scheduledAt: toLocalInputValue(data.scheduledAt),
           applicationId: data.application?.id ?? '',
+          questionSetId: data.questionSetId || '',
           // Register #90: additional panelists beyond the primary interviewer now come from the
           // real, structured panel roster (merged in below), not the old comma-separated-name
           // additionalInterviewers field. Seed with just the primary interviewer so .length reads
@@ -473,15 +498,20 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
     }
   }, []);
 
+  const loadQuestionSets = useCallback(async () => {
+    setGenericQuestionSets(await interviewQuestionBankService.getGenericSets());
+  }, []);
+
   useEffect(() => {
     void loadApplications();
     void loadInterviewers();
+    void loadQuestionSets();
     if (interviewId) {
       void loadInterview();
     } else {
       void loadPrefilledApplication();
     }
-  }, [interviewId, loadApplications, loadInterview, loadInterviewers, loadPrefilledApplication]);
+  }, [interviewId, loadApplications, loadInterview, loadInterviewers, loadQuestionSets, loadPrefilledApplication]);
 
   useEffect(() => {
     if (formData.applicationId && formData.round) {
@@ -640,6 +670,9 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
         interviewerId: primaryInterviewerId,
         applicationId: formData.applicationId,
         interviewGuideDocumentId: formData.interviewGuideDocumentId || null,
+        // null here means "leave it alone" on update (see the field's own doc comment) and is a
+        // normal, valid "none yet" on create — never an explicit detach either way.
+        questionSetId: formData.questionSetId || null,
       };
 
       const url = interviewId
@@ -873,6 +906,41 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
         placeholder="Select interviewers..."
         searchPlaceholder="Search by name or role..."
       />
+
+      {/* Picked here rather than left for whoever opens the interview to score it later — that
+          path (InterviewScoreCapture) only ever offered the generic sets with no requisition
+          context, and left anyone without ADMIN/HR_MANAGER/RECRUITER stuck unable to assign one
+          at all. Optional: an empty selection here leaves the interview exactly as unassigned as
+          it already was (or, when editing, leaves whatever's currently assigned untouched — the
+          same "null means don't touch it" semantics updateInterview's own questionSetId handling
+          already uses), never an explicit detach. */}
+      <div className="mt-5">
+        <label className={labelClass}>
+          Question Set <span className="font-normal normal-case text-muted-foreground">(optional)</span>
+        </label>
+        <select
+          aria-label="Question Set"
+          value={formData.questionSetId}
+          onChange={(e) => handleInputChange('questionSetId', e.target.value)}
+          className={inputClass()}
+        >
+          <option value="">— Not set yet —</option>
+          {requisitionQuestionSets.length > 0 && (
+            <optgroup label="For this requisition">
+              {requisitionQuestionSets.map((set) => (
+                <option key={set.id} value={set.id}>{set.title}</option>
+              ))}
+            </optgroup>
+          )}
+          {genericQuestionSets.length > 0 && (
+            <optgroup label="Generic">
+              {genericQuestionSets.map((set) => (
+                <option key={set.id} value={set.id}>{set.title}</option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+      </div>
     </div>
   );
 
