@@ -17,6 +17,13 @@ public class ApplicationResponse {
     private String jobAdId;
     private String jobTitle;
     private String department;
+    /**
+     * Resolved Application.jobPostingId -> JobPosting.requisitionId by the caller (see
+     * ApplicationService#hydrateRequisitionIds) — not set by this constructor, since a null
+     * JobPosting association here is the common case, not an exceptional one, and resolving it
+     * per-response would be an N+1 lookup across a 200-row search result.
+     */
+    private String requisitionId;
     private ApplicationStatus status;
     private String statusDisplayName;
     private String statusCssClass;
@@ -189,9 +196,17 @@ public class ApplicationResponse {
     public String getDepartment() {
         return department;
     }
-    
+
     public void setDepartment(String department) {
         this.department = department;
+    }
+
+    public String getRequisitionId() {
+        return requisitionId;
+    }
+
+    public void setRequisitionId(String requisitionId) {
+        this.requisitionId = requisitionId;
     }
     
     public ApplicationStatus getStatus() {

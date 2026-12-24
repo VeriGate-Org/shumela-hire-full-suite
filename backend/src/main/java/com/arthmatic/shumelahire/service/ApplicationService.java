@@ -13,6 +13,7 @@ import com.arthmatic.shumelahire.entity.ApplicationStatus;
 import com.arthmatic.shumelahire.entity.TransitionType;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
+import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
 import com.arthmatic.shumelahire.repository.PipelineTransitionDataRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -93,6 +94,17 @@ public class ApplicationService {
 
     void setJobDetailsResolver(ApplicationJobDetailsResolver jobDetailsResolver) {
         this.jobDetailsResolver = jobDetailsResolver;
+    }
+
+    /**
+     * Optional for the same reason as {@link #jobDetailsResolver} — without it, requisitionId on
+     * the response is simply left null, which is the field's own documented default.
+     */
+    @Autowired(required = false)
+    private JobPostingDataRepository jobPostingRepository;
+
+    void setJobPostingRepository(JobPostingDataRepository jobPostingRepository) {
+        this.jobPostingRepository = jobPostingRepository;
     }
 
 
@@ -322,10 +334,12 @@ public class ApplicationService {
         }
 
         hydrateApplicants(applications.getContent());
+        Map<String, String> requisitionIdsByJobPostingId = resolveRequisitionIds(applications.getContent());
         return applications.map(application -> {
             ApplicationResponse response = ApplicationResponse.fromEntity(application);
             response.setCanScheduleInterview(applicationLifecycleGuard.canTransitionWithin(
                     application, PipelineStage.APPLICATION_RECEIVED, PipelineStage.FINAL_INTERVIEW));
+            response.setRequisitionId(requisitionIdsByJobPostingId.get(application.getJobPostingId()));
             return response;
         });
     }
@@ -725,6 +739,37 @@ public class ApplicationService {
                 }
             }
         }
+    }
+
+    /**
+     * jobPostingId -> requisitionId, for every distinct job posting across the given applications
+     * — one {@code findById} per distinct posting, not one per application, so a 200-row search
+     * result costs at most a few dozen lookups rather than 200. Requires {@link #jobPostingRepository}
+     * (optional, same reason as {@link #jobDetailsResolver}); returns an empty map without it.
+     */
+    private Map<String, String> resolveRequisitionIds(List<Application> applications) {
+        // A plain HashMap, not Map.of() — the caller looks this up with application.getJobPostingId(),
+        // which is null for any application with no posting attached, and Map.of()'s immutable maps
+        // throw NullPointerException on a null key where HashMap just returns null.
+        Map<String, String> requisitionIdByJobPostingId = new HashMap<>();
+        if (jobPostingRepository == null || applications == null || applications.isEmpty()) {
+            return requisitionIdByJobPostingId;
+        }
+
+        Set<String> jobPostingIds = applications.stream()
+                .map(Application::getJobPostingId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (jobPostingIds.isEmpty()) return requisitionIdByJobPostingId;
+
+        for (String jobPostingId : jobPostingIds) {
+            jobPostingRepository.findById(jobPostingId).ifPresent(posting -> {
+                if (posting.isRequisitionLinked()) {
+                    requisitionIdByJobPostingId.put(jobPostingId, posting.getRequisitionId());
+                }
+            });
+        }
+        return requisitionIdByJobPostingId;
     }
 
     // Helper methods
