@@ -375,9 +375,12 @@ public class InterviewController {
         return ResponseEntity.ok(result);
     }
 
-    // Assign the structured question set this interview will be scored against — register #90
+    // Assign the structured question set this interview will be scored against — register #90.
+    // Register #99 retired InterviewFeedbackForm, the only fallback an INTERVIEWER/HIRING_MANAGER
+    // had when this was ADMIN/HR_MANAGER/RECRUITER-only: whoever opens an unassigned interview
+    // first now needs to be able to assign a set themselves, or they're simply stuck.
     @PostMapping("/{id}/question-set")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER')")
     public ResponseEntity<Interview> assignQuestionSet(@PathVariable String id,
                                                        @RequestParam String questionSetId,
                                                        Authentication authentication) {

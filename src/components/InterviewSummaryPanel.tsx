@@ -6,7 +6,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/api-fetch';
 import { formatEnumValue } from '@/utils/enumLabels';
 import StatusPill from '@/components/StatusPill';
-import InterviewFeedbackForm from '@/components/InterviewFeedbackForm';
+import InterviewScoreCapture from '@/components/InterviewScoreCapture';
+import { interviewScoringService, SectionAverage } from '@/services/interviewScoringService';
+import type { InterviewQuestionCategory } from '@/services/interviewQuestionBankService';
 import {
   CalendarIcon,
   ClockIcon,
@@ -55,6 +57,13 @@ interface InterviewData {
   cancelledAt?: string;
   cancellationReason?: string;
   feedbacks?: FeedbackData[];
+  // Register #90's structured per-question scoring (InterviewScoreCapture) is a parallel path to
+  // the feedback fields above, not a replacement — an interview scored this way still gets a
+  // companion InterviewFeedback row (for recommendation/free text), but its communicationSkills/
+  // technicalSkills/culturalFit are never populated. These real scores only exist under their own
+  // question-scores endpoints, keyed by this questionSetId.
+  questionSetId?: string;
+  sectionAverages?: Partial<Record<InterviewQuestionCategory, SectionAverage>>;
   application?: any;
 }
 
@@ -89,6 +98,12 @@ const TYPE_ICONS: Record<string, React.ElementType> = {
   GROUP: UserIcon,
   PRESENTATION: ChatBubbleBottomCenterTextIcon,
   CASE_STUDY: ChatBubbleBottomCenterTextIcon,
+};
+
+const CATEGORY_LABELS: Record<InterviewQuestionCategory, string> = {
+  TECHNICAL: 'Technical',
+  BEHAVIOURAL: 'Behavioural',
+  MOTIVATIONAL: 'Motivational Fit',
 };
 
 const RECOMMENDATION_CONFIG: Record<string, { label: string; color: string }> = {
@@ -184,6 +199,16 @@ export default function InterviewSummaryPanel({
             })
             .catch(() => {});
         }
+        // Register #90's structured per-question scores live outside InterviewFeedback entirely
+        // (see the comment on InterviewData.sectionAverages) — without this fetch, an interview
+        // scored via InterviewScoreCapture would show no scores here at all, real as they are.
+        if (interview.status === 'COMPLETED' && interview.questionSetId && !interview.sectionAverages) {
+          interviewScoringService.getSectionAverages(String(interview.id)).then(sectionAverages => {
+            setInterviews(prev => prev.map(iv =>
+              iv.id === interview.id ? { ...iv, sectionAverages } : iv
+            ));
+          }).catch(() => {});
+        }
       }
     } catch {
       // Gracefully handle — interviews may not exist yet
@@ -235,28 +260,52 @@ export default function InterviewSummaryPanel({
     setCancelReason('');
   };
 
-  // Aggregate feedback across all completed interviews
+  // Aggregate feedback across all completed interviews. communicationSkills/technicalSkills/
+  // culturalFit/rating are only ever populated by the legacy InterviewFeedbackForm — the
+  // structured InterviewScoreCapture path (see InterviewData.sectionAverages) submits a companion
+  // feedback row with none of these set. Averaging with `|| 0` would count every structured-only
+  // submission as a genuine zero, silently dragging a real legacy score down; only average a field
+  // over the submissions that actually set it, and omit it (not show 0) when none did.
+  const avgOf = (fbs: FeedbackData[], field: keyof Pick<FeedbackData, 'rating' | 'communicationSkills' | 'technicalSkills' | 'culturalFit'>) => {
+    const values = fbs.map(f => f[field]).filter((v): v is number => v != null && v > 0);
+    return values.length > 0 ? { average: values.reduce((s, v) => s + v, 0) / values.length, count: values.length } : null;
+  };
   const feedbackRollup = interviews
     .filter(iv => iv.status === 'COMPLETED' && iv.feedbacks && iv.feedbacks.length > 0)
     .map(iv => {
       const fbs = iv.feedbacks!;
-      const avgRating = fbs.reduce((s, f) => s + (f.rating || 0), 0) / fbs.length;
-      const avgComm = fbs.reduce((s, f) => s + (f.communicationSkills || 0), 0) / fbs.length;
-      const avgTech = fbs.reduce((s, f) => s + (f.technicalSkills || 0), 0) / fbs.length;
-      const avgCulture = fbs.reduce((s, f) => s + (f.culturalFit || 0), 0) / fbs.length;
       const recommendations = fbs.map(f => f.recommendation).filter(Boolean);
       return {
         interviewId: iv.id,
         round: iv.round,
         roundDisplayName: iv.roundDisplayName || formatEnumValue(iv.round),
-        avgRating: Math.round(avgRating * 10) / 10,
-        avgComm: Math.round(avgComm * 10) / 10,
-        avgTech: Math.round(avgTech * 10) / 10,
-        avgCulture: Math.round(avgCulture * 10) / 10,
+        rating: avgOf(fbs, 'rating'),
+        comm: avgOf(fbs, 'communicationSkills'),
+        tech: avgOf(fbs, 'technicalSkills'),
+        culture: avgOf(fbs, 'culturalFit'),
         recommendations,
         feedbackCount: fbs.length,
       };
     });
+
+  // Register #90's real per-question scores, kept as their own rollup rather than forced into the
+  // legacy Communication/Technical/Cultural-Fit taxonomy above — TECHNICAL/BEHAVIOURAL/MOTIVATIONAL
+  // categories don't map 1:1 onto those three fields, so blending them would misrepresent both.
+  const structuredRollup = interviews.filter(
+    iv => iv.status === 'COMPLETED' && iv.questionSetId && iv.sectionAverages && Object.keys(iv.sectionAverages).length > 0,
+  );
+  const structuredCategoryAverage = (category: InterviewQuestionCategory): { average: number; count: number } | null => {
+    let sum = 0;
+    let count = 0;
+    for (const iv of structuredRollup) {
+      const sa = iv.sectionAverages?.[category];
+      if (sa) {
+        sum += sa.average * sa.scoredCount;
+        count += sa.scoredCount;
+      }
+    }
+    return count > 0 ? { average: sum / count, count } : null;
+  };
 
   // Find next scheduled interview for card preview
   const nextScheduled = interviews.find(iv => ['SCHEDULED', 'RESCHEDULED'].includes(iv.status));
@@ -312,20 +361,49 @@ export default function InterviewSummaryPanel({
             Feedback Summary Across Rounds
           </h4>
           <div className="space-y-3">
-            {/* Overall skill averages */}
+            {/* Overall skill averages — legacy InterviewFeedbackForm submissions only */}
             {(() => {
-              const totalFb = feedbackRollup.reduce((s, r) => s + r.feedbackCount, 0);
-              const avgComm = feedbackRollup.reduce((s, r) => s + r.avgComm * r.feedbackCount, 0) / totalFb;
-              const avgTech = feedbackRollup.reduce((s, r) => s + r.avgTech * r.feedbackCount, 0) / totalFb;
-              const avgCulture = feedbackRollup.reduce((s, r) => s + r.avgCulture * r.feedbackCount, 0) / totalFb;
+              const weighted = (field: 'rating' | 'comm' | 'tech' | 'culture') => {
+                let sum = 0;
+                let count = 0;
+                for (const r of feedbackRollup) {
+                  const agg = r[field];
+                  if (agg) {
+                    sum += agg.average * agg.count;
+                    count += agg.count;
+                  }
+                }
+                return count > 0 ? Math.round((sum / count) * 10) / 10 : 0;
+              };
               return (
                 <div className="space-y-1.5">
-                  <SkillBar label="Communication" value={Math.round(avgComm * 10) / 10} />
-                  <SkillBar label="Technical" value={Math.round(avgTech * 10) / 10} />
-                  <SkillBar label="Cultural Fit" value={Math.round(avgCulture * 10) / 10} />
+                  <SkillBar label="Communication" value={weighted('comm')} />
+                  <SkillBar label="Technical" value={weighted('tech')} />
+                  <SkillBar label="Cultural Fit" value={weighted('culture')} />
                 </div>
               );
             })()}
+
+            {/* Structured question-set scores — register #90, kept separate from the legacy
+                Communication/Technical/Cultural-Fit bars above; see structuredCategoryAverage. */}
+            {structuredRollup.length > 0 && (
+              <div className="space-y-1.5">
+                <h5 className="text-[10px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                  Structured Question Scores
+                </h5>
+                {(['TECHNICAL', 'BEHAVIOURAL', 'MOTIVATIONAL'] as InterviewQuestionCategory[]).map(category => {
+                  const agg = structuredCategoryAverage(category);
+                  if (!agg) return null;
+                  return (
+                    <SkillBar
+                      key={category}
+                      label={CATEGORY_LABELS[category]}
+                      value={Math.round(agg.average * 10) / 10}
+                    />
+                  );
+                })}
+              </div>
+            )}
 
             {/* Recommendation trend per round */}
             <div className="mt-3 space-y-1.5">
@@ -343,10 +421,10 @@ export default function InterviewSummaryPanel({
                     })}
                   </div>
                   <span className="text-muted-foreground ml-auto">
-                    {r.avgRating > 0 && (
+                    {r.rating && (
                       <span className="inline-flex items-center gap-0.5">
                         <StarIconSolid className="w-3 h-3 text-yellow-400" />
-                        {r.avgRating}
+                        {Math.round(r.rating.average * 10) / 10}
                       </span>
                     )}
                   </span>
@@ -509,6 +587,34 @@ export default function InterviewSummaryPanel({
                       </div>
                     )}
 
+                    {/* Register #90's real per-question scores for this interview specifically —
+                        the companion feedback row below never carries these, so without this
+                        block they'd be invisible here despite existing in the database. */}
+                    {isCompleted && interview.questionSetId && interview.sectionAverages && Object.keys(interview.sectionAverages).length > 0 && (
+                      <div className="bg-gray-50 rounded-control p-3 space-y-1.5">
+                        <h5 className="text-xs font-medium uppercase tracking-[0.05em] text-muted-foreground">
+                          Question Scores
+                        </h5>
+                        {(['TECHNICAL', 'BEHAVIOURAL', 'MOTIVATIONAL'] as InterviewQuestionCategory[]).map(category => {
+                          const sa = interview.sectionAverages?.[category];
+                          if (!sa) return null;
+                          return (
+                            <div key={category} className="flex items-center gap-2 text-xs">
+                              <span className="w-28 text-muted-foreground truncate">{CATEGORY_LABELS[category]}</span>
+                              <div className="flex-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                <div
+                                  className="h-full bg-gold-500 rounded-full transition-all"
+                                  style={{ width: `${(sa.average / 5) * 100}%` }}
+                                />
+                              </div>
+                              <span className="w-6 text-right font-medium text-foreground">{Math.round(sa.average * 10) / 10}/5</span>
+                              <span className="text-[10px] text-muted-foreground shrink-0">{sa.confidenceNote}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
                     {/* Feedback display for completed interviews */}
                     {isCompleted && feedbacks.length > 0 && (
                       <div className="space-y-2">
@@ -630,21 +736,17 @@ export default function InterviewSummaryPanel({
                   </div>
                 )}
 
-                {/* Inline Feedback Form */}
+                {/* Inline Feedback Form — register #99: retired the four-generic-star-slider
+                    InterviewFeedbackForm here too; this call site never had the questionSetId
+                    branch interviews/page.tsx had, so it was always offering the legacy form even
+                    for interviews already scored against a real question set. */}
                 {feedbackInterviewId === interview.id && (
                   <div className="mt-3 ml-6 border border-border rounded-control">
-                    <InterviewFeedbackForm
+                    <InterviewScoreCapture
                       interview={{
                         id: interview.id,
                         title: interview.title,
-                        type: interview.type,
-                        typeDisplayName: interview.typeDisplayName || formatEnumValue(interview.type),
-                        round: interview.round,
-                        roundDisplayName: interview.roundDisplayName || formatEnumValue(interview.round),
-                        status: interview.status,
-                        statusDisplayName: interview.statusDisplayName || formatEnumValue(interview.status),
-                        scheduledAt: interview.scheduledAt,
-                        durationMinutes: interview.durationMinutes,
+                        questionSetId: interview.questionSetId,
                         application: interview.application || {
                           id: Number(applicationId),
                           applicant: { id: 0, name: candidateName, surname: '', email: '' },
