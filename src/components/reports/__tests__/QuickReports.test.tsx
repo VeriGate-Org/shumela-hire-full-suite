@@ -22,6 +22,7 @@ jest.mock('@/lib/api-fetch', () => ({
 const REPORT_TYPES = {
   applications: { name: 'Applications Report', description: 'Detailed application data', fields: [] },
   executive: { name: 'Executive Summary', description: 'High-level overview', fields: [] },
+  interviews: { name: 'Interviews Report', description: 'Interview records with scores', fields: [] },
 };
 
 beforeEach(() => {
@@ -68,6 +69,22 @@ describe('QuickReports', () => {
     await waitFor(() =>
       expect(apiFetch).toHaveBeenCalledWith(
         expect.stringContaining('/api/reports/applications/csv'),
+      ),
+    );
+  });
+
+  it('register #103: Interviews is the only report type with a Download PDF button, and it calls the real PDF endpoint', async () => {
+    stubTypes();
+    render(<QuickReports />);
+    await waitFor(() => expect(within(quickReportsPanel()).getByText('Interviews Report')).toBeInTheDocument());
+
+    expect(within(quickReportsPanel()).getAllByText('Download PDF')).toHaveLength(1);
+
+    await userEvent.click(within(quickReportsPanel()).getByText('Download PDF'));
+
+    await waitFor(() =>
+      expect(apiFetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/reports/interviews/pdf'),
       ),
     );
   });

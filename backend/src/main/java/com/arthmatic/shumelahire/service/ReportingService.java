@@ -3,10 +3,15 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.Interview;
 import com.arthmatic.shumelahire.entity.InterviewFeedback;
+import com.arthmatic.shumelahire.entity.InterviewQuestionCategory;
+import com.arthmatic.shumelahire.entity.User;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewFeedbackDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
+import com.arthmatic.shumelahire.repository.UserDataRepository;
+import com.arthmatic.shumelahire.service.InterviewScoringService.SectionAverage;
+import com.arthmatic.shumelahire.service.pdf.InterviewsReportPdfRenderer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -34,6 +39,12 @@ public class ReportingService {
 
     @Autowired
     private ApplicantDataRepository applicantRepository;
+
+    @Autowired
+    private UserDataRepository userRepository;
+
+    @Autowired
+    private InterviewScoringService interviewScoringService;
 
     @Autowired
     private PerformanceAnalyticsService performanceAnalyticsService;
@@ -77,15 +88,66 @@ public class ReportingService {
         return csv.toString();
     }
 
-    public String generateInterviewsCSV(LocalDateTime startDate, LocalDateTime endDate) {
-        StringBuilder csv = new StringBuilder();
-        
-        // CSV Headers
-        csv.append("ID,Applicant Name,Job Title,Interview Type,Status,Scheduled Date,Interviewer,Rating,Technical Score,Communication Score,Cultural Score,Recommendation,Feedback\n");
-        
-        // Get interviews data
-        List<Interview> interviews = interviewRepository.findByScheduledAtBetween(startDate, endDate);
+    /**
+     * One row of the Interviews report, resolved once and shared by every output format (CSV,
+     * PDF) so the interviewer lookup, legacy per-panelist averages and the structured per-question
+     * category averages (register #90/#101/#102) are each computed exactly once per interview,
+     * not once per format.
+     */
+    public static final class InterviewReportRow {
+        public final String id;
+        public final String applicantName;
+        public final String jobTitle;
+        public final String interviewType;
+        public final String status;
+        public final LocalDateTime scheduledDate;
+        public final String interviewerName;
+        public final Integer rating;
+        public final Double technicalScore;
+        public final Double communicationScore;
+        public final Double culturalScore;
+        public final Map<InterviewQuestionCategory, SectionAverage> structuredScores;
+        public final String recommendation;
+        public final String feedback;
 
+        public InterviewReportRow(String id, String applicantName, String jobTitle, String interviewType, String status,
+                            LocalDateTime scheduledDate, String interviewerName, Integer rating,
+                            Double technicalScore, Double communicationScore, Double culturalScore,
+                            Map<InterviewQuestionCategory, SectionAverage> structuredScores,
+                            String recommendation, String feedback) {
+            this.id = id;
+            this.applicantName = applicantName;
+            this.jobTitle = jobTitle;
+            this.interviewType = interviewType;
+            this.status = status;
+            this.scheduledDate = scheduledDate;
+            this.interviewerName = interviewerName;
+            this.rating = rating;
+            this.technicalScore = technicalScore;
+            this.communicationScore = communicationScore;
+            this.culturalScore = culturalScore;
+            this.structuredScores = structuredScores;
+            this.recommendation = recommendation;
+            this.feedback = feedback;
+        }
+    }
+
+    private List<InterviewReportRow> buildInterviewReportRows(List<Interview> interviews) {
+        // Batched the same way InterviewService.hydrateInterviews resolves application/applicant
+        // data — one findById per distinct interviewerId, not one per interview — since
+        // Interview.interviewerName (the denormalised field this report used to read) is never
+        // actually set anywhere in the codebase and was permanently blank for every interview.
+        Set<String> interviewerIds = interviews.stream()
+                .map(Interview::getInterviewerId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<String, String> interviewerNamesById = new HashMap<>();
+        for (String interviewerId : interviewerIds) {
+            userRepository.findById(interviewerId)
+                    .ifPresent(u -> interviewerNamesById.put(interviewerId, (u.getFirstName() + " " + u.getLastName()).trim()));
+        }
+
+        List<InterviewReportRow> rows = new ArrayList<>();
         for (Interview interview : interviews) {
             // Interview.technicalScore/communicationScore/culturalFitScore are never populated by
             // any live code path — submitFeedback only ever sets these on the per-panelist
@@ -95,24 +157,78 @@ public class ReportingService {
             Double avgTechnical = averageFeedbackScore(interview.getId(), InterviewFeedback::getTechnicalSkills);
             Double avgCommunication = averageFeedbackScore(interview.getId(), InterviewFeedback::getCommunicationSkills);
             Double avgCultural = averageFeedbackScore(interview.getId(), InterviewFeedback::getCulturalFit);
-            csv.append(String.format("\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\"\n",
-                interview.getId(),
-                interview.getApplication().getApplicant().getFullName(),
-                interview.getApplication().getJobTitle(),
-                interview.getInterviewType(),
-                interview.getStatus(),
-                interview.getScheduledDate().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
-                interview.getInterviewerName(),
-                interview.getRating() != null ? interview.getRating() : "",
-                avgTechnical != null ? avgTechnical : "",
-                avgCommunication != null ? avgCommunication : "",
-                avgCultural != null ? avgCultural : "",
-                interview.getRecommendation(),
-                interview.getFeedback() != null ? interview.getFeedback().replace("\"", "\"\"") : ""
+            // An interview scored via the structured per-question flow (register #90/#99) never
+            // populates the three legacy fields above at all — its real scores live only here.
+            Map<InterviewQuestionCategory, SectionAverage> structuredScores =
+                    interviewScoringService.computeSectionAverages(interview.getId());
+
+            rows.add(new InterviewReportRow(
+                    interview.getId(),
+                    interview.getApplication().getApplicant().getFullName(),
+                    interview.getApplication().getJobTitle(),
+                    String.valueOf(interview.getInterviewType()),
+                    String.valueOf(interview.getStatus()),
+                    interview.getScheduledDate(),
+                    interview.getInterviewerId() != null
+                            ? interviewerNamesById.getOrDefault(interview.getInterviewerId(), "")
+                            : "",
+                    interview.getRating(),
+                    avgTechnical,
+                    avgCommunication,
+                    avgCultural,
+                    structuredScores,
+                    interview.getRecommendation() != null ? String.valueOf(interview.getRecommendation()) : "",
+                    interview.getFeedback()
             ));
         }
-        
+        return rows;
+    }
+
+    public String generateInterviewsCSV(LocalDateTime startDate, LocalDateTime endDate) {
+        StringBuilder csv = new StringBuilder();
+
+        csv.append("ID,Applicant Name,Job Title,Interview Type,Status,Scheduled Date,Interviewer,Rating,"
+                + "Technical Score,Communication Score,Cultural Score,"
+                + "Structured Technical,Structured Behavioural,Structured Motivational,"
+                + "Recommendation,Feedback\n");
+
+        List<Interview> interviews = interviewRepository.findByScheduledAtBetween(startDate, endDate);
+        for (InterviewReportRow row : buildInterviewReportRows(interviews)) {
+            SectionAverage technical = row.structuredScores.get(InterviewQuestionCategory.TECHNICAL);
+            SectionAverage behavioural = row.structuredScores.get(InterviewQuestionCategory.BEHAVIOURAL);
+            SectionAverage motivational = row.structuredScores.get(InterviewQuestionCategory.MOTIVATIONAL);
+            csv.append(String.format("\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\",\"%s\"\n",
+                row.id,
+                row.applicantName,
+                row.jobTitle,
+                row.interviewType,
+                row.status,
+                row.scheduledDate.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                row.interviewerName,
+                row.rating != null ? row.rating : "",
+                row.technicalScore != null ? row.technicalScore : "",
+                row.communicationScore != null ? row.communicationScore : "",
+                row.culturalScore != null ? row.culturalScore : "",
+                technical != null ? technical.average() : "",
+                behavioural != null ? behavioural.average() : "",
+                motivational != null ? motivational.average() : "",
+                row.recommendation,
+                row.feedback != null ? row.feedback.replace("\"", "\"\"") : ""
+            ));
+        }
+
         return csv.toString();
+    }
+
+    /** Same data as {@link #generateInterviewsCSV}, rendered as a branded, paginated PDF table —
+     *  register #103. Row height is fixed, so the total page count (needed for "Page X of Y" in
+     *  the footer, written once per page as it's drawn) is computed upfront from the row count,
+     *  the same trick {@code VacancyReportService}'s Shortlist Pack already uses for its own
+     *  one-page-per-candidate layout, rather than a second render pass. */
+    public byte[] generateInterviewsPdf(LocalDateTime startDate, LocalDateTime endDate) throws IOException {
+        List<Interview> interviews = interviewRepository.findByScheduledAtBetween(startDate, endDate);
+        List<InterviewReportRow> rows = buildInterviewReportRows(interviews);
+        return InterviewsReportPdfRenderer.render(rows, startDate, endDate);
     }
 
     public String generateApplicantsCSV() {
@@ -576,9 +692,11 @@ public class ReportingService {
         ));
 
         reportTypes.put("interviews", Map.of(
-            "name", "Interviews Report", 
-            "description", "Interview records with performance metrics",
-            "fields", Arrays.asList("id", "applicant_name", "job_title", "interview_type", "status", "scheduled_date", "interviewer", "rating", "recommendation")
+            "name", "Interviews Report",
+            "description", "Interview records with legacy and structured per-question scores",
+            "fields", Arrays.asList("id", "applicant_name", "job_title", "interview_type", "status", "scheduled_date",
+                "interviewer", "rating", "technical_score", "communication_score", "cultural_score",
+                "structured_technical", "structured_behavioural", "structured_motivational", "recommendation")
         ));
         
         reportTypes.put("performance", Map.of(
