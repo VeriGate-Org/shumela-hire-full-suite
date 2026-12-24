@@ -81,6 +81,17 @@ public class InterviewService {
         applicationLifecycleGuard.requireStageWithin(application,
                 PipelineStage.APPLICATION_RECEIVED, PipelineStage.FINAL_INTERVIEW, "schedule an interview");
 
+        // The frontend sends only a flat applicationId; the controller resolves that into a bare
+        // stub Application carrying nothing but that id (see InterviewController.createInterview).
+        // Replacing it with the real, fully-fetched entity here means notifyInterviewScheduled
+        // below — and the API response itself — see a real applicant/jobPosting instead of nulls.
+        // Without this, notifyInterviewScheduled's app.getApplicant().getId() NullPointerExceptions
+        // on every single interview creation: @Async is a no-op in this app (no @EnableAsync is
+        // configured anywhere — see that finding separately), so the call runs synchronously and
+        // an uncaught NPE here isn't an IllegalArgumentException/IllegalStateException, so it skips
+        // the controller's catch block entirely and surfaces as a bare 500.
+        interview.setApplication(application);
+
         // Set defaults
         interview.setCreatedBy(createdBy);
         interview.setCreatedAt(LocalDateTime.now());

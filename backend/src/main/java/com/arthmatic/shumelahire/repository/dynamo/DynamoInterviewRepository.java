@@ -54,6 +54,18 @@ public class DynamoInterviewRepository extends DynamoRepository<InterviewItem, I
         return "INTERVIEW";
     }
 
+    // toItem() generates a fresh id for a brand-new interview (no id set yet) and puts it on the
+    // DynamoDB item, but never on the entity passed in — so every createInterview caller got back
+    // an interview with a null id, breaking anything downstream that reads save()'s return value
+    // (e.g. InterviewController building the panel roster against "the interview just created").
+    @Override
+    protected Interview afterSave(InterviewItem item, Interview entity) {
+        if (entity.getId() == null) {
+            entity.setId(item.getId());
+        }
+        return entity;
+    }
+
     // ── InterviewDataRepository implementation ───────────────────────────────
 
     @Override
