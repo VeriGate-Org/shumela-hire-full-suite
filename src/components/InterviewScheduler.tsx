@@ -31,7 +31,7 @@ interface InterviewSchedulerProps {
   variant?: 'page' | 'modal';
 }
 
-interface Application {
+export interface Application {
   id: string;
   applicantId: string;
   applicantName: string;
@@ -42,7 +42,36 @@ interface Application {
   status: string;
   /** Mirrors `ApplicationLifecycleGuard`'s own range for `InterviewService.createInterview`. */
   canScheduleInterview?: boolean;
+  /** Resolved server-side from jobPostingId -> JobPosting.requisitionId — null for an
+   *  application whose posting isn't linked to a requisition, which is a real, valid state
+   *  (not every posting is requisition-driven), not a loading gap. */
+  requisitionId?: string | null;
 }
+
+export interface RequisitionGroup { requisitionId: string; jobTitle: string; department: string; applications: Application[] }
+
+// Grouped client-side from the same eligible-applications list applicationOptions already
+// filters — no separate "requisitions needing interviews" endpoint exists or is needed, since
+// this wizard already loads every schedulable application up front. An application with no
+// requisitionId (its posting isn't requisition-linked) is simply not groupable here; it's still
+// reachable via "By candidate name". Insertion order is preserved per group (first application
+// seen becomes the group's jobTitle/department label), and groups themselves keep the order their
+// first application was encountered in.
+export const groupApplicationsByRequisition = (applications: Application[]): RequisitionGroup[] => {
+  const groups = new Map<string, RequisitionGroup>();
+  applications
+    .filter((app) => app.canScheduleInterview !== false && app.requisitionId)
+    .forEach((app) => {
+      const id = app.requisitionId as string;
+      const existing = groups.get(id);
+      if (existing) {
+        existing.applications.push(app);
+      } else {
+        groups.set(id, { requisitionId: id, jobTitle: app.jobTitle || 'Untitled role', department: app.department || '', applications: [app] });
+      }
+    });
+  return Array.from(groups.values());
+};
 
 interface InterviewData {
   id?: number;
@@ -119,25 +148,63 @@ export const minScheduledAt = (now: number = Date.now()): string => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-// Names the panelists an availability check found busy, in the same sentence shape whether
-// it's one or several: "Jane Doe is not available at this time" / "Jane Doe, John Smith are
-// not available at this time".
-export const describeUnavailablePanelists = (labels: string[]): string =>
-  `${labels.join(', ')} ${labels.length === 1 ? 'is' : 'are'} not available at this time`;
+// ── Schedule step: calendar + slot grid ─────────────────────────────────
+//
+// Replaces the old "type a date, wait for the backend to check it" flow. A month of each
+// panelist's SCHEDULED/RESCHEDULED interviews is fetched once per month (GET
+// /api/interviews/calendar/{interviewerId}?year=&month=, already built for the calendar page —
+// see InterviewController#getInterviewerCalendar) and every half-hour business-hour slot's
+// availability is then derived client-side, with no further network calls as the user clicks
+// around the grid. Cheaper than checking each candidate slot individually, and it's what lets a
+// whole day's slots — and a whole month's "has anything free" dots — render at once.
 
-// Suggestions are generated from one panelist's free slots (see checkAvailability) — this
-// keeps only the ones every OTHER panelist also has free, so a panel of three doesn't get
-// offered a time only one of them can actually make. otherChecks[i] holds one availability
-// boolean per other panelist for suggestions[i]; a suggestion with no companion checks (a
-// single-panelist interview) passes through unfiltered.
-export const suggestionsFreeForEveryone = (suggestions: string[], otherChecks: boolean[][]): string[] =>
-  suggestions.filter((_, i) => (otherChecks[i] ?? []).every(Boolean));
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+
+/** "YYYY-MM-DD" for a plain Date — local getters only, same reasoning as toLocalInputValue
+ *  above: never toISOString, which would re-express the date in UTC. */
+export const dayKey = (d: Date): string => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+/** The exact "YYYY-MM-DDTHH:mm" shape formData.scheduledAt holds everywhere else. */
+export const toScheduledAtValue = (d: Date): string => `${dayKey(d)}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+
+export const isWeekendDay = (d: Date): boolean => d.getDay() === 0 || d.getDay() === 6;
+
+const BUSINESS_START_MINUTES = 8 * 60;
+const BUSINESS_END_MINUTES = 18 * 60;
+const SLOT_STEP_MINUTES = 30;
+
+/** Every slot start time (as "HH:mm") inside business hours whose END also fits inside them —
+ *  a 60-minute interview can't start at 17:30 if the day ends at 18:00. */
+export const businessHourSlots = (durationMinutes: number): string[] => {
+  const slots: string[] = [];
+  for (let m = BUSINESS_START_MINUTES; m + durationMinutes <= BUSINESS_END_MINUTES; m += SLOT_STEP_MINUTES) {
+    slots.push(`${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`);
+  }
+  return slots;
+};
+
+export interface BusyRange { start: Date; end: Date }
+
+export const rangesOverlap = (aStart: Date, aEnd: Date, bStart: Date, bEnd: Date): boolean =>
+  aStart < bEnd && bStart < aEnd;
+
+export const isSlotFreeOfBusy = (slotStart: Date, slotEnd: Date, busy: BusyRange[]): boolean =>
+  busy.every((b) => !rangesOverlap(slotStart, slotEnd, b.start, b.end));
+
+/** Interview.scheduledAt is the same naive local-time string as formData.scheduledAt (see the
+ *  comment above toLocalInputValue) — parsed the same way, never through toISOString. */
+export const toBusyRange = (interview: { scheduledAt: string; durationMinutes: number }): BusyRange => {
+  const start = new Date(interview.scheduledAt);
+  return { start, end: new Date(start.getTime() + interview.durationMinutes * 60000) };
+};
+
+export const shiftMonth = (m: { year: number; month: number }, delta: number): { year: number; month: number } => {
+  const zeroBased = m.month - 1 + delta;
+  return { year: m.year + Math.floor(zeroBased / 12), month: ((zeroBased % 12) + 12) % 12 + 1 };
+};
 
 const inputClass = (hasError?: boolean) =>
   `w-full p-3 border rounded-[2px] bg-card text-foreground focus:ring-2 focus:ring-ring/40 focus:border-ring focus:outline-none ${hasError ? 'border-destructive' : 'border-border'}`;
-
-const selectClass =
-  'w-full p-3 border border-border rounded-[2px] bg-card text-foreground focus:ring-2 focus:ring-ring/40 focus:border-ring focus:outline-none';
 
 const labelClass = 'block text-xs font-semibold text-muted-foreground uppercase tracking-[0.05em] mb-1.5';
 
@@ -219,10 +286,31 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
 
   const [applications, setApplications] = useState<Application[]>([]);
   const [applicationsLoading, setApplicationsLoading] = useState(false);
-  const [availability, setAvailability] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [checkingAvailability, setCheckingAvailability] = useState(false);
+  // Which month the Schedule step's calendar is showing, and which day within it is selected —
+  // defaults to whatever formData.scheduledAt already holds (editing an existing interview), or
+  // today, so the calendar never opens on a blank month with nothing selected.
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const base = formData.scheduledAt ? new Date(formData.scheduledAt) : new Date();
+    return { year: base.getFullYear(), month: base.getMonth() + 1 };
+  });
+  const [selectedDay, setSelectedDay] = useState<string | null>(() =>
+    formData.scheduledAt ? dayKey(new Date(formData.scheduledAt)) : null,
+  );
+  // One entry per panelist, each the set of their SCHEDULED/RESCHEDULED interviews for
+  // calendarMonth — fetched once per month per panelist, not once per candidate slot.
+  const [monthBusyByInterviewer, setMonthBusyByInterviewer] = useState<Record<string, BusyRange[]>>({});
+  const [calendarLoading, setCalendarLoading] = useState(false);
+  // The generated title ("Round – Job Title") is right often enough that showing it as an
+  // editable text field by default invited people to retype what was already correct. It now
+  // reads as plain text until this is true, so editing is a deliberate choice, not a field you
+  // tab past out of habit.
+  const [editingTitle, setEditingTitle] = useState(false);
+  // Candidate step: pick the requisition first, then who's shortlisted on it — or fall back to
+  // searching by name directly, for whoever already knows exactly who they're scheduling.
+  const [candidateSearchMode, setCandidateSearchMode] = useState<'requisition' | 'name'>('requisition');
+  const [selectedRequisitionId, setSelectedRequisitionId] = useState<string | null>(null);
 
   // user.id is a UUID string (DynamoDB single-table id), not a numeric id —
   // Number(user?.id) always evaluated to NaN here, so this blocked every
@@ -252,6 +340,18 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
       })),
     [applications],
   );
+
+  const requisitionGroups: RequisitionGroup[] = useMemo(
+    () => groupApplicationsByRequisition(applications),
+    [applications],
+  );
+
+  useEffect(() => {
+    if (selectedRequisitionId === null && requisitionGroups.length > 0) {
+      setSelectedRequisitionId(requisitionGroups[0].requisitionId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requisitionGroups]);
 
   const selectedApplication = useMemo(
     () => applications.find((app) => app.id === formData.applicationId),
@@ -403,78 +503,50 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
     }
   };
 
-  const checkInterviewerAvailable = async (interviewerId: string, startTime: string): Promise<boolean> => {
-    const response = await apiFetch(
-      `/api/interviews/availability/interviewer/${interviewerId}?startTime=${startTime}&durationMinutes=${formData.durationMinutes}`,
-    );
-    if (!response.ok) return true; // a failed check should not itself read as a conflict
-    const data = await response.json();
-    return data.available !== false;
-  };
-
-  const checkAvailability = async () => {
-    // interviewerIds holds UUID strings (see interviewerOptions above) —
-    // Number(...) on one of these is always NaN, which sent every
-    // availability/suggestion request to ".../interviewer/NaN". Use the id
-    // as-is; it's a path segment, not a number.
-    const [primaryInterviewerId, ...otherInterviewerIds] = formData.interviewerIds;
-    if (!formData.scheduledAt || !primaryInterviewerId) return;
-
-    try {
-      setCheckingAvailability(true);
-      const startTime = toBackendDateTime(formData.scheduledAt);
-
-      // Every panelist is checked, not just the first — a panel's second or third
-      // interviewer previously had no availability check run against them at all, so a
-      // conflict for any of them never surfaced here and was only discovered on submit.
-      const checks = await Promise.all(
-        formData.interviewerIds.map(async (id) => ({ id, available: await checkInterviewerAvailable(id, startTime) })),
-      );
-      const unavailable = checks.filter((c) => !c.available);
-      if (unavailable.length > 0) {
-        const labels = unavailable.map(
-          (c) => interviewerOptions.find((o) => o.value === c.id)?.label ?? c.id,
-        );
-        setErrors((prev) => ({ ...prev, scheduledAt: describeUnavailablePanelists(labels) }));
-      } else {
-        setErrors((prev) => ({ ...prev, scheduledAt: '' }));
-      }
-
-      const suggestionsResponse = await apiFetch(
-        `/api/interviews/suggestions/interviewer/${primaryInterviewerId}?preferredDate=${startTime}&durationMinutes=${formData.durationMinutes}&numberOfSuggestions=5`,
-      );
-
-      if (suggestionsResponse.ok) {
-        const suggestions = await suggestionsResponse.json() as string[];
-        if (otherInterviewerIds.length === 0) {
-          setAvailability(suggestions);
-        } else {
-          // Each suggestion is only free for the primary panelist by construction (see
-          // getSuggestedTimeSlots) — filter down to the ones everyone else is free for too,
-          // rather than offering a time that works for one person on the panel.
-          const otherChecks = await Promise.all(
-            suggestions.map((time) =>
-              Promise.all(otherInterviewerIds.map((id) => checkInterviewerAvailable(id, time))),
-            ),
-          );
-          setAvailability(suggestionsFreeForEveryone(suggestions, otherChecks));
-        }
-      }
-    } catch (error) {
-      console.error('Error checking availability:', error);
-    } finally {
-      setCheckingAvailability(false);
+  // One GET per panelist for the whole displayed month (see InterviewController#calendar) —
+  // every slot's availability and every calendar day's dot are then derived client-side with
+  // no further requests as the user clicks between days.
+  useEffect(() => {
+    if (formData.interviewerIds.length === 0) {
+      setMonthBusyByInterviewer({});
+      return;
     }
-  };
+    let cancelled = false;
+    setCalendarLoading(true);
+    (async () => {
+      const entries = await Promise.all(
+        formData.interviewerIds.map(async (id) => {
+          const response = await apiFetch(
+            `/api/interviews/calendar/${id}?year=${calendarMonth.year}&month=${calendarMonth.month}`,
+          );
+          if (!response.ok) return [id, []] as const;
+          const monthInterviews = await response.json() as {
+            id?: string;
+            scheduledAt: string;
+            durationMinutes: number;
+            status: string;
+          }[];
+          const busy = monthInterviews
+            .filter((iv) =>
+              (iv.status === 'SCHEDULED' || iv.status === 'RESCHEDULED')
+              // Editing an interview shouldn't show its own current slot as a conflict with
+              // itself — Interview.id is a UUID string on the backend despite interviewId
+              // being typed number on this prop; compare as strings, not Number(...).
+              && String(iv.id) !== String(interviewId),
+            )
+            .map(toBusyRange);
+          return [id, busy] as const;
+        }),
+      );
+      if (cancelled) return;
+      setMonthBusyByInterviewer(Object.fromEntries(entries));
+      setCalendarLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [formData.interviewerIds, calendarMonth.year, calendarMonth.month, interviewId]);
 
-  const handleSuggestedTimeSelect = (suggestedTime: string) => {
-    // GET /api/interviews/suggestions/interviewer/{id} returns a plain
-    // List<LocalDateTime> — naive wall-clock strings with no timezone, same
-    // as scheduledAt everywhere else (see toLocalInputValue above). Take it
-    // as-is rather than parsing through Date/toISOString, which would
-    // incorrectly reinterpret it as a UTC instant and shift it by the
-    // browser's offset.
-    handleInputChange('scheduledAt', toLocalInputValue(suggestedTime));
+  const handleSlotSelect = (day: string, time: string) => {
+    handleInputChange('scheduledAt', `${day}T${time}`);
   };
 
   // ── Per-step validation ──────────────────────────────────────────────
@@ -496,19 +568,6 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
     if (hoursAhead < 2) return 'Interviews must be scheduled at least 2 hours from now';
     return null;
   };
-
-  // Availability used to be checked only on blur — nothing on screen showed anything until
-  // you'd already finished typing a date, which read as "does this even work?" for anyone who
-  // paused mid-edit. A debounced effect checks as soon as there's a validly-shaped date,
-  // without waiting for the field to lose focus. Skipped while the date itself already fails
-  // getScheduleError's rule — no point asking the backend about a weekend or a Sunday 3am.
-  useEffect(() => {
-    if (!formData.scheduledAt || formData.interviewerIds.length === 0) return;
-    if (getScheduleError()) return;
-    const timeout = setTimeout(() => { void checkAvailability(); }, 400);
-    return () => clearTimeout(timeout);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData.scheduledAt, formData.interviewerIds, formData.durationMinutes]);
 
   // Permissive until the application resolves (the prefill/edit fetches above are async), so this
   // never blocks a step before there's anything to judge it against — only an application that has
@@ -638,165 +697,387 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
 
   // ── Step renderers ───────────────────────────────────────────────────
 
-  const renderCandidateStep = () => (
+  const renderCandidateStep = () => {
+    const selectedGroup = requisitionGroups.find((g) => g.requisitionId === selectedRequisitionId);
+
+    return (
     <div>
       <h3 className="text-sm font-bold text-foreground mb-1">Select Candidate</h3>
-      <p className="text-xs text-muted-foreground mb-5">Search for the application you want to schedule an interview for.</p>
+      <p className="text-xs text-muted-foreground mb-5">
+        Pick the requisition, then the candidate from its shortlist — or search by name directly.
+      </p>
 
-      <SearchableDropdown
-        label="Application"
-        required
-        options={applicationOptions}
-        value={formData.applicationId ? [formData.applicationId] : []}
-        onChange={(vals) => handleInputChange('applicationId', vals.length > 0 ? vals[0] : '')}
-        multi={false}
-        loading={applicationsLoading}
-        placeholder="Search by candidate name or job title..."
-        searchPlaceholder="Search by candidate name or job title..."
-      />
+      <div className="mb-4 inline-flex rounded-full border border-border p-0.5">
+        <button
+          type="button"
+          onClick={() => setCandidateSearchMode('requisition')}
+          className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+            candidateSearchMode === 'requisition' ? 'bg-primary text-white' : 'text-muted-foreground hover:bg-accent'
+          }`}
+        >
+          By requisition
+        </button>
+        <button
+          type="button"
+          onClick={() => setCandidateSearchMode('name')}
+          className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+            candidateSearchMode === 'name' ? 'bg-primary text-white' : 'text-muted-foreground hover:bg-accent'
+          }`}
+        >
+          By candidate name
+        </button>
+      </div>
+
+      {candidateSearchMode === 'name' && (
+        <SearchableDropdown
+          label="Application"
+          required
+          options={applicationOptions}
+          value={formData.applicationId ? [formData.applicationId] : []}
+          onChange={(vals) => handleInputChange('applicationId', vals.length > 0 ? vals[0] : '')}
+          multi={false}
+          loading={applicationsLoading}
+          placeholder="Search by candidate name or job title..."
+          searchPlaceholder="Search by candidate name or job title..."
+        />
+      )}
+
+      {candidateSearchMode === 'requisition' && (
+        requisitionGroups.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {applicationsLoading
+              ? 'Loading requisitions…'
+              : <>No requisition has a shortlisted candidate right now — try <button type="button" onClick={() => setCandidateSearchMode('name')} className="font-semibold text-primary hover:underline">searching by name</button> instead.</>}
+          </p>
+        ) : (
+          <>
+            <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {requisitionGroups.map((group) => (
+                <button
+                  key={group.requisitionId}
+                  type="button"
+                  onClick={() => setSelectedRequisitionId(group.requisitionId)}
+                  className={`rounded-control border p-3 text-left transition-colors ${
+                    group.requisitionId === selectedRequisitionId
+                      ? 'border-primary shadow-[0_0_0_3px_rgba(5,82,126,0.14)]'
+                      : 'border-border hover:border-ring'
+                  }`}
+                >
+                  <div className="text-sm font-bold text-foreground">{group.jobTitle}</div>
+                  {group.department && <div className="text-xs text-muted-foreground">{group.department}</div>}
+                  <span className="mt-1.5 inline-block rounded-full border border-border bg-muted/50 px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                    {group.applications.length} shortlisted
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {selectedGroup && (
+              <div className="rounded-control border border-border overflow-hidden">
+                {selectedGroup.applications.map((app) => (
+                  <button
+                    key={app.id}
+                    type="button"
+                    onClick={() => handleInputChange('applicationId', app.id)}
+                    className={`flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left last:border-b-0 ${
+                      formData.applicationId === app.id ? 'bg-emerald-50 dark:bg-emerald-900/20' : 'hover:bg-accent'
+                    }`}
+                  >
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
+                      {(app.applicantName || '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
+                    </div>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-foreground">{app.applicantName || 'Unknown'}</span>
+                    </span>
+                    <span
+                      className={`h-4 w-4 shrink-0 rounded-full border-2 ${
+                        formData.applicationId === app.id ? 'border-primary bg-primary' : 'border-border'
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )
+      )}
 
       <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-[2px] text-xs text-blue-700 dark:text-blue-300">
         Only candidates who haven&apos;t yet moved past the interview stage are shown.
       </div>
     </div>
-  );
+    );
+  };
 
   const renderSetupStep = () => (
     <div>
       <h3 className="text-sm font-bold text-foreground mb-1">Interview Setup</h3>
       <p className="text-xs text-muted-foreground mb-5">Configure the interview round, type, and panel.</p>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label htmlFor="interview-round" className={labelClass}>Interview Round *</label>
-          <select
-            id="interview-round"
-            value={formData.round}
-            onChange={(e) => handleInputChange('round', e.target.value)}
-            className={selectClass}
-          >
-            {INTERVIEW_ROUNDS.map((r) => (
-              <option key={r.value} value={r.value}>{r.label}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="interview-type" className={labelClass}>Interview Type *</label>
-          <select
-            id="interview-type"
-            value={formData.type}
-            onChange={(e) => handleInputChange('type', e.target.value)}
-            className={selectClass}
-          >
-            {INTERVIEW_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
-            ))}
-          </select>
-        </div>
+      <p className="max-w-[36rem] text-lg font-bold leading-relaxed text-foreground">
+        Schedule a{' '}
+        <select
+          aria-label="Interview Round"
+          value={formData.round}
+          onChange={(e) => handleInputChange('round', e.target.value)}
+          className="cursor-pointer appearance-none border-0 border-b-2 border-dashed border-border bg-transparent pr-1 font-extrabold text-primary focus:border-ring focus:outline-none"
+        >
+          {INTERVIEW_ROUNDS.map((r) => (
+            <option key={r.value} value={r.value}>{r.label}</option>
+          ))}
+        </select>{' '}
+        <select
+          aria-label="Interview Type"
+          value={formData.type}
+          onChange={(e) => handleInputChange('type', e.target.value)}
+          className="cursor-pointer appearance-none border-0 border-b-2 border-dashed border-border bg-transparent pr-1 font-extrabold text-primary focus:border-ring focus:outline-none"
+        >
+          {INTERVIEW_TYPES.map((t) => (
+            <option key={t.value} value={t.value}>{t.label}</option>
+          ))}
+        </select>{' '}
+        interview.
+      </p>
+
+      <div className="mt-5 mb-5 flex items-center gap-3 rounded-control border border-border bg-muted/50 p-3">
+        {editingTitle ? (
+          <input
+            type="text"
+            autoFocus
+            value={formData.title}
+            onChange={(e) => handleInputChange('title', e.target.value)}
+            onBlur={() => setEditingTitle(false)}
+            className={`${inputClass()} flex-1`}
+          />
+        ) : (
+          <span className="flex-1 text-sm font-semibold text-foreground">{formData.title || '—'}</span>
+        )}
+        <button
+          type="button"
+          onClick={() => setEditingTitle((v) => !v)}
+          className="shrink-0 text-xs font-semibold text-primary hover:underline"
+        >
+          {editingTitle ? 'Done' : 'Edit title'}
+        </button>
       </div>
 
-      <div className="mt-4">
-        <label htmlFor="interview-title" className={labelClass}>Interview Title</label>
-        <input
-          type="text"
-          id="interview-title"
-          value={formData.title}
-          onChange={(e) => handleInputChange('title', e.target.value)}
-          className={inputClass()}
-          placeholder="Auto-populated from round + job title"
-        />
-        <p className="text-[10px] text-muted-foreground mt-1">Auto-populated from round and job title</p>
-      </div>
-
-      <div className="mt-4">
-        <SearchableDropdown
-          label="Interviewer(s)"
-          required
-          options={interviewerOptions}
-          value={formData.interviewerIds}
-          onChange={(vals) => handleInputChange('interviewerIds', vals as unknown as string[])}
-          multi={true}
-          placeholder="Select interviewers..."
-          searchPlaceholder="Search by name or role..."
-        />
-      </div>
+      <SearchableDropdown
+        label="Interviewer(s)"
+        required
+        options={interviewerOptions}
+        value={formData.interviewerIds}
+        onChange={(vals) => handleInputChange('interviewerIds', vals as unknown as string[])}
+        multi={true}
+        placeholder="Select interviewers..."
+        searchPlaceholder="Search by name or role..."
+      />
     </div>
   );
 
   const renderScheduleStep = () => {
+    const monthDate = new Date(calendarMonth.year, calendarMonth.month - 1, 1);
+    const monthLabel = monthDate.toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' });
+    const daysInMonth = new Date(calendarMonth.year, calendarMonth.month, 0).getDate();
+    const firstWeekdayOffset = (monthDate.getDay() + 6) % 7; // Monday-first grid: Mon=0..Sun=6
+    const todayKey = dayKey(new Date());
+    const nowFloor = minScheduledAt();
+    const slots = businessHourSlots(formData.durationMinutes);
+    const busyLists = Object.values(monthBusyByInterviewer);
+
+    const dayIsSelectable = (d: number) => {
+      const date = new Date(calendarMonth.year, calendarMonth.month - 1, d);
+      return !isWeekendDay(date) && dayKey(date) >= todayKey;
+    };
+
+    const dayHasFreeSlot = (d: number) => {
+      if (!dayIsSelectable(d)) return false;
+      const key = dayKey(new Date(calendarMonth.year, calendarMonth.month - 1, d));
+      return slots.some((time) => {
+        if (`${key}T${time}` < nowFloor) return false;
+        const [h, m] = time.split(':').map(Number);
+        const slotStart = new Date(calendarMonth.year, calendarMonth.month - 1, d, h, m);
+        const slotEnd = new Date(slotStart.getTime() + formData.durationMinutes * 60000);
+        return busyLists.every((busy) => isSlotFreeOfBusy(slotStart, slotEnd, busy));
+      });
+    };
+
+    const [selYear, selMonth, selDate] = selectedDay ? selectedDay.split('-').map(Number) : [];
+    const selectedDayLabel = selectedDay
+      ? new Date(selYear, selMonth - 1, selDate).toLocaleDateString('en-ZA', { weekday: 'long', day: 'numeric', month: 'long' })
+      : null;
+
+    const slotRows = selectedDay
+      ? slots.map((time) => {
+          const value = `${selectedDay}T${time}`;
+          const [h, m] = time.split(':').map(Number);
+          const slotStart = new Date(selYear, selMonth - 1, selDate, h, m);
+          const slotEnd = new Date(slotStart.getTime() + formData.durationMinutes * 60000);
+          const tooSoon = value < nowFloor;
+          const perPanelist = formData.interviewerIds.map((id) => ({
+            id,
+            free: isSlotFreeOfBusy(slotStart, slotEnd, monthBusyByInterviewer[id] ?? []),
+          }));
+          return { time, value, tooSoon, perPanelist, allFree: !tooSoon && perPanelist.every((p) => p.free) };
+        })
+      : [];
+
     const scheduleError = getScheduleError();
-    // One slot, one message: the rule by default, that same rule in red the moment it's
-    // broken, the specific panelist conflict once the backend has had a chance to answer, or
-    // a transient "checking" note while it's in flight. Previously this was two separate,
-    // sometimes-redundant blocks — a static amber rule banner below the grid that never
-    // changed, plus up to three stacked messages under the field it was restating.
-    const scheduleHint = scheduleError || errors.scheduledAt
-      || (checkingAvailability ? 'Checking availability…' : 'Weekdays only, 08:00 – 18:00. Must be at least 2 hours from now.');
-    const scheduleHintTone = scheduleError || errors.scheduledAt
-      ? 'text-red-500'
-      : checkingAvailability ? 'text-primary' : 'text-muted-foreground';
+
     return (
     <div>
       <h3 className="text-sm font-bold text-foreground mb-1">Date and Time</h3>
       <p className="text-xs text-muted-foreground mb-5">Choose when the interview will take place. Availability is checked automatically.</p>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[17rem,1fr]">
         <div>
-          <label htmlFor="scheduled-at" className={labelClass}>Date &amp; Time *</label>
-          <input
-            type="datetime-local"
-            id="scheduled-at"
-            min={minScheduledAt()}
-            value={formData.scheduledAt}
-            onChange={(e) => handleInputChange('scheduledAt', e.target.value)}
-            className={inputClass(!!errors.scheduledAt || !!scheduleError)}
-          />
-          <p className={`text-xs mt-1 ${scheduleHintTone}`}>{scheduleHint}</p>
-        </div>
-        <div>
-          <label htmlFor="duration-minutes" className={labelClass}>Duration (minutes) *</label>
-          <input
-            type="number"
-            id="duration-minutes"
-            min="15"
-            max="480"
-            step="15"
-            value={formData.durationMinutes}
-            onChange={(e) => handleInputChange('durationMinutes', Number(e.target.value))}
-            className={inputClass(!!errors.durationMinutes)}
-          />
-          {errors.durationMinutes && <p className="text-red-500 text-xs mt-1">{errors.durationMinutes}</p>}
-        </div>
-      </div>
-
-      {availability.length > 0 && (
-        <div className="mt-4 p-4 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-[2px]">
-          <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300 mb-2">
-            {formData.interviewerIds.length > 1 ? 'Suggested times free for every panelist' : 'Suggested available times'}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {availability.map((time) => (
+          <label className={labelClass}>Date</label>
+          <div className="overflow-hidden rounded-control border border-border">
+            <div className="flex items-center justify-between border-b border-border bg-muted/50 px-3 py-2.5">
               <button
-                key={time}
                 type="button"
-                onClick={() => handleSuggestedTimeSelect(time)}
-                className="px-3 py-1.5 bg-card border border-border rounded-full text-xs font-medium text-foreground hover:bg-accent transition-colors"
+                aria-label="Previous month"
+                onClick={() => setCalendarMonth((m) => shiftMonth(m, -1))}
+                className="h-6 w-6 rounded-control border border-border text-xs text-muted-foreground hover:bg-accent"
               >
-                {new Date(time).toLocaleString()}
+                ‹
+              </button>
+              <span className="text-sm font-bold text-foreground">{monthLabel}</span>
+              <button
+                type="button"
+                aria-label="Next month"
+                onClick={() => setCalendarMonth((m) => shiftMonth(m, 1))}
+                className="h-6 w-6 rounded-control border border-border text-xs text-muted-foreground hover:bg-accent"
+              >
+                ›
+              </button>
+            </div>
+            <div className="grid grid-cols-7 px-2 pt-2">
+              {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
+                <span key={i} className="text-center text-[10px] font-bold uppercase text-muted-foreground">{d}</span>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-1 p-2">
+              {Array.from({ length: firstWeekdayOffset }).map((_, i) => <div key={`blank-${i}`} />)}
+              {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => {
+                const selectable = dayIsSelectable(d);
+                const key = dayKey(new Date(calendarMonth.year, calendarMonth.month - 1, d));
+                const isSelected = selectedDay === key;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    disabled={!selectable}
+                    onClick={() => setSelectedDay(key)}
+                    className={`flex aspect-square flex-col items-center justify-center gap-0.5 rounded-control text-xs font-semibold ${
+                      !selectable
+                        ? 'cursor-not-allowed text-muted-foreground/40'
+                        : isSelected
+                          ? 'bg-primary text-white'
+                          : 'text-foreground hover:bg-accent'
+                    }`}
+                  >
+                    {d}
+                    {selectable && dayHasFreeSlot(d) && (
+                      <span className={`h-1 w-1 rounded-full ${isSelected ? 'bg-white' : 'bg-emerald-500'}`} />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <label className={`${labelClass} mt-4 block`}>Duration</label>
+          <div className="inline-flex overflow-hidden rounded-control border border-border">
+            {[15, 30, 45, 60, 90].map((mins, i) => (
+              <button
+                key={mins}
+                type="button"
+                onClick={() => handleInputChange('durationMinutes', mins)}
+                className={`px-3 py-2 text-xs font-semibold ${i > 0 ? 'border-l border-border' : ''} ${
+                  formData.durationMinutes === mins ? 'bg-primary text-white' : 'bg-card text-muted-foreground hover:bg-accent'
+                }`}
+              >
+                {mins}m
               </button>
             ))}
           </div>
         </div>
-      )}
+
+        <div>
+          {selectedDay ? (
+            <>
+              <div className="mb-2 flex items-baseline justify-between">
+                <span className="text-sm font-bold text-foreground">{selectedDayLabel}</span>
+                {calendarLoading && <span className="text-xs text-primary">Checking availability…</span>}
+              </div>
+              <div className="max-h-80 overflow-y-auto rounded-control border border-border">
+                {slotRows.map((row) => (
+                  <button
+                    key={row.time}
+                    type="button"
+                    disabled={!row.allFree}
+                    onClick={() => handleSlotSelect(selectedDay, row.time)}
+                    className={`flex w-full items-center justify-between border-b border-border px-3.5 py-2.5 text-left last:border-b-0 ${
+                      !row.allFree
+                        ? 'cursor-not-allowed bg-muted/50'
+                        : formData.scheduledAt === row.value
+                          ? 'bg-emerald-50 dark:bg-emerald-900/20'
+                          : 'hover:bg-accent'
+                    }`}
+                  >
+                    <span className={`text-sm font-semibold tabular-nums ${!row.allFree ? 'text-muted-foreground' : 'text-foreground'}`}>
+                      {row.time}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      {row.perPanelist.map((p) => {
+                        const panelistLabel = interviewerOptions.find((o) => o.value === p.id)?.label || '?';
+                        return (
+                          <span
+                            key={p.id}
+                            title={panelistLabel}
+                            className={`flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold text-white ${p.free ? 'bg-teal-600' : 'bg-red-500'}`}
+                          >
+                            {panelistLabel.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
+                          </span>
+                        );
+                      })}
+                      {!row.allFree && (
+                        <span className="text-[10px] font-semibold text-red-500">
+                          {row.tooSoon && row.perPanelist.every((p) => p.free) ? 'Too soon' : 'Conflict'}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">Pick a day on the calendar to see available times.</p>
+          )}
+          {scheduleError && <p className="mt-2 text-xs text-red-500">{scheduleError}</p>}
+        </div>
+      </div>
     </div>
     );
   };
 
-  const renderDetailsStep = () => (
+  const renderDetailsStep = () => {
+    const roundLabel = INTERVIEW_ROUNDS.find((r) => r.value === formData.round)?.label || formData.round;
+    const typeLabel = INTERVIEW_TYPES.find((t) => t.value === formData.type)?.label || formData.type;
+    const candidateFirstName = (selectedApplication?.applicantName || 'the candidate').split(' ')[0];
+
+    const previewChannel =
+      formData.type === 'VIDEO' ? { icon: '🔗', label: 'Join link', value: formData.meetingLink } :
+      formData.type === 'PHONE' ? { icon: '📞', label: 'Phone number', value: formData.phoneNumber } :
+      { icon: '📍', label: 'Location', value: [formData.location, formData.meetingRoom].filter(Boolean).join(' · ') };
+
+    return (
     <div>
       <h3 className="text-sm font-bold text-foreground mb-1">Interview Details</h3>
       <p className="text-xs text-muted-foreground mb-5">Add location, agenda, and candidate instructions.</p>
 
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.2fr,1fr] lg:items-start">
+      <div>
       {/* Conditional location fields */}
       {formData.type === 'VIDEO' && (
         <div className="mb-4">
@@ -918,8 +1199,50 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
         onChange={(documentId) => handleInputChange('interviewGuideDocumentId', documentId)}
         label="Interview Guide"
       />
+      </div>
+
+      {/* The organiser used to fill in a meeting link and instructions without ever seeing what
+          the candidate actually receives. This mirrors it live, from the same form state —
+          nothing here is sent anywhere, it only reads formData back. */}
+      <div className="rounded-card border border-border overflow-hidden lg:sticky lg:top-4">
+        <div className="border-b border-border bg-muted/50 px-4 py-3">
+          <div className="text-[10px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+            What {candidateFirstName} will see
+          </div>
+          <div className="mt-0.5 text-sm font-bold text-foreground">{typeLabel} invitation</div>
+        </div>
+        <div className="space-y-3 px-4 py-4 text-sm">
+          <div className="flex items-start gap-2.5">
+            <span className="shrink-0">📅</span>
+            <div className="min-w-0">
+              <div className="font-semibold text-foreground">
+                {formData.scheduledAt ? new Date(formData.scheduledAt).toLocaleString() : 'Date & time not set yet'}
+              </div>
+              <div className="text-xs text-muted-foreground">{roundLabel} — {selectedApplication?.jobTitle || 'this role'}</div>
+            </div>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <span className="shrink-0">{previewChannel.icon}</span>
+            <div className="min-w-0">
+              <div className="break-words font-semibold text-foreground">{previewChannel.value || '—'}</div>
+              <div className="text-xs text-muted-foreground">{previewChannel.label}</div>
+            </div>
+          </div>
+          {formData.instructions && (
+            <>
+              <div className="border-t border-border" />
+              <div
+                className="prose prose-sm max-w-none text-sm text-muted-foreground"
+                dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(formData.instructions)) }}
+              />
+            </>
+          )}
+        </div>
+      </div>
+      </div>
     </div>
-  );
+    );
+  };
 
   const renderReviewStep = () => {
     const roundLabel = INTERVIEW_ROUNDS.find((r) => r.value === formData.round)?.label || formData.round;
@@ -939,6 +1262,17 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
       formData.type === 'PHONE' ? 'Phone Number' :
       'Location';
 
+    const factRows: { label: string; value: string }[] = [
+      {
+        label: 'Date & Time',
+        value: formData.scheduledAt
+          ? `${new Date(formData.scheduledAt).toLocaleString()} (${formData.durationMinutes} min)`
+          : '—',
+      },
+      { label: 'Interviewers', value: interviewerNames || '—' },
+      { label: locationLabel, value: locationDisplay || '—' },
+    ];
+
     return (
       <div>
         <h3 className="text-sm font-bold text-foreground mb-1">Review Interview</h3>
@@ -950,24 +1284,57 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <ReviewCard label="Candidate" value={selectedApplication?.applicantName || '—'} sub={selectedApplication ? `${selectedApplication.jobTitle} — ${selectedApplication.department}` : undefined} />
-          <ReviewCard label="Interview" value={`${roundLabel} — ${typeLabel}`} />
-          <ReviewCard label="Date & Time" value={formData.scheduledAt ? new Date(formData.scheduledAt).toLocaleString() : '—'} sub={`${formData.durationMinutes} minutes`} />
-          <ReviewCard label="Interviewers" value={interviewerNames || '—'} />
-          <div className="md:col-span-2">
-            <ReviewCard label={locationLabel} value={locationDisplay} />
+        {/* One continuous document rather than a grid of identical boxes — reads top to bottom
+            like the confirmation it actually is. */}
+        <div className="rounded-card border border-border overflow-hidden">
+          <div className="border-b border-dashed border-border bg-muted/50 px-6 py-5">
+            <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+              Interview confirmation
+            </div>
+            <div className="text-lg font-extrabold text-foreground">
+              {selectedApplication?.applicantName || 'Candidate'}
+              {selectedApplication?.jobTitle ? ` — ${selectedApplication.jobTitle}` : ''}
+            </div>
+            <div className="mt-0.5 text-sm text-muted-foreground">
+              {roundLabel} · {typeLabel}
+            </div>
           </div>
-          {formData.agenda && (
-            <div className="md:col-span-2">
-              <ReviewCard label="Agenda" html={formData.agenda} />
-            </div>
-          )}
-          {formData.instructions && (
-            <div className="md:col-span-2">
-              <ReviewCard label="Candidate Instructions" html={formData.instructions} />
-            </div>
-          )}
+
+          <div className="px-6 py-5">
+            {factRows.map((row) => (
+              <div
+                key={row.label}
+                className="flex items-start justify-between gap-4 border-b border-border py-2.5 text-sm last:border-b-0"
+              >
+                <span className="font-medium text-muted-foreground">{row.label}</span>
+                <span className="text-right font-semibold text-foreground break-words">{row.value}</span>
+              </div>
+            ))}
+
+            {formData.agenda && (
+              <div className="mt-5 border-t border-dashed border-border pt-4">
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                  Agenda
+                </div>
+                <div
+                  className="prose prose-sm max-w-none text-sm text-foreground"
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(formData.agenda)) }}
+                />
+              </div>
+            )}
+
+            {formData.instructions && (
+              <div className="mt-5 border-t border-dashed border-border pt-4">
+                <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+                  Candidate Instructions
+                </div>
+                <div
+                  className="prose prose-sm max-w-none text-sm text-foreground"
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(formData.instructions)) }}
+                />
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -1044,22 +1411,5 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
       )}
       {stepContent[currentStep]()}
     </WizardShell>
-  );
-}
-
-function ReviewCard({ label, value, sub, html }: { label: string; value?: string; sub?: string; html?: string }) {
-  return (
-    <div className="bg-muted/50 border border-border rounded-[2px] p-4">
-      <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-[0.05em] mb-1">{label}</div>
-      {html !== undefined ? (
-        <div
-          className="prose prose-sm max-w-none text-sm text-foreground"
-          dangerouslySetInnerHTML={{ __html: sanitizeHtmlForRender(wrapLegacyPlainText(html)) }}
-        />
-      ) : (
-        <div className="text-sm font-semibold text-foreground break-words">{value}</div>
-      )}
-      {sub && <div className="text-xs text-muted-foreground mt-0.5">{sub}</div>}
-    </div>
   );
 }
