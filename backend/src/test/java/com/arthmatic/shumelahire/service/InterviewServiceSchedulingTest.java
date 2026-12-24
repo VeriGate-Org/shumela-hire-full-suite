@@ -1,5 +1,6 @@
 package com.arthmatic.shumelahire.service;
 
+import com.arthmatic.shumelahire.entity.Applicant;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.Interview;
 import com.arthmatic.shumelahire.entity.PipelineStage;
@@ -13,12 +14,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.time.DayOfWeek;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -84,5 +89,43 @@ class InterviewServiceSchedulingTest {
         assertThrows(IllegalArgumentException.class, () -> service.createInterview(interview, "recruiter-1"));
 
         verifyNoInteractions(applicationLifecycleGuard);
+    }
+
+    private static LocalDateTime businessHourFarEnoughAhead() {
+        LocalDateTime candidate = LocalDateTime.now().plusDays(10).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        while (candidate.getDayOfWeek() == DayOfWeek.SATURDAY || candidate.getDayOfWeek() == DayOfWeek.SUNDAY) {
+            candidate = candidate.plusDays(1);
+        }
+        return candidate;
+    }
+
+    @Test
+    @DisplayName("The bare application stub the controller builds from a flat applicationId is replaced "
+            + "with the real, fully-fetched application before anything downstream reads it")
+    void replacesTheControllerStubWithTheRealApplication() {
+        // InterviewController.createInterview's resolution path for a flat applicationId: a new
+        // Application carrying nothing but that id — exactly what caused notifyInterviewScheduled's
+        // app.getApplicant().getId() to NullPointerException on every real interview creation.
+        Application stub = new Application();
+        stub.setId("app-1");
+        interview.setApplication(stub);
+        interview.setScheduledAt(businessHourFarEnoughAhead());
+        interview.setDurationMinutes(60);
+
+        Applicant applicant = new Applicant();
+        applicant.setId("applicant-1");
+        application.setApplicant(applicant);
+        application.setJobTitle("Legal Advisor");
+
+        when(interviewRepository.save(any(Interview.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(interviewRepository.findPotentialInterviewerConflicts(any(), any())).thenReturn(List.of());
+
+        service.createInterview(interview, "recruiter-1");
+
+        ArgumentCaptor<Interview> notified = ArgumentCaptor.forClass(Interview.class);
+        verify(notificationService).notifyInterviewScheduled(notified.capture());
+        assertSame(application, notified.getValue().getApplication());
+        assertNotNull(notified.getValue().getApplication().getApplicant());
+        assertEquals("applicant-1", notified.getValue().getApplication().getApplicant().getId());
     }
 }
