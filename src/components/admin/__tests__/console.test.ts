@@ -193,6 +193,28 @@ describe('the console is offered to both roles that can use it', () => {
     expect(page).toContain('may(id) ? apiFetch(url)');
   });
 
+  it('the band describes what this viewer sees, not the administrator view', () => {
+    // The subtitle read "Tenant configuration, access and compliance" for everyone, while the
+    // page shows each role only the areas it may open — so an HR Manager, who has no access
+    // control or compliance area, was told the console covered three things absent from it.
+    const page = read('app', '(app)', 'admin', 'page.tsx');
+
+    // Matched on the prop, not the bare phrase: the comment above it quotes the old wording on
+    // purpose, and a test that forbade the words outright would forbid explaining them.
+    expect(page).not.toContain('subtitle="Tenant configuration');
+    expect(page).toContain('subtitle="The areas of this tenant you can configure"');
+  });
+
+  it('drops the POPIA figure for a role with no compliance area', () => {
+    // Past deadline counts overdue data-subject requests and is only ever set by the compliance
+    // fetch, which is skipped for a role without that area — leaving a permanent, meaningless
+    // zero on an HR Manager's band.
+    const page = read('app', '(app)', 'admin', 'page.tsx');
+
+    expect(page).toContain("tiles.some((tile) => tile.id === 'compliance')");
+    expect(page).toContain('...(showsCompliance');
+  });
+
   it('shows a tile for every registered area', () => {
     // Interview question bank was registered here and gated on a real permission, but
     // admin/page.tsx never called area('interview-questions') to actually build its tile — the

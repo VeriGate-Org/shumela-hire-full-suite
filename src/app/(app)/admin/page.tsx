@@ -114,22 +114,36 @@ export default function AdminConsolePage() {
 
   const unreadable = tiles.filter((tile) => tile.state === 'unknown').length;
 
+  // Read off the tiles that survived both gates rather than re-deriving the permission: whatever
+  // this person can actually open is, by definition, what this page is for them.
+  const showsCompliance = tiles.some((tile) => tile.id === 'compliance');
+
   return (
     <PageWrapper>
       <div className="space-y-4">
         <IdentityBand
           eyebrow="Administration"
           title="Console"
-          subtitle="Tenant configuration, access and compliance"
+          // Not "Tenant configuration, access and compliance": that described the administrator's
+          // console, and this page shows each role only the areas it may open. An HR Manager sees
+          // recruitment setup and company documents — no access control, no compliance — so the
+          // old subtitle named three things that were not on their screen. This one stays true
+          // whatever the tiles turn out to be.
+          subtitle="The areas of this tenant you can configure"
           figures={
             loading
               ? []
               : [
-                  {
-                    label: 'Past deadline',
-                    value: overdue,
-                    tone: (overdue > 0 ? 'critical' : undefined) as 'critical' | undefined,
-                  },
+                  // Past deadline counts overdue POPIA data-subject requests, and is only ever
+                  // populated by the compliance fetch. For a role without that area the fetch is
+                  // skipped, so the figure sat at a permanent, meaningless zero — omitted instead.
+                  ...(showsCompliance
+                    ? [{
+                        label: 'Past deadline',
+                        value: overdue,
+                        tone: (overdue > 0 ? 'critical' : undefined) as 'critical' | undefined,
+                      }]
+                    : []),
                   { label: 'Areas', value: tiles.length },
                 ]
           }
