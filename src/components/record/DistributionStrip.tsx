@@ -59,7 +59,9 @@ export default function DistributionStrip({ buckets, footnote }: DistributionStr
         {buckets.map((bucket, index) => (
           <div
             key={bucket.label}
-            className={`pr-5 ${index === buckets.length - 1 ? '' : 'border-border sm:border-r'}`}
+            className={`${index === 0 ? '' : 'pl-5'} ${
+              index === buckets.length - 1 ? '' : 'pr-5 border-border sm:border-r'
+            }`}
           >
             <p className="text-[0.5625rem] font-extrabold uppercase tracking-[0.15em] text-muted-foreground">
               {bucket.label}
