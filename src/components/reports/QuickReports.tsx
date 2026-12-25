@@ -28,6 +28,13 @@ const PATH_BY_TYPE: Record<string, (params: string) => string> = {
   executive: (params) => `/api/reports/executive-summary/csv?${params}`,
 };
 
+// Register #103: the Interviews report is the only one with a PDF counterpart so far — a
+// readable, branded summary alongside the CSV's complete raw data. Not every report type needs
+// one; this map (rather than a blanket "every type also has PDF") is how a future report opts in.
+const PDF_PATH_BY_TYPE: Record<string, (params: string) => string> = {
+  interviews: (params) => `/api/reports/interviews/pdf?${params}`,
+};
+
 function downloadBlob(blob: Blob, filename: string) {
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -44,6 +51,7 @@ export default function QuickReports() {
   const [reportTypes, setReportTypes] = useState<Record<string, ReportTypeInfo>>({});
   const [loading, setLoading] = useState(true);
   const [downloadingType, setDownloadingType] = useState<string | null>(null);
+  const [downloadingFormat, setDownloadingFormat] = useState<'csv' | 'pdf' | null>(null);
 
   const [bulkTypes, setBulkTypes] = useState<string[]>([]);
   const [bulkStart, setBulkStart] = useState('');
@@ -65,19 +73,21 @@ export default function QuickReports() {
     return p.toString();
   };
 
-  const handleDownload = async (type: string) => {
-    const buildPath = PATH_BY_TYPE[type];
+  const handleDownload = async (type: string, format: 'csv' | 'pdf' = 'csv') => {
+    const buildPath = format === 'pdf' ? PDF_PATH_BY_TYPE[type] : PATH_BY_TYPE[type];
     if (!buildPath) return;
     setDownloadingType(type);
+    setDownloadingFormat(format);
     try {
       const response = await apiFetch(buildPath(params()));
       if (!response.ok) throw new Error('Failed to generate report');
       const blob = await response.blob();
-      downloadBlob(blob, `${type}-report-${new Date().toISOString().split('T')[0]}.csv`);
+      downloadBlob(blob, `${type}-report-${new Date().toISOString().split('T')[0]}.${format}`);
     } catch {
       toast('Could not generate that report. Try again.', 'error');
     } finally {
       setDownloadingType(null);
+      setDownloadingFormat(null);
     }
   };
 
@@ -119,7 +129,7 @@ export default function QuickReports() {
       <div className="bg-card border border-border rounded-card shadow-sm p-6">
         <h3 className="text-[1.0625rem] font-bold text-foreground mb-1">Quick reports</h3>
         <p className="text-[0.8125rem] text-muted-foreground mb-5">
-          Pre-configured reports, one click to download as CSV.
+          Pre-configured reports, one click to download.
         </p>
         {types.length === 0 ? (
           <p className="text-sm text-muted-foreground">No quick report types are available right now.</p>
@@ -129,15 +139,28 @@ export default function QuickReports() {
               <div key={key} className="border border-border rounded-control p-4">
                 <p className="text-sm font-semibold text-foreground">{info.name}</p>
                 <p className="text-xs text-muted-foreground mt-1 mb-3">{info.description}</p>
-                <button
-                  type="button"
-                  onClick={() => handleDownload(key)}
-                  disabled={downloadingType !== null || !PATH_BY_TYPE[key]}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/80 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <DocumentArrowDownIcon className="h-4 w-4" />
-                  {downloadingType === key ? 'Generating...' : 'Download CSV'}
-                </button>
+                <div className="flex items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => handleDownload(key, 'csv')}
+                    disabled={downloadingType !== null || !PATH_BY_TYPE[key]}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/80 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <DocumentArrowDownIcon className="h-4 w-4" />
+                    {downloadingType === key && downloadingFormat === 'csv' ? 'Generating...' : 'Download CSV'}
+                  </button>
+                  {PDF_PATH_BY_TYPE[key] && (
+                    <button
+                      type="button"
+                      onClick={() => handleDownload(key, 'pdf')}
+                      disabled={downloadingType !== null}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary/80 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <DocumentArrowDownIcon className="h-4 w-4" />
+                      {downloadingType === key && downloadingFormat === 'pdf' ? 'Generating...' : 'Download PDF'}
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>

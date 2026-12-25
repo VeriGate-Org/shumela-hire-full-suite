@@ -40,6 +40,13 @@ jest.mock('@/services/interviewQuestionBankService', () => ({
   },
 }));
 
+const mockDownloadInterviewReportPdf = jest.fn().mockResolvedValue(undefined);
+jest.mock('@/services/interviewReportService', () => ({
+  interviewReportService: {
+    downloadInterviewReportPdf: (...args: unknown[]) => mockDownloadInterviewReportPdf(...args),
+  },
+}));
+
 function ok(body: unknown) {
   return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
 }
@@ -167,5 +174,31 @@ describe('InterviewSummaryPanel — structured question scores', () => {
     // assign a question set first rather than ever falling back to four generic star sliders.
     expect(await screen.findByText('Assign a question set before scoring')).toBeInTheDocument();
     expect(screen.queryByText(/Overall Rating/i)).not.toBeInTheDocument();
+  });
+
+  it('register #104: a "Download PDF" button downloads that specific interview\'s own report', async () => {
+    const user = userEvent.setup();
+    render(<InterviewSummaryPanel applicationId="app-1" candidateName="Thandi" jobTitle="Legal Advisor" />);
+
+    const row = await screen.findByText('Technical round');
+    await user.click(row);
+
+    const downloadButton = await screen.findByText('Download PDF');
+    await user.click(downloadButton);
+
+    expect(mockDownloadInterviewReportPdf).toHaveBeenCalledWith('2');
+  });
+
+  it('register #104: no "Download PDF" button for an interview with no feedback or scores yet', async () => {
+    const user = userEvent.setup();
+    render(<InterviewSummaryPanel applicationId="app-2" candidateName="Thandi" jobTitle="Legal Advisor" />);
+
+    const row = await screen.findByText('Panel round');
+    await user.click(row);
+
+    // Confirms the expanded detail actually rendered (so an absent button below means the gate
+    // correctly excluded it, not that the row simply never expanded).
+    await screen.findByText('Give Feedback');
+    expect(screen.queryByText('Download PDF')).not.toBeInTheDocument();
   });
 });

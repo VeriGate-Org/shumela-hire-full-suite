@@ -68,26 +68,55 @@ public class ReportingController {
         return new ResponseEntity<>(csv, headers, HttpStatus.OK);
     }
 
+    // Register #103: widened to RECRUITER here only, not the whole controller — the class-level
+    // role list stays the floor for the other report types (executive-summary etc. are not a
+    // Recruiter's business), same narrowing/widening-per-endpoint pattern VacancyReportController
+    // already uses. A method-level @PreAuthorize replaces the class-level one entirely in Spring,
+    // so every other role that could already reach this endpoint is listed again explicitly.
     @GetMapping("/interviews/csv")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'EXECUTIVE', 'HIRING_MANAGER', 'RECRUITER')")
     public ResponseEntity<String> exportInterviewsCSV(
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
-        
-        LocalDateTime start = startDate != null ? 
-            LocalDateTime.parse(startDate + "T00:00:00") : 
+
+        LocalDateTime start = startDate != null ?
+            LocalDateTime.parse(startDate + "T00:00:00") :
             LocalDateTime.now().minusMonths(3);
-        LocalDateTime end = endDate != null ? 
-            LocalDateTime.parse(endDate + "T23:59:59") : 
+        LocalDateTime end = endDate != null ?
+            LocalDateTime.parse(endDate + "T23:59:59") :
             LocalDateTime.now();
 
         String csv = reportingService.generateInterviewsCSV(start, end);
 
         HttpHeaders headers = new HttpHeaders();
-        headers.add("Content-Disposition", "attachment; filename=interviews_" + 
+        headers.add("Content-Disposition", "attachment; filename=interviews_" +
             LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".csv");
         headers.add("Content-Type", "text/csv");
 
         return new ResponseEntity<>(csv, headers, HttpStatus.OK);
+    }
+
+    @GetMapping("/interviews/pdf")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'EXECUTIVE', 'HIRING_MANAGER', 'RECRUITER')")
+    public ResponseEntity<byte[]> exportInterviewsPdf(
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate) throws java.io.IOException {
+
+        LocalDateTime start = startDate != null ?
+            LocalDateTime.parse(startDate + "T00:00:00") :
+            LocalDateTime.now().minusMonths(3);
+        LocalDateTime end = endDate != null ?
+            LocalDateTime.parse(endDate + "T23:59:59") :
+            LocalDateTime.now();
+
+        byte[] pdf = reportingService.generateInterviewsPdf(start, end);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.add("Content-Disposition", "attachment; filename=interviews_" +
+            LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".pdf");
+        headers.add("Content-Type", "application/pdf");
+
+        return new ResponseEntity<>(pdf, headers, HttpStatus.OK);
     }
 
     @GetMapping("/applicants/csv")
