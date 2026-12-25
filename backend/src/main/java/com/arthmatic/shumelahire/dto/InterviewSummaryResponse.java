@@ -141,8 +141,11 @@ public class InterviewSummaryResponse {
      * <p>{@code completedAt} where it was recorded, otherwise the end of the booked slot. An
      * interview marked complete without a timestamp still has a knowable end; falling back is more
      * honest than reporting no wait at all for it.
+     *
+     * <p>Public so {@code InterviewService.sendOverdueFeedbackReminders()} reuses this exact
+     * definition of "how overdue" rather than growing a second one that could drift from this one.
      */
-    private static LocalDateTime finishedAt(Interview interview) {
+    public static LocalDateTime finishedAt(Interview interview) {
         if (interview.getCompletedAt() != null) {
             return interview.getCompletedAt();
         }

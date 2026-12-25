@@ -9,14 +9,19 @@ import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
+import com.arthmatic.shumelahire.repository.UserDataRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.DayOfWeek;
 import java.util.*;
@@ -25,6 +30,8 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class InterviewService {
+
+    private static final Logger log = LoggerFactory.getLogger(InterviewService.class);
 
     /**
      * Optional so a deployment with no retention policy is not a wiring failure, and so services
@@ -66,6 +73,18 @@ public class InterviewService {
 
     @Autowired
     private InterviewPanelService interviewPanelService;
+
+    @Autowired
+    private UserDataRepository userRepository;
+
+    /** Register #108-adjacent: the one number governing both halves of the automatic reminder —
+     *  how overdue a write-up must be before its panel gets auto-chased, and how often a still-
+     *  outstanding one gets chased again. Same "@Value with a hardcoded default" shape every other
+     *  configurable reminder window in this codebase uses (ReferenceCheckService.reminderWindowDays,
+     *  RequisitionKpiWarningService.warningDay) — there is no per-tenant settings store here to read
+     *  from instead. */
+    @Value("${shumelahire.interview.feedback-chase-after-days:3}")
+    private int chaseAfterDays;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -888,5 +907,83 @@ public class InterviewService {
         interviewRepository.save(interview);
 
         notificationService.notifyInterviewFeedbackRequested(interview, outstanding);
+    }
+
+    /**
+     * The automatic version of the "Chase write-ups" button (register #106/#511) — until now,
+     * {@link #requestFeedback} only ever ran when a recruiter opened the confirm dialog and
+     * clicked it. Scans every interview once per sweep rather than a cheap pre-filtered query:
+     * {@code InterviewDataRepository.findInterviewsRequiringFeedback()} filters on the legacy
+     * single {@code feedback} field — the exact "done the moment any one panelist responds" bug
+     * {@link #requestFeedback}'s own comment already fixed for the manual path — so it cannot be
+     * reused here without reintroducing it. {@link InterviewSummaryResponse#finishedAt} is the one
+     * definition of "how overdue", shared with the summary banner on {@code /interviews} rather
+     * than grown a second time here.
+     *
+     * <p>Recurring, not a one-time notice (contrast {@code RequisitionKpiWarningService}'s single
+     * warning, and the referee half of {@code ReferenceCheckService.sendOverdueReminders()}) — a
+     * panelist is staff who can reasonably be nudged again every {@code chaseAfterDays}, not a
+     * third party outside the organisation. Every interview still overdue, freshly chased this
+     * sweep or not, goes into one digest notification to every HR_MANAGER/ADMIN — the escalation
+     * audience for "recruiters aren't getting these written up", which stays silent otherwise;
+     * nothing surfaced this to anyone before (see the audit that preceded this build).
+     */
+    public void sendOverdueFeedbackReminders() {
+        LocalDateTime now = LocalDateTime.now();
+        List<Interview> interviews = interviewRepository.findAll();
+        hydrateInterviews(interviews);
+
+        List<Interview> overdue = new ArrayList<>();
+        int chased = 0;
+        for (Interview interview : interviews) {
+            if (!interview.requiresFeedback()) {
+                continue;
+            }
+            LocalDateTime finishedAt = InterviewSummaryResponse.finishedAt(interview);
+            if (finishedAt == null || Duration.between(finishedAt, now).toDays() < chaseAfterDays) {
+                continue;
+            }
+            overdue.add(interview);
+
+            LocalDateTime lastChased = interview.getFeedbackRequestedAt();
+            boolean dueForAChase = lastChased == null
+                    || Duration.between(lastChased, now).toDays() >= chaseAfterDays;
+            if (dueForAChase) {
+                requestFeedback(interview.getId());
+                chased++;
+            }
+        }
+
+        if (!overdue.isEmpty()) {
+            notifyHrAndAdminOfOverdueFeedback(overdue, now);
+        }
+
+        log.info("Interview feedback reminder sweep: {} interview(s) overdue by at least {} day(s), "
+                + "{} chased this run", overdue.size(), chaseAfterDays, chased);
+    }
+
+    private void notifyHrAndAdminOfOverdueFeedback(List<Interview> overdue, LocalDateTime now) {
+        long oldestDays = overdue.stream()
+                .map(InterviewSummaryResponse::finishedAt)
+                .filter(Objects::nonNull)
+                .mapToLong(finishedAt -> Duration.between(finishedAt, now).toDays())
+                .max()
+                .orElse(chaseAfterDays);
+
+        String message = String.format(
+                "%d interview%s %s waiting %d+ days for a write-up. The oldest has been outstanding %d day%s.",
+                overdue.size(), overdue.size() == 1 ? "" : "s", overdue.size() == 1 ? "is" : "are",
+                chaseAfterDays, oldestDays, oldestDays == 1 ? "" : "s");
+
+        Set<String> recipientIds = new LinkedHashSet<>();
+        userRepository.findByRole(User.Role.HR_MANAGER).forEach(u -> recipientIds.add(u.getId()));
+        userRepository.findByRole(User.Role.ADMIN).forEach(u -> recipientIds.add(u.getId()));
+
+        for (String recipientId : recipientIds) {
+            notificationService.sendInternalNotification(recipientId, "Interview write-ups overdue",
+                    message, NotificationType.INTERVIEW_FEEDBACK_OVERDUE, NotificationPriority.HIGH);
+        }
+
+        auditLogService.saveLog("SYSTEM", "INTERVIEW_FEEDBACK_OVERDUE_DIGEST", "INTERVIEW", message);
     }
 }
