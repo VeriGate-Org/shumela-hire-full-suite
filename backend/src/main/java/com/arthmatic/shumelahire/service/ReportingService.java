@@ -147,6 +147,22 @@ public class ReportingService {
                     .ifPresent(u -> interviewerNamesById.put(interviewerId, (u.getFirstName() + " " + u.getLastName()).trim()));
         }
 
+        // Interview.application is never populated by DynamoInterviewRepository.toEntity — only
+        // applicationId is (the nested object is an InterviewService.hydrateInterviews concern,
+        // which this report never called). Both generateInterviewsCSV's bulk path and the
+        // single-interview download (register #104) fed that always-null application straight
+        // into interview.getApplication().getApplicant().getFullName() below, NullPointerException
+        // on every real interview — invisible in ReportingServiceInterviewCsvTest, whose fixtures
+        // call interview.setApplication(...) directly and never go through the real repository.
+        Set<String> applicationIds = interviews.stream()
+                .map(Interview::getApplicationId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<String, Application> applicationsById = new HashMap<>();
+        for (String applicationId : applicationIds) {
+            applicationRepository.findById(applicationId).ifPresent(app -> applicationsById.put(applicationId, app));
+        }
+
         List<InterviewReportRow> rows = new ArrayList<>();
         for (Interview interview : interviews) {
             // Interview.technicalScore/communicationScore/culturalFitScore are never populated by
@@ -162,10 +178,14 @@ public class ReportingService {
             Map<InterviewQuestionCategory, SectionAverage> structuredScores =
                     interviewScoringService.computeSectionAverages(interview.getId());
 
+            Application application = interview.getApplicationId() != null
+                    ? applicationsById.get(interview.getApplicationId())
+                    : null;
+
             rows.add(new InterviewReportRow(
                     interview.getId(),
-                    interview.getApplication().getApplicant().getFullName(),
-                    interview.getApplication().getJobTitle(),
+                    application != null ? application.resolveCandidateName() : "",
+                    application != null ? application.getJobTitle() : "",
                     String.valueOf(interview.getInterviewType()),
                     String.valueOf(interview.getStatus()),
                     interview.getScheduledDate(),
@@ -566,15 +586,30 @@ public class ReportingService {
 
     private String generateCustomInterviewsReport(StringBuilder csv, LocalDateTime startDate, LocalDateTime endDate, List<String> fields, Map<String, String> filters) {
         List<Interview> interviews = interviewRepository.findByScheduledAtBetween(startDate, endDate);
-        
+
         // Apply additional filters
         if (filters.get("interviewType") != null) {
             interviews = interviews.stream()
                 .filter(i -> i.getInterviewType().name().equals(filters.get("interviewType")))
                 .collect(Collectors.toList());
         }
-        
+
+        // Same gap as buildInterviewReportRows above: Interview.application is never populated by
+        // DynamoInterviewRepository.toEntity, only applicationId is — this NullPointerException'd
+        // on every real interview the moment "applicant_name" or "job_title" was requested.
+        Set<String> applicationIds = interviews.stream()
+                .map(Interview::getApplicationId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<String, Application> applicationsById = new HashMap<>();
+        for (String applicationId : applicationIds) {
+            applicationRepository.findById(applicationId).ifPresent(app -> applicationsById.put(applicationId, app));
+        }
+
         for (var interview : interviews) {
+            Application application = interview.getApplicationId() != null
+                    ? applicationsById.get(interview.getApplicationId())
+                    : null;
             List<String> values = new ArrayList<>();
             for (String field : fields) {
                 switch (field.toLowerCase()) {
@@ -582,10 +617,10 @@ public class ReportingService {
                         values.add(interview.getId());
                         break;
                     case "applicant_name":
-                        values.add(interview.getApplication().getApplicant().getFullName());
+                        values.add(application != null ? application.resolveCandidateName() : "");
                         break;
                     case "job_title":
-                        values.add(interview.getApplication().getJobTitle());
+                        values.add(application != null ? application.getJobTitle() : "");
                         break;
                     case "interview_type":
                         values.add(interview.getInterviewType().name());
