@@ -17,7 +17,8 @@ import { apiFetch } from '@/lib/api-fetch';
 import EmptyState from '@/components/EmptyState';
 import { TableSkeleton } from '@/components/LoadingComponents';
 import IdentityBand from '@/components/record/IdentityBand';
-import DecisionBar, { PrimaryAction, SecondaryAction } from '@/components/record/DecisionBar';
+import DecisionBar, { PrimaryAction } from '@/components/record/DecisionBar';
+import Modal from '@/components/Modal';
 import DistributionStrip from '@/components/record/DistributionStrip';
 import FilterChips from '@/components/record/FilterChips';
 import OwnWorkFilter from '@/components/record/OwnWorkFilter';
@@ -113,6 +114,8 @@ export default function InterviewsPage() {
   const [summary, setSummary] = useState<InterviewSummary | null>(null);
   const [activeFilter, setActiveFilter] = useState('needs-action');
   const [chasing, setChasing] = useState(false);
+  const [chaseConfirmOpen, setChaseConfirmOpen] = useState(false);
+  const [chaseSelectedIds, setChaseSelectedIds] = useState<Set<string>>(new Set());
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [selectedInterview, setSelectedInterview] = useState<Interview | null>(null);
   const [loading, setLoading] = useState(false);
@@ -240,11 +243,10 @@ export default function InterviewsPage() {
    * Ask the panels for the outstanding write-ups.
    *
    * <p>POST /{id}/request-feedback stamps feedbackRequestedAt and notifies — a real engine, not a
-   * button that only looks like one. The ids come from the summary, so this chases every
-   * outstanding write-up rather than the ones on the loaded page.
+   * button that only looks like one. `ids` is whatever the confirm step was left with, which may
+   * be fewer than every outstanding write-up if some were unchecked there.
    */
-  const chaseWriteUps = useCallback(async () => {
-    const ids = summary?.awaitingWriteUpIds ?? [];
+  const chaseWriteUps = useCallback(async (ids: string[]) => {
     if (ids.length === 0) return;
     setChasing(true);
     try {
@@ -268,7 +270,27 @@ export default function InterviewsPage() {
     } finally {
       setChasing(false);
     }
-  }, [summary, toast, loadSummary, loadInterviews]);
+  }, [toast, loadSummary, loadInterviews]);
+
+  /** Opens the confirm step with every outstanding write-up pre-checked. */
+  const openChaseConfirm = useCallback(() => {
+    setChaseSelectedIds(new Set(summary?.awaitingWriteUpIds ?? []));
+    setChaseConfirmOpen(true);
+  }, [summary]);
+
+  const toggleChaseSelected = useCallback((id: string) => {
+    setChaseSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const confirmChaseWriteUps = useCallback(async () => {
+    setChaseConfirmOpen(false);
+    await chaseWriteUps(Array.from(chaseSelectedIds));
+  }, [chaseWriteUps, chaseSelectedIds]);
 
   const handleInterviewUpdated = useCallback((interviewId: number, updatedInterview: Interview) => {
     setInterviews((prev) => prev.map((interview) =>
@@ -284,9 +306,14 @@ export default function InterviewsPage() {
     void loadInterviews();
   }, [loadInterviews, toast]);
 
+  /**
+   * Register #106: this used to only call setSelectedInterview, which nothing in either the list
+   * or the calendar view ever read — the row's own hover/cursor-pointer styling promised a
+   * destination that didn't exist. Navigates to the real one now.
+   */
   const handleInterviewSelect = useCallback((interview: Interview) => {
-    setSelectedInterview(interview);
-  }, []);
+    router.push(`/interviews/${interview.id}`);
+  }, [router]);
 
   const filteredInterviews = useMemo(() => interviews.filter((interview) => {
     const normalizedSearch = searchTerm.toLowerCase();
@@ -337,6 +364,27 @@ export default function InterviewsPage() {
     const surname = interview.application?.applicant?.surname ?? '';
     return (name + ' ' + surname).trim() || interview.candidateName || 'Unknown Candidate';
   };
+
+  /**
+   * Who the confirm list shows for each outstanding id.
+   *
+   * <p>Ids come from the summary as strings; loaded interviews carry `id: number` even though the
+   * API actually returns UUIDs (see queue.ts), so the match has to go through String() rather than
+   * a numeric comparison, which would silently never match.
+   */
+  const awaitingWriteUpRows = useMemo(() => {
+    const ids = summary?.awaitingWriteUpIds ?? [];
+    return ids.map((id) => {
+      const match = interviews.find((interview) => String(interview.id) === id);
+      return {
+        id,
+        label: match ? getCandidateFullName(match) : `Interview ${id}`,
+        detail: match
+          ? [match.application?.jobPosting?.title, match.title].filter(Boolean).join(' · ')
+          : undefined,
+      };
+    });
+  }, [summary, interviews]);
 
   const tabs: Array<{ id: InterviewView; label: string; icon: typeof CalendarDaysIcon }> = [
     { id: 'calendar', label: 'Calendar', icon: CalendarDaysIcon },
@@ -406,16 +454,9 @@ export default function InterviewsPage() {
                 : 'Each one is holding a candidate at the interview stage.'
             }
           >
-            <PrimaryAction onClick={() => chaseWriteUps()} disabled={chasing}>
+            <PrimaryAction onClick={openChaseConfirm} disabled={chasing}>
               {chasing ? 'Chasing…' : 'Chase write-ups'}
             </PrimaryAction>
-            <SecondaryAction
-              onClick={() => {
-                router.push('/interviews/schedule?returnTo=/interviews');
-              }}
-            >
-              Schedule interview
-            </SecondaryAction>
           </DecisionBar>
         )}
 
@@ -760,6 +801,57 @@ export default function InterviewsPage() {
         )}
       </div>
 
+      <Modal
+        open={chaseConfirmOpen}
+        onClose={() => setChaseConfirmOpen(false)}
+        title="Chase write-ups"
+        subtitle="Each one gets a request-feedback notification. Uncheck anyone you don't want asked right now."
+        size="sm"
+        footer={
+          <>
+            <button
+              type="button"
+              onClick={() => setChaseConfirmOpen(false)}
+              className="px-4 py-2 text-sm text-foreground bg-muted hover:bg-accent rounded-control transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={confirmChaseWriteUps}
+              disabled={chaseSelectedIds.size === 0}
+              className="px-4 py-2 text-sm rounded-control font-medium bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Chase {chaseSelectedIds.size || ''} {chaseSelectedIds.size === 1 ? 'panel' : 'panels'}
+            </button>
+          </>
+        }
+      >
+        {awaitingWriteUpRows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nothing outstanding right now.</p>
+        ) : (
+          <div className="space-y-1.5">
+            {awaitingWriteUpRows.map((row) => (
+              <label
+                key={row.id}
+                className="flex items-center gap-2 px-3 py-2 border border-border rounded-control cursor-pointer hover:bg-muted/40"
+              >
+                <input
+                  type="checkbox"
+                  checked={chaseSelectedIds.has(row.id)}
+                  onChange={() => toggleChaseSelected(row.id)}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-foreground">{row.label}</span>
+                  {row.detail && (
+                    <span className="block text-xs text-muted-foreground">{row.detail}</span>
+                  )}
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
+      </Modal>
     </PageWrapper>
   );
 }

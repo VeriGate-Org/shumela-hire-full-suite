@@ -88,6 +88,16 @@ interface InterviewSummaryPanelProps {
   candidateName: string;
   jobTitle: string;
   onSchedule?: () => void;
+  /**
+   * Register #106: the interview the reader actually came here for, from the new
+   * `/interviews/{id}` details page — pre-expanded, rather than landing on the collapsed
+   * accordion row for every interview this application has ever had.
+   *
+   * <p>Typed loosely on purpose: `InterviewData.id` below is declared `number` but the API
+   * actually returns a UUID string (same disagreement `queue.ts` already documents) — a caller
+   * passing `Number(realId)` here would silently get `NaN` and nothing would ever match.
+   */
+  focusInterviewId?: number | string;
 }
 
 const TYPE_ICONS: Record<string, React.ElementType> = {
@@ -158,6 +168,7 @@ export default function InterviewSummaryPanel({
   candidateName,
   jobTitle,
   onSchedule,
+  focusInterviewId,
 }: InterviewSummaryPanelProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -167,7 +178,7 @@ export default function InterviewSummaryPanel({
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [expandedId, setExpandedId] = useState<number | string | null>(focusInterviewId ?? null);
   const [feedbackInterviewId, setFeedbackInterviewId] = useState<number | null>(null);
   const [downloadingReportId, setDownloadingReportId] = useState<number | null>(null);
   const [rescheduleId, setRescheduleId] = useState<number | null>(null);
