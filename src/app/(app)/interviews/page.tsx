@@ -306,9 +306,14 @@ export default function InterviewsPage() {
     void loadInterviews();
   }, [loadInterviews, toast]);
 
+  /**
+   * Register #106: this used to only call setSelectedInterview, which nothing in either the list
+   * or the calendar view ever read — the row's own hover/cursor-pointer styling promised a
+   * destination that didn't exist. Navigates to the real one now.
+   */
   const handleInterviewSelect = useCallback((interview: Interview) => {
-    setSelectedInterview(interview);
-  }, []);
+    router.push(`/interviews/${interview.id}`);
+  }, [router]);
 
   const filteredInterviews = useMemo(() => interviews.filter((interview) => {
     const normalizedSearch = searchTerm.toLowerCase();
