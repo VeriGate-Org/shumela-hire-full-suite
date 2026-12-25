@@ -76,10 +76,13 @@ describe('Authorization alignment', () => {
     // HR_ADMINISTRATOR) — editing what every future reference check asks is a tenant-wide
     // configuration change, not a read a recruiter needs for a phone call.
     expectNavRoles('reference-check-questions', ['ADMIN', 'HR_MANAGER']);
-    // HR_ADMINISTRATOR also holds interview_questions:manage — it configures the question bank
-    // panels score against without deciding pipeline/application outcomes, matching its documented
-    // "oversees, doesn't decide" scope.
-    expectNavRoles('interview-questions', ['ADMIN', 'HR_MANAGER', 'HR_ADMINISTRATOR']);
+    // RECRUITER and HR_ADMINISTRATOR both hold interview_questions:manage, matching
+    // InterviewQuestionBankController's write endpoints (createSet/addQuestion/removeQuestion/
+    // importAiSuggestions all admit RECRUITER too) — a Recruiter can already write to these sets
+    // via the "AI Interview Questions" panel on /interviews, so the frontend permission previously
+    // leaving them off this page's own role check just redirected them away from managing directly
+    // what they could already change another way.
+    expectNavRoles('interview-questions', ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR']);
     // Wider than the question bank by one: RECRUITER too, matching DocumentLibraryController's
     // own write roles (upload admits ADMIN/HR_MANAGER/RECRUITER/HR_ADMINISTRATOR). Granting the
     // nav entry to anyone the backend would refuse just produces a screen that 403s.

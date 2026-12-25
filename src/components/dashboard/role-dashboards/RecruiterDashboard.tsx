@@ -14,7 +14,7 @@ import {
   FUNNEL_STAGES,
   STAGE_LABELS,
 } from '../overview';
-import { CountCard, DutyDecisionBar, ListCard, PanelGrid, candidateNameOf, derive, listOf, useReading } from '../desk';
+import { CountCard, DutyDecisionBar, ListCard, PanelGrid, QuickLinks, candidateNameOf, derive, listOf, useReading } from '../desk';
 import JobsPanel from '../JobsPanel';
 import { RecruiterJobs, isRecruiterJobs } from '../recruiterJobs';
 import type { Duty, RoleDashboardViewProps } from '../desk';
@@ -197,6 +197,11 @@ export default function RecruiterDashboard({ actions, roleLabel }: RoleDashboard
           action="Open applications"
         />
       </PanelGrid>
+      {/* RECRUITER holds interview_questions:manage but not view_admin_console, so the
+          Administration sidebar entry and console tile (the usual way in) are both invisible to
+          it — same shape as HrAdministratorDashboard's own quick link, the only way a Recruiter
+          can reach the question bank they can already write to via the API. */}
+      <QuickLinks links={[{ label: 'Interview question bank', href: '/settings/interview-questions' }]} />
     </div>
   );
 }
