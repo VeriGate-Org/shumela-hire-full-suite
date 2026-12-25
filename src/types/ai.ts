@@ -72,7 +72,11 @@ export interface EmailDraftResult {
 
 // --- Interview Questions ---
 
-export type InterviewType = 'TECHNICAL' | 'BEHAVIORAL' | 'COMPETENCY' | 'PANEL' | 'CASE_STUDY';
+// Sent as a free-text prompt field (InterviewQuestionDto.interviewType is a plain String on the
+// backend, not a Java enum) — the UK spelling matches the rest of the codebase's interview-type
+// vocabulary (InterviewQuestionCategory, StatusPill's TYPE_ICONS), unlike this union's old US
+// 'BEHAVIORAL', which was its own one-off and never matched Interview.type's real values.
+export type InterviewType = 'TECHNICAL' | 'BEHAVIOURAL' | 'COMPETENCY' | 'PANEL' | 'CASE_STUDY';
 
 export interface InterviewQuestionRequest {
   jobTitle: string;

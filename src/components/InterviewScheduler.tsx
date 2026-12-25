@@ -18,6 +18,14 @@ import { interviewQuestionBankService } from '@/services/interviewQuestionBankSe
 import type { InterviewQuestionSet } from '@/services/interviewQuestionBankService';
 import RichTextEditor from '@/components/richtext/RichTextEditor';
 import { sanitizeHtmlForRender, wrapLegacyPlainText } from '@/lib/richText';
+import AiAssistPanel from '@/components/ai/AiAssistPanel';
+import AiInterviewQuestionGenerator from '@/components/ai/AiInterviewQuestionGenerator';
+import type { GeneratedQuestion, InterviewType as AiInterviewType } from '@/types/ai';
+
+/** The subset of InterviewType (useInterviewTypes()) that also names one of the AI generator's
+ *  own question categories — used to default its Interview Type select instead of leaving it at
+ *  'TECHNICAL' regardless of the round/type just chosen above it. */
+const AI_INTERVIEW_TYPE_OVERLAP = new Set<string>(['TECHNICAL', 'BEHAVIOURAL', 'COMPETENCY', 'PANEL', 'CASE_STUDY']);
 
 interface InterviewSchedulerProps {
   interviewId?: number;
@@ -533,6 +541,44 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
     }
   };
 
+  // Register #106: generation lives in the Setup step now, beside the Question Set picker it
+  // already has — so applying writes straight into whichever set is selected there, with no
+  // second "Add to question set" dropdown of its own. A brand-new set is scoped to this
+  // candidate's own requisition when there is one, same as the "For this requisition" group the
+  // picker already offers, since that is the context AI generation runs in here.
+  const [newAiQuestionSetTitle, setNewAiQuestionSetTitle] = useState('');
+  const handleApplyAiQuestions = useCallback(async (questions: GeneratedQuestion[]) => {
+    let targetSetId = formData.questionSetId;
+    if (!targetSetId) {
+      if (!newAiQuestionSetTitle.trim()) {
+        toast('Name a question set (or pick an existing one above) before applying', 'error');
+        return;
+      }
+      if (!user?.id) return;
+      const requisitionId = selectedApplication?.requisitionId ?? undefined;
+      const created = await interviewQuestionBankService.createSet(newAiQuestionSetTitle.trim(), user.id, requisitionId);
+      if (!created) {
+        toast('Could not create the question set', 'error');
+        return;
+      }
+      targetSetId = created.id;
+      if (requisitionId) {
+        setRequisitionQuestionSets((prev) => [...prev, created]);
+      } else {
+        setGenericQuestionSets((prev) => [...prev, created]);
+      }
+      setNewAiQuestionSetTitle('');
+      setFormData((prev) => ({ ...prev, questionSetId: created.id }));
+    }
+    const ok = await interviewQuestionBankService.importFromAi(targetSetId, questions);
+    if (ok) {
+      toast(`Added ${questions.length} question(s) to the question set`, 'success');
+      void loadQuestionSets();
+    } else {
+      toast('Could not add the generated questions to the question set', 'error');
+    }
+  }, [formData.questionSetId, newAiQuestionSetTitle, user?.id, selectedApplication?.requisitionId, toast, loadQuestionSets]);
+
   // One GET per panelist for the whole displayed month (see InterviewController#calendar) —
   // every slot's availability and every calendar day's dot are then derived client-side with
   // no further requests as the user clicks between days.
@@ -940,6 +986,37 @@ export default function InterviewScheduler({ interviewId, applicationId: prefill
             </optgroup>
           )}
         </select>
+      </div>
+
+      {/* Register #106: used to live at the bottom of the whole Interviews list, generating into a
+          set picked from its own disconnected dropdown — no relation to anything on that page.
+          Here it writes straight into whichever set the picker above already has selected, with
+          Job Title pre-filled from the candidate just chosen in step one, and Interview Type
+          defaulted from the round/type chosen above when that maps onto one of its own categories
+          (Phone/Video/In-Person have no such mapping, so it is left at its own default then). */}
+      <div className="mt-5">
+        <AiAssistPanel
+          title="Generate questions with AI"
+          feature="AI_INTERVIEW_QUESTIONS"
+          description="Generate role-specific interview questions, added straight into the question set above"
+        >
+          {!formData.questionSetId && (
+            <input
+              type="text"
+              value={newAiQuestionSetTitle}
+              onChange={(e) => setNewAiQuestionSetTitle(e.target.value)}
+              placeholder="Name a new question set to generate into"
+              className={`${inputClass()} mb-3`}
+            />
+          )}
+          <AiInterviewQuestionGenerator
+            jobTitle={selectedApplication?.jobTitle}
+            initialInterviewType={
+              AI_INTERVIEW_TYPE_OVERLAP.has(formData.type) ? (formData.type as AiInterviewType) : undefined
+            }
+            onApply={handleApplyAiQuestions}
+          />
+        </AiAssistPanel>
       </div>
     </div>
   );

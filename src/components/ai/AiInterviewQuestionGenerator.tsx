@@ -8,20 +8,28 @@ import { InterviewType, GeneratedQuestion, InterviewQuestionsResult } from '@/ty
 interface AiInterviewQuestionGeneratorProps {
   jobTitle?: string;
   jobRequirements?: string[];
+  /** Seeds the Interview Type select — e.g. the scheduling wizard's own round/type, when it maps
+   *  onto one of this generator's categories. Defaults to 'TECHNICAL' when omitted, same as before. */
+  initialInterviewType?: InterviewType;
   onApply?: (questions: GeneratedQuestion[]) => void;
 }
 
 const interviewTypes: { value: InterviewType; label: string }[] = [
   { value: 'TECHNICAL', label: 'Technical' },
-  { value: 'BEHAVIORAL', label: 'Behavioural' },
+  { value: 'BEHAVIOURAL', label: 'Behavioural' },
   { value: 'COMPETENCY', label: 'Competency' },
   { value: 'PANEL', label: 'Panel' },
   { value: 'CASE_STUDY', label: 'Case Study' },
 ];
 
-export default function AiInterviewQuestionGenerator({ jobTitle: initialTitle, jobRequirements: initialReqs, onApply }: AiInterviewQuestionGeneratorProps) {
+export default function AiInterviewQuestionGenerator({
+  jobTitle: initialTitle,
+  jobRequirements: initialReqs,
+  initialInterviewType,
+  onApply,
+}: AiInterviewQuestionGeneratorProps) {
   const [jobTitle, setJobTitle] = useState(initialTitle || '');
-  const [interviewType, setInterviewType] = useState<InterviewType>('TECHNICAL');
+  const [interviewType, setInterviewType] = useState<InterviewType>(initialInterviewType || 'TECHNICAL');
   const [level, setLevel] = useState('Senior');
   const [questionCount, setQuestionCount] = useState(5);
   const [candidateExperience, setCandidateExperience] = useState('');
