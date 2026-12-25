@@ -5,6 +5,7 @@ import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.Interview;
 import com.arthmatic.shumelahire.entity.InterviewFeedback;
 import com.arthmatic.shumelahire.entity.InterviewQuestionCategory;
+import com.arthmatic.shumelahire.entity.InterviewQuestionScore;
 import com.arthmatic.shumelahire.entity.InterviewStatus;
 import com.arthmatic.shumelahire.entity.InterviewType;
 import com.arthmatic.shumelahire.entity.User;
@@ -248,6 +249,135 @@ class ReportingServiceInterviewCsvTest {
             String text = new PDFTextStripper().getText(document);
             assertThat(text).contains("Thandi Molefe", "Nomvula Dlamini", "Communications Speci");
             assertThat(text).doesNotContain("Scheduled ");
+        }
+    }
+
+    private InterviewQuestionScore questionScore(String panelistId, InterviewQuestionCategory category,
+                                                  String questionText, Integer score, String note) {
+        InterviewQuestionScore s = new InterviewQuestionScore();
+        s.setPanelistUserId(panelistId);
+        s.setCategory(category);
+        s.setQuestionTextSnapshot(questionText);
+        s.setScore(score);
+        s.setNote(note);
+        return s;
+    }
+
+    @Test
+    @DisplayName("register #114: the single-interview PDF carries each question's real score and write-up, grouped by panelist and category")
+    void singleInterviewPdfIncludesPerQuestionDetail() throws Exception {
+        Interview interview = interviewWithApplicant("interview-9", "Thandi");
+
+        User panelist = new User();
+        panelist.setFirstName("Nomvula");
+        panelist.setLastName("Dlamini");
+
+        when(interviewRepository.findById("interview-9")).thenReturn(Optional.of(interview));
+        when(userRepository.findById("panelist-1")).thenReturn(Optional.of(panelist));
+        when(interviewFeedbackRepository.findByInterviewIdOrderBySubmittedAtDesc("interview-9")).thenReturn(List.of());
+        when(interviewScoringService.computeSectionAverages("interview-9")).thenReturn(Map.of());
+        when(interviewScoringService.getScoresForInterview("interview-9")).thenReturn(List.of(
+                questionScore("panelist-1", InterviewQuestionCategory.TECHNICAL,
+                        "Explain how you would design a rate limiter", 4, "Solid grasp of token bucket."),
+                questionScore("panelist-1", InterviewQuestionCategory.BEHAVIOURAL,
+                        "Tell me about a conflict with a teammate", 5, null)
+        ));
+
+        byte[] pdf = service.generateSingleInterviewReportPdf("interview-9");
+
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            String text = new PDFTextStripper().getText(document);
+            assertThat(text).contains(
+                    "Per-Question Detail",
+                    "Nomvula Dlamini",
+                    "Technical",
+                    "Behavioural",
+                    "Explain how you would design a rate limiter",
+                    "4 / 5",
+                    "Solid grasp of token bucket.",
+                    "Tell me about a conflict with a teammate",
+                    "5 / 5");
+        }
+    }
+
+    @Test
+    @DisplayName("register #114: each panelist's scores are grouped under their own name, not interleaved")
+    void singleInterviewPdfGroupsMultiplePanelistsSeparately() throws Exception {
+        Interview interview = interviewWithApplicant("interview-10", "Thandi");
+
+        User first = new User();
+        first.setFirstName("Nomvula");
+        first.setLastName("Dlamini");
+        User second = new User();
+        second.setFirstName("Sipho");
+        second.setLastName("Mkhize");
+
+        when(interviewRepository.findById("interview-10")).thenReturn(Optional.of(interview));
+        when(userRepository.findById("panelist-1")).thenReturn(Optional.of(first));
+        when(userRepository.findById("panelist-2")).thenReturn(Optional.of(second));
+        when(interviewFeedbackRepository.findByInterviewIdOrderBySubmittedAtDesc("interview-10")).thenReturn(List.of());
+        when(interviewScoringService.computeSectionAverages("interview-10")).thenReturn(Map.of());
+        when(interviewScoringService.getScoresForInterview("interview-10")).thenReturn(List.of(
+                questionScore("panelist-1", InterviewQuestionCategory.TECHNICAL, "Explain a rate limiter", 4, null),
+                questionScore("panelist-2", InterviewQuestionCategory.TECHNICAL, "Explain a rate limiter", 2, "Thin answer.")
+        ));
+
+        byte[] pdf = service.generateSingleInterviewReportPdf("interview-10");
+
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            String text = new PDFTextStripper().getText(document);
+            assertThat(text).contains("Nomvula Dlamini", "Sipho Mkhize", "4 / 5", "2 / 5", "Thin answer.");
+        }
+    }
+
+    @Test
+    @DisplayName("register #114: no Per-Question Detail section at all when the interview has no structured scores yet")
+    void singleInterviewPdfOmitsDetailSectionWhenNoScores() throws Exception {
+        Interview interview = interviewWithApplicant("interview-11", "Thandi");
+
+        when(interviewRepository.findById("interview-11")).thenReturn(Optional.of(interview));
+        when(interviewFeedbackRepository.findByInterviewIdOrderBySubmittedAtDesc("interview-11")).thenReturn(List.of());
+        when(interviewScoringService.computeSectionAverages("interview-11")).thenReturn(Map.of());
+        when(interviewScoringService.getScoresForInterview("interview-11")).thenReturn(List.of());
+
+        byte[] pdf = service.generateSingleInterviewReportPdf("interview-11");
+
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            assertThat(document.getNumberOfPages()).isEqualTo(1);
+            String text = new PDFTextStripper().getText(document);
+            assertThat(text).doesNotContain("Per-Question Detail");
+        }
+    }
+
+    @Test
+    @DisplayName("register #114: a long enough set of write-ups spills onto a continued page rather than overflowing the first")
+    void singleInterviewPdfOverflowsToContinuationPage() throws Exception {
+        Interview interview = interviewWithApplicant("interview-12", "Thandi");
+
+        User panelist = new User();
+        panelist.setFirstName("Nomvula");
+        panelist.setLastName("Dlamini");
+        when(interviewRepository.findById("interview-12")).thenReturn(Optional.of(interview));
+        when(userRepository.findById("panelist-1")).thenReturn(Optional.of(panelist));
+        when(interviewFeedbackRepository.findByInterviewIdOrderBySubmittedAtDesc("interview-12")).thenReturn(List.of());
+        when(interviewScoringService.computeSectionAverages("interview-12")).thenReturn(Map.of());
+
+        String longNote = "This candidate gave a thorough and detailed answer covering many edge cases, "
+                + "trade-offs between consistency and availability, and real production incidents they had "
+                + "personally resolved in a previous role, with specific metrics and timelines included. ".repeat(3);
+        List<InterviewQuestionScore> scores = new java.util.ArrayList<>();
+        for (int i = 1; i <= 15; i++) {
+            scores.add(questionScore("panelist-1", InterviewQuestionCategory.TECHNICAL,
+                    "Technical question number " + i + " about a different aspect of the role", 4, longNote));
+        }
+        when(interviewScoringService.getScoresForInterview("interview-12")).thenReturn(scores);
+
+        byte[] pdf = service.generateSingleInterviewReportPdf("interview-12");
+
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            assertThat(document.getNumberOfPages()).isGreaterThan(1);
+            String text = new PDFTextStripper().getText(document);
+            assertThat(text).contains("Per-Question Detail (continued)", "Page 2 of " + document.getNumberOfPages());
         }
     }
 
