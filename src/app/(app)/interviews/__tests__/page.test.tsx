@@ -29,23 +29,6 @@ jest.mock('@/components/Toast', () => ({
   useToast: () => ({ toast: mockToast }),
 }));
 
-jest.mock('@/services/interviewQuestionBankService', () => ({
-  interviewQuestionBankService: {
-    getGenericSets: () => Promise.resolve([]),
-  },
-}));
-
-// Neither is under test here, and AiAssistPanel's FeatureGate would otherwise need its own
-// context wired up just to stay collapsed.
-jest.mock('@/components/ai/AiAssistPanel', () => ({
-  __esModule: true,
-  default: () => null,
-}));
-jest.mock('@/components/ai/AiInterviewQuestionGenerator', () => ({
-  __esModule: true,
-  default: () => null,
-}));
-
 const mockApiFetch = jest.fn();
 jest.mock('@/lib/api-fetch', () => ({
   apiFetch: (...args: unknown[]) => mockApiFetch(...args),
