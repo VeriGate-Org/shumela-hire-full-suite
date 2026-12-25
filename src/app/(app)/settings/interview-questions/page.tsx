@@ -6,12 +6,16 @@ import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import { useSecurity } from '@/contexts/SecurityContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/components/Toast';
 import {
   interviewQuestionBankService,
   InterviewQuestionSet,
   InterviewQuestionCategory,
 } from '@/services/interviewQuestionBankService';
 import { PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
+import AiAssistPanel from '@/components/ai/AiAssistPanel';
+import AiInterviewQuestionGenerator from '@/components/ai/AiInterviewQuestionGenerator';
+import { GeneratedQuestion } from '@/types/ai';
 
 const CATEGORIES: InterviewQuestionCategory[] = ['TECHNICAL', 'BEHAVIOURAL', 'MOTIVATIONAL'];
 
@@ -20,13 +24,19 @@ const CATEGORIES: InterviewQuestionCategory[] = ['TECHNICAL', 'BEHAVIOURAL', 'MO
  * against instead of free-text Interview.questions/.answers. Gated to ADMIN/HR_MANAGER/
  * RECRUITER/HR_ADMINISTRATOR, matching the backend's write endpoints on
  * InterviewQuestionBankController — this page's own check previously left RECRUITER out, so a
- * Recruiter who could already create/edit sets via the API (and reach the "AI Interview Questions"
- * panel on /interviews, which writes to the same sets) was redirected away from the one screen
- * meant for managing them directly.
+ * Recruiter who could already create/edit sets via the API was redirected away from the one
+ * screen meant for managing them directly.
+ *
+ * <p>Register #106's follow-up: "AI Interview Questions" used to sit at the bottom of the
+ * Interviews list page, generating into a set picked from its own disconnected dropdown — a
+ * second, parallel path to the same data this page already manages directly, with no relation to
+ * anything on that operational dashboard. Moved here, generating straight into whichever set is
+ * selected on the left.
  */
 export default function InterviewQuestionsPage() {
   const { hasRole, isLoading: authLoading } = useSecurity();
   const { user } = useAuth();
+  const { toast } = useToast();
   const router = useRouter();
   const isAuthorised = hasRole('ADMIN') || hasRole('HR_MANAGER') || hasRole('RECRUITER') || hasRole('HR_ADMINISTRATOR');
 
@@ -103,6 +113,22 @@ export default function InterviewQuestionsPage() {
     const updated = await interviewQuestionBankService.removeQuestion(selectedSet.id, questionId);
     if (updated) {
       setSets((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+    }
+  };
+
+  /**
+   * Register #106: generates straight into whichever set is already selected on the left — the
+   * AI panel's own "Add to question set" dropdown it carried on /interviews is gone, since this
+   * page already has one.
+   */
+  const handleApplyAiQuestions = async (questions: GeneratedQuestion[]) => {
+    if (!selectedSet) return;
+    const ok = await interviewQuestionBankService.importFromAi(selectedSet.id, questions);
+    if (ok) {
+      toast(`Added ${questions.length} question(s) to "${selectedSet.title}"`, 'success');
+      loadSets();
+    } else {
+      toast('Could not add the generated questions to this set', 'error');
     }
   };
 
@@ -238,6 +264,16 @@ export default function InterviewQuestionsPage() {
                     <PlusIcon className="w-4 h-4" /> {addingQuestion ? 'Adding…' : 'Add question'}
                   </button>
                 </div>
+              </div>
+
+              <div className="pt-4 border-t border-border">
+                <AiAssistPanel
+                  title="Generate questions with AI"
+                  feature="AI_INTERVIEW_QUESTIONS"
+                  description="Generate role-specific interview questions, added straight into this set"
+                >
+                  <AiInterviewQuestionGenerator onApply={handleApplyAiQuestions} />
+                </AiAssistPanel>
               </div>
             </>
           )}

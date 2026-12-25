@@ -79,9 +79,9 @@ describe('Authorization alignment', () => {
     // RECRUITER and HR_ADMINISTRATOR both hold interview_questions:manage, matching
     // InterviewQuestionBankController's write endpoints (createSet/addQuestion/removeQuestion/
     // importAiSuggestions all admit RECRUITER too) — a Recruiter can already write to these sets
-    // via the "AI Interview Questions" panel on /interviews, so the frontend permission previously
-    // leaving them off this page's own role check just redirected them away from managing directly
-    // what they could already change another way.
+    // via the API, so the frontend permission previously leaving them off this page's own role
+    // check just redirected them away from managing directly what they could already change
+    // another way.
     expectNavRoles('interview-questions', ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HR_ADMINISTRATOR']);
     // Wider than the question bank by one: RECRUITER too, matching DocumentLibraryController's
     // own write roles (upload admits ADMIN/HR_MANAGER/RECRUITER/HR_ADMINISTRATOR). Granting the
