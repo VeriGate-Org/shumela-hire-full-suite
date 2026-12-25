@@ -382,6 +382,44 @@ function handler(event) {
 ")
         });
 
+        // ── CloudFront Function: rewrite /interviews/<id> to the shell ──────
+        // Same issue and fix as ApplicationsDetailRewriteFunction above:
+        // /interviews/[id] (register #106) only pre-renders one placeholder
+        // ("_"), so a real interview id 403s straight from S3 on a direct
+        // load or refresh. This behavior's path pattern also covers
+        // /interviews/schedule — a real static page, not a dynamic id — so
+        // that one case is special-cased to the normal extensionless->.html
+        // rewrite instead (this behavior doesn't run the default behavior's
+        // UrlRewriteFunction, so it has to handle that itself).
+        var interviewsDetailRewriteFn = new Function(this, "InterviewsDetailRewriteFunction", new FunctionProps
+        {
+            FunctionName = $"{config.Prefix}-interviews-detail-rewrite",
+            Comment = "Rewrites /interviews/<id> to the static shell so S3 always has the object",
+            Code = FunctionCode.FromInline(@"
+function handler(event) {
+    var request = event.request;
+    var uri = request.uri;
+
+    // /interviews/schedule is a real static page, not a dynamic [id].
+    if (uri === '/interviews/schedule' || uri.indexOf('/interviews/schedule/') === 0) {
+        if (uri.indexOf('.') === -1) {
+            if (uri.endsWith('/')) uri = uri.slice(0, -1);
+            request.uri = uri + '.html';
+        }
+        return request;
+    }
+
+    // Everything else under /interviews/* is the [id] detail page — only
+    // one placeholder (""_"") was ever pre-rendered, so always serve it.
+    var isPage = uri.indexOf('.') === -1 || uri.slice(-5) === '.html';
+    if (isPage) {
+        request.uri = '/interviews/_.html';
+    }
+    return request;
+}
+")
+        });
+
         // ── API Gateway HTTP API Origin ──────────────────────────────────────
         var apiUrl = $"{serverless.HttpApi.Ref}.execute-api.{config.Region}.amazonaws.com";
         var apiOrigin = new HttpOrigin(apiUrl, new HttpOriginProps
@@ -616,6 +654,25 @@ function handler(event) {
                         new FunctionAssociation
                         {
                             Function = applicationsDetailRewriteFn,
+                            EventType = FunctionEventType.VIEWER_REQUEST
+                        }
+                    }
+                },
+                // Interview detail pages → same technique, see comment above
+                // on InterviewsDetailRewriteFunction. Does not affect bare
+                // /interviews, which stays on the default behavior.
+                ["/interviews/*"] = new BehaviorOptions
+                {
+                    Origin = s3Origin,
+                    ViewerProtocolPolicy = ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+                    Compress = true,
+                    CachePolicy = CachePolicy.CACHING_OPTIMIZED,
+                    AllowedMethods = AllowedMethods.ALLOW_GET_HEAD_OPTIONS,
+                    FunctionAssociations = new[]
+                    {
+                        new FunctionAssociation
+                        {
+                            Function = interviewsDetailRewriteFn,
                             EventType = FunctionEventType.VIEWER_REQUEST
                         }
                     }
