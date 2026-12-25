@@ -66,10 +66,11 @@ class ReportingServiceInterviewCsvTest {
         Application application = new Application();
         application.setApplicant(applicant);
         application.setJobTitle("Communications Specialist");
+        when(applicationRepository.findById("app-interview-1")).thenReturn(Optional.of(application));
 
         Interview interview = new Interview();
         interview.setId("interview-1");
-        interview.setApplication(application);
+        interview.setApplicationId("app-interview-1");
         interview.setType(InterviewType.VIDEO);
         interview.setStatus(InterviewStatus.COMPLETED);
         interview.setScheduledAt(LocalDateTime.of(2026, 1, 1, 9, 0));
@@ -92,6 +93,13 @@ class ReportingServiceInterviewCsvTest {
         assertThat(lines[1]).contains("\"4.0\"", "\"5.0\"", "\"3.0\"");
     }
 
+    /**
+     * Register #112: a real interview's {@code application} is never populated by
+     * {@code DynamoInterviewRepository.toEntity} — only {@code applicationId} is — so this fixture
+     * goes through {@code applicationRepository.findById} like the real repository path does,
+     * rather than calling {@code interview.setApplication(...)} directly, which hid the NPE every
+     * test here passed straight over.
+     */
     private Interview interviewWithApplicant(String interviewId, String applicantFirst) {
         Applicant applicant = new Applicant();
         applicant.setName(applicantFirst);
@@ -99,10 +107,12 @@ class ReportingServiceInterviewCsvTest {
         Application application = new Application();
         application.setApplicant(applicant);
         application.setJobTitle("Communications Specialist");
+        String applicationId = "app-" + interviewId;
+        when(applicationRepository.findById(applicationId)).thenReturn(Optional.of(application));
 
         Interview interview = new Interview();
         interview.setId(interviewId);
-        interview.setApplication(application);
+        interview.setApplicationId(applicationId);
         interview.setType(InterviewType.VIDEO);
         interview.setStatus(InterviewStatus.COMPLETED);
         interview.setScheduledAt(LocalDateTime.of(2026, 1, 1, 9, 0));
@@ -248,5 +258,24 @@ class ReportingServiceInterviewCsvTest {
 
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
                 () -> service.generateSingleInterviewReportPdf("missing"));
+    }
+
+    @Test
+    @DisplayName("register #112: the custom-report builder's interviews report survives an unhydrated application too — the same gap, a different call site")
+    void customInterviewsReportSurvivesUnhydratedApplication() {
+        Interview interview = interviewWithApplicant("interview-8", "Thandi");
+
+        when(interviewRepository.findByScheduledAtBetween(any(), any())).thenReturn(List.of(interview));
+
+        Map<String, Object> reportConfig = Map.of(
+                "reportType", "interviews",
+                "startDate", "2026-01-01T00:00:00",
+                "endDate", "2026-01-02T00:00:00",
+                "fields", List.of("id", "applicant_name", "job_title"),
+                "filters", Map.of());
+
+        String csv = service.generateCustomReport(reportConfig);
+
+        assertThat(csv).contains("Thandi Molefe", "Communications Specialist");
     }
 }
