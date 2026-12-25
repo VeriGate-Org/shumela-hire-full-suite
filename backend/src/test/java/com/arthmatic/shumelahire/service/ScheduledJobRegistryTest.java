@@ -44,6 +44,7 @@ class ScheduledJobRegistryTest {
             "complianceoverdue",
             "compliancereminders",
             "documentretention",
+            "interviewfeedbackreminder",
             "jobadexpiration",
             "leavecarryforward",
             "leaveescalation",
@@ -62,6 +63,7 @@ class ScheduledJobRegistryTest {
     private JobAdExpirationScheduler jobAds;
     private ReportScheduleRunner reportRunner;
     private ReferenceCheckService referenceCheckService;
+    private InterviewService interviewService;
     private ScheduledJobRegistry registry;
 
     /** An ObjectProvider that has the bean. */
@@ -94,6 +96,7 @@ class ScheduledJobRegistryTest {
         jobAds = mock(JobAdExpirationScheduler.class);
         reportRunner = mock(ReportScheduleRunner.class);
         referenceCheckService = mock(ReferenceCheckService.class);
+        interviewService = mock(InterviewService.class);
 
         registry = new ScheduledJobRegistry(
                 new TenantSweep(tenants),
@@ -106,6 +109,7 @@ class ScheduledJobRegistryTest {
                 mock(LeaveBalanceService.class),
                 mock(CertificationRenewalService.class),
                 referenceCheckService,
+                interviewService,
                 present(jobAds),
                 present(mock(AgencyContractExpirationScheduler.class)),
                 absent(),   // SAP — sap.payroll.enabled is off
@@ -174,6 +178,14 @@ class ScheduledJobRegistryTest {
         registry.run("referencecheckreminder");
 
         verify(referenceCheckService).sendOverdueReminders();
+    }
+
+    @Test
+    @DisplayName("the interview feedback reminder job runs its real method, once per live tenant")
+    void runsTheInterviewFeedbackReminderJob() {
+        registry.run("interviewfeedbackreminder");
+
+        verify(interviewService).sendOverdueFeedbackReminders();
     }
 
     @Test

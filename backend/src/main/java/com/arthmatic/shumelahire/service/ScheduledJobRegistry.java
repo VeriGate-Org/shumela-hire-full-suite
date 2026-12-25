@@ -76,6 +76,7 @@ public class ScheduledJobRegistry {
             LeaveBalanceService leaveBalance,
             CertificationRenewalService certifications,
             ReferenceCheckService referenceCheckService,
+            InterviewService interviewService,
             // Conditional beans. ObjectProvider rather than a nullable dependency, so the absence
             // is a fact this class can report rather than a NullPointerException at 02:00.
             ObjectProvider<JobAdExpirationScheduler> jobAds,
@@ -96,6 +97,7 @@ public class ScheduledJobRegistry {
         perTenant(sweep, "leavecarryforward", t -> leaveBalance.processCarryForward());
         perTenant(sweep, "certificationrenewal", t -> certifications.checkExpiringCertifications());
         perTenant(sweep, "referencecheckreminder", t -> referenceCheckService.sendOverdueReminders());
+        perTenant(sweep, "interviewfeedbackreminder", t -> interviewService.sendOverdueFeedbackReminders());
 
         // Present unless switched off.
         conditional(sweep, "jobadexpiration", jobAds, "job-ad.scheduler.enabled",

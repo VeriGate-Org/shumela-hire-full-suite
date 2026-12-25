@@ -15,7 +15,8 @@ public enum NotificationType {
     INTERVIEW_REMINDER("Interview Reminder", "Upcoming interview reminder", "⏰", "INTERVIEW", "bg-orange-100 text-orange-800"),
     INTERVIEW_COMPLETED("Interview Completed", "Interview has been completed", "✅", "INTERVIEW", "bg-green-100 text-green-800"),
     INTERVIEW_FEEDBACK_REQUESTED("Feedback Requested", "Interview feedback requested", "💭", "INTERVIEW", "bg-purple-100 text-purple-800"),
-    
+    INTERVIEW_FEEDBACK_OVERDUE("Interview Feedback Overdue", "Interviews have been waiting too long for a write-up", "📣", "INTERVIEW", "bg-red-100 text-red-800"),
+
     // Offer notifications
     OFFER_EXTENDED("Offer Extended", "Job offer has been extended", "💰", "OFFER", "bg-green-100 text-green-800"),
     OFFER_ACCEPTED("Offer Accepted", "Offer has been accepted", "🎉", "OFFER", "bg-emerald-100 text-emerald-800"),
@@ -128,7 +129,7 @@ public enum NotificationType {
     public boolean isUrgent() {
         return this == INTERVIEW_REMINDER || this == OFFER_EXPIRED ||
                this == SYSTEM_ALERT || this == TASK_DUE || this == REQUISITION_ESCALATED ||
-               this == REQUISITION_KPI_WARNING;
+               this == REQUISITION_KPI_WARNING || this == INTERVIEW_FEEDBACK_OVERDUE;
     }
 
     public boolean requiresAction() {

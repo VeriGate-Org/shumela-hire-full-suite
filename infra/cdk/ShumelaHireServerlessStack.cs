@@ -429,6 +429,7 @@ public class ShumelaHireServerlessStack : Stack
             ["LeaveCarryForward"] = ("cron(0 1 1 1 ? *)", "Annual leave carry-forward processing", true),
             ["CertificationRenewal"] = ("cron(0 6 * * ? *)", "Warn on certifications about to expire", true),
             ["ReferenceCheckReminder"] = ("cron(0 8 * * ? *)", "Remind referees whose self-service reference-check link has gone unanswered", true),
+            ["InterviewFeedbackReminder"] = ("cron(0 8 * * ? *)", "Chase panelists overdue on interview feedback and alert HR/Admin", true),
 
             // Off because the bean behind each is off. The registry answers a request for one of
             // these by naming the property that would turn it on, rather than reporting an unknown
