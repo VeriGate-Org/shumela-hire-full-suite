@@ -91,9 +91,23 @@ interface Interview extends CalendarInterview {
   feedbackCount?: number;
   /** Denormalised on some responses; the fallback when the applicant is not hydrated. */
   candidateName?: string;
+  /** The primary interviewer plus the real panel roster (register #90) — everyone expected to
+   *  independently write this interview up. Compared against feedbacks[].submittedBy to tell
+   *  who's still outstanding from who's already filed. */
+  expectedPanelistUserIds?: string[];
 }
 
 type InterviewView = 'calendar' | 'feedback' | 'list';
+
+/** One row in the chase-write-ups confirm modal — who it's for, who's being chased, and who
+ *  already filed. */
+interface ChaseRow {
+  id: string;
+  label: string;
+  detail?: string;
+  chasingNames: string[];
+  alreadyFiledNames: string[];
+}
 
 export default function InterviewsPage() {
   const router = useRouter();
@@ -112,6 +126,8 @@ export default function InterviewsPage() {
   const [chasing, setChasing] = useState(false);
   const [chaseConfirmOpen, setChaseConfirmOpen] = useState(false);
   const [chaseSelectedIds, setChaseSelectedIds] = useState<Set<string>>(new Set());
+  const [chaseRows, setChaseRows] = useState<ChaseRow[]>([]);
+  const [chaseRowsLoading, setChaseRowsLoading] = useState(false);
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [selectedInterview, setSelectedInterview] = useState<Interview | null>(null);
   const [loading, setLoading] = useState(false);
@@ -223,10 +239,61 @@ export default function InterviewsPage() {
     }
   }, [toast, loadSummary, loadInterviews]);
 
-  /** Opens the confirm step with every outstanding write-up pre-checked. */
-  const openChaseConfirm = useCallback(() => {
-    setChaseSelectedIds(new Set(summary?.awaitingWriteUpIds ?? []));
+  /**
+   * Opens the confirm step with every outstanding write-up pre-checked, then fetches each one
+   * directly by id rather than trusting whatever page of `interviews` happens to be loaded — the
+   * list endpoint defaults to 20 per page and this tenant alone has 35+ stalled interviews, so the
+   * already-loaded state cannot be trusted to hold all of them.
+   *
+   * <p>Chasing and already-filed are both read off the same real data `requestFeedback` itself
+   * uses server-side: `expectedPanelistUserIds` (the primary interviewer plus the real panel
+   * roster, register #90) minus `feedbacks[].submittedBy` is who is still outstanding; the
+   * feedbacks already filed carry their own submitter's name straight from submission time.
+   */
+  const openChaseConfirm = useCallback(async () => {
+    const ids = summary?.awaitingWriteUpIds ?? [];
+    setChaseSelectedIds(new Set(ids));
     setChaseConfirmOpen(true);
+    setChaseRows([]);
+    if (ids.length === 0) return;
+    setChaseRowsLoading(true);
+    try {
+      const [interviewResults, interviewersResponse] = await Promise.all([
+        Promise.all(ids.map((id) => apiFetch(`/api/interviews/${id}`).then((r) => (r.ok ? r.json() : null)))),
+        apiFetch('/api/auth/interviewers').then((r) => (r.ok ? r.json() : [])),
+      ]);
+      const nameById = new Map<string, string>(
+        (interviewersResponse as { id: string | number; name: string }[]).map((u) => [String(u.id), u.name]),
+      );
+      const rows: ChaseRow[] = ids.map((id, index) => {
+        const interview = interviewResults[index] as Interview | null;
+        if (!interview) {
+          return { id, label: `Interview ${id}`, chasingNames: [], alreadyFiledNames: [] };
+        }
+        const name = (
+          `${interview.application?.applicant?.name ?? ''} ${interview.application?.applicant?.surname ?? ''}`.trim()
+          || interview.candidateName
+          || 'Unknown Candidate'
+        );
+        const submittedIds = new Set((interview.feedbacks ?? []).map((f) => String(f.submittedBy)));
+        const chasingNames = (interview.expectedPanelistUserIds ?? [])
+          .filter((panelistId) => !submittedIds.has(String(panelistId)))
+          .map((panelistId) => nameById.get(String(panelistId)) || 'Panelist');
+        const alreadyFiledNames = (interview.feedbacks ?? [])
+          .map((f) => f.interviewerName)
+          .filter((n): n is string => Boolean(n));
+        return {
+          id,
+          label: name,
+          detail: [interview.application?.jobPosting?.title, interview.title].filter(Boolean).join(' · '),
+          chasingNames,
+          alreadyFiledNames,
+        };
+      });
+      setChaseRows(rows);
+    } finally {
+      setChaseRowsLoading(false);
+    }
   }, [summary]);
 
   const toggleChaseSelected = useCallback((id: string) => {
@@ -315,27 +382,6 @@ export default function InterviewsPage() {
     const surname = interview.application?.applicant?.surname ?? '';
     return (name + ' ' + surname).trim() || interview.candidateName || 'Unknown Candidate';
   };
-
-  /**
-   * Who the confirm list shows for each outstanding id.
-   *
-   * <p>Ids come from the summary as strings; loaded interviews carry `id: number` even though the
-   * API actually returns UUIDs (see queue.ts), so the match has to go through String() rather than
-   * a numeric comparison, which would silently never match.
-   */
-  const awaitingWriteUpRows = useMemo(() => {
-    const ids = summary?.awaitingWriteUpIds ?? [];
-    return ids.map((id) => {
-      const match = interviews.find((interview) => String(interview.id) === id);
-      return {
-        id,
-        label: match ? getCandidateFullName(match) : `Interview ${id}`,
-        detail: match
-          ? [match.application?.jobPosting?.title, match.title].filter(Boolean).join(' · ')
-          : undefined,
-      };
-    });
-  }, [summary, interviews]);
 
   const tabs: Array<{ id: InterviewView; label: string; icon: typeof CalendarDaysIcon }> = [
     { id: 'calendar', label: 'Calendar', icon: CalendarDaysIcon },
@@ -733,17 +779,22 @@ export default function InterviewsPage() {
           </>
         }
       >
-        {awaitingWriteUpRows.length === 0 ? (
+        {(summary?.awaitingWriteUpIds ?? []).length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing outstanding right now.</p>
+        ) : chaseRowsLoading && chaseRows.length === 0 ? (
+          <div className="space-y-2">
+            {[0, 1, 2].map((i) => <div key={i} className="h-16 rounded-control loading-shimmer" />)}
+          </div>
         ) : (
           <div className="space-y-1.5">
-            {awaitingWriteUpRows.map((row) => (
+            {chaseRows.map((row) => (
               <label
                 key={row.id}
-                className="flex items-center gap-2 px-3 py-2 border border-border rounded-control cursor-pointer hover:bg-muted/40"
+                className="flex items-start gap-2 px-3 py-2 border border-border rounded-control cursor-pointer hover:bg-muted/40"
               >
                 <input
                   type="checkbox"
+                  className="mt-0.5"
                   checked={chaseSelectedIds.has(row.id)}
                   onChange={() => toggleChaseSelected(row.id)}
                 />
@@ -751,6 +802,16 @@ export default function InterviewsPage() {
                   <span className="block text-sm font-medium text-foreground">{row.label}</span>
                   {row.detail && (
                     <span className="block text-xs text-muted-foreground">{row.detail}</span>
+                  )}
+                  <span className="block text-xs text-foreground mt-1">
+                    {row.chasingNames.length > 0
+                      ? `Chasing: ${row.chasingNames.join(', ')}`
+                      : 'No panelist found for this interview'}
+                  </span>
+                  {row.alreadyFiledNames.length > 0 && (
+                    <span className="block text-xs text-accent-teal">
+                      Already filed: {row.alreadyFiledNames.join(', ')}
+                    </span>
                   )}
                 </span>
               </label>
