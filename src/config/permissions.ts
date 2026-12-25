@@ -94,6 +94,13 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'view_approvals',
     'view_dashboard', 'manage_jobs', 'view_applications', 'view_applicants',
     'manage_pipeline', 'view_interviews', 'submit_interview_feedback', 'manage_interview_panel',
+    // InterviewQuestionBankController's write endpoints (createSet/addQuestion/removeQuestion/
+    // importAiSuggestions) already admit RECRUITER — the frontend permission had drifted narrower
+    // than the backend, redirecting a Recruiter away from the one screen meant for managing the
+    // question sets they could already write to via the "AI Interview Questions" panel on
+    // /interviews. No view_admin_console here (matches HR_ADMINISTRATOR's own narrower scope), so
+    // reaching it needs the dashboard quick link, not the admin console.
+    'interview_questions:manage',
     'interview_guides:manage', 'view_internal_jobs',
     'manage_applications', 'view_salary_data', 'manage_offers',
     'view_analytics', 'view_recruiter_analytics',

@@ -18,14 +18,17 @@ const CATEGORIES: InterviewQuestionCategory[] = ['TECHNICAL', 'BEHAVIOURAL', 'MO
 /**
  * The structured interview question bank — register #90. Reusable question sets panels score
  * against instead of free-text Interview.questions/.answers. Gated to ADMIN/HR_MANAGER/
- * HR_ADMINISTRATOR, same role set as the backend's write endpoints on
- * InterviewQuestionBankController.
+ * RECRUITER/HR_ADMINISTRATOR, matching the backend's write endpoints on
+ * InterviewQuestionBankController — this page's own check previously left RECRUITER out, so a
+ * Recruiter who could already create/edit sets via the API (and reach the "AI Interview Questions"
+ * panel on /interviews, which writes to the same sets) was redirected away from the one screen
+ * meant for managing them directly.
  */
 export default function InterviewQuestionsPage() {
   const { hasRole, isLoading: authLoading } = useSecurity();
   const { user } = useAuth();
   const router = useRouter();
-  const isAuthorised = hasRole('ADMIN') || hasRole('HR_MANAGER') || hasRole('HR_ADMINISTRATOR');
+  const isAuthorised = hasRole('ADMIN') || hasRole('HR_MANAGER') || hasRole('RECRUITER') || hasRole('HR_ADMINISTRATOR');
 
   const [sets, setSets] = useState<InterviewQuestionSet[]>([]);
   const [selectedSetId, setSelectedSetId] = useState('');
