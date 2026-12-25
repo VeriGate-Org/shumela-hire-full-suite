@@ -32,6 +32,9 @@ jest.mock('@/hooks/useLookups', () => ({
     interviewTypes: [
       { value: 'PHONE', label: 'Phone Screening', isRemote: true, requiresLocation: false },
       { value: 'VIDEO', label: 'Video Interview', isRemote: true, requiresLocation: false },
+      // Overlaps one of AiInterviewQuestionGenerator's own categories — PHONE/VIDEO deliberately
+      // don't, so the default-mapping test can tell "no plausible mapping" apart from "mapped".
+      { value: 'TECHNICAL', label: 'Technical', isRemote: true, requiresLocation: false },
     ],
     loading: false,
   }),
@@ -51,6 +54,30 @@ jest.mock('@/components/richtext/RichTextEditor', () => ({
 jest.mock('@/components/documents/DocumentLibraryPicker', () => ({
   __esModule: true,
   default: () => <div data-testid="document-library-picker" />,
+}));
+
+// AiAssistPanel's FeatureGate would otherwise need a FeatureGateProvider in the tree just to stay
+// collapsed. The generator stub exposes jobTitle/initialInterviewType so register #106's pre-fill
+// can be asserted, and calls onApply with a fixed question so the real wiring (apply into the
+// selected set, or create one first when nothing is selected yet) can be exercised.
+jest.mock('@/components/ai/AiAssistPanel', () => ({
+  __esModule: true,
+  default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+jest.mock('@/components/ai/AiInterviewQuestionGenerator', () => ({
+  __esModule: true,
+  default: ({ jobTitle, initialInterviewType, onApply }: { jobTitle?: string; initialInterviewType?: string; onApply: (questions: unknown[]) => void }) => (
+    <div>
+      <div>AI job title: {jobTitle || '(none)'}</div>
+      <div>AI interview type: {initialInterviewType || '(default)'}</div>
+      <button
+        type="button"
+        onClick={() => onApply([{ question: 'Explain dependency injection', category: 'TECHNICAL', expectedAnswer: '', difficulty: 'SENIOR' }])}
+      >
+        Apply AI Questions
+      </button>
+    </div>
+  ),
 }));
 
 function ok(body: unknown) {
@@ -77,15 +104,19 @@ const INTERVIEWERS = [{ id: 'user-1', name: 'Regina Mokwatlo', role: 'HIRING_MAN
 const REQUISITION_QUESTION_SETS = [{ id: 'set-req-1', title: 'Legal Advisor Panel', questions: [], isActive: true }];
 const GENERIC_QUESTION_SETS = [{ id: 'set-generic-1', title: 'Technical Interviews', questions: [], isActive: true }];
 
+const CREATED_SET = { id: 'set-new-1', title: 'AI-generated set', questions: [], isActive: true };
+
 beforeEach(() => {
   jest.clearAllMocks();
-  mockApiFetch.mockImplementation((url: string) => {
+  mockApiFetch.mockImplementation((url: string, init?: RequestInit) => {
     if (url.startsWith('/api/applications?')) return ok({ content: APPLICATIONS });
     if (url === '/api/auth/interviewers') return ok(INTERVIEWERS);
     if (url.startsWith('/api/interviews/calendar/')) return ok([]);
     if (url.includes('/panel')) return ok([]);
     if (url === '/api/interview-question-sets/generic') return ok(GENERIC_QUESTION_SETS);
     if (url === '/api/interview-question-sets/requisition/req-1') return ok(REQUISITION_QUESTION_SETS);
+    if (init?.method === 'POST' && url.startsWith('/api/interview-question-sets?')) return ok(CREATED_SET);
+    if (init?.method === 'POST' && url.endsWith('/import-ai-suggestions')) return Promise.resolve({ ok: true });
     if (url.startsWith('/api/interviews?')) return ok({ id: 'interview-1' });
     return ok({});
   });
@@ -173,5 +204,76 @@ describe('InterviewScheduler — rebuilt 5-step wizard', () => {
     );
     expect(createCall).toBeDefined();
     expect(JSON.parse(createCall![1].body)).toMatchObject({ questionSetId: 'set-req-1' });
+  });
+});
+
+/**
+ * Register #106: "AI Interview Questions" used to sit at the bottom of the whole Interviews list,
+ * generating into a set picked from its own disconnected dropdown — unrelated to anything on that
+ * page. It now lives in this step instead, pre-filled from the candidate already picked in step
+ * one, and applies straight into whichever set this step's own picker already has selected.
+ */
+describe('InterviewScheduler — AI question generation in the Setup step', () => {
+  async function reachSetupStep(user: ReturnType<typeof userEvent.setup>) {
+    render(<InterviewScheduler onSuccess={jest.fn()} />);
+    await user.click(await screen.findByText('Legal Advisor'));
+    await user.click(await screen.findByText('Sipho Mthembu'));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByText(/Schedule a/);
+  }
+
+  it("pre-fills Job Title from the candidate, and only defaults Interview Type when it maps", async () => {
+    const user = userEvent.setup();
+    await reachSetupStep(user);
+
+    expect(screen.getByText('AI job title: Legal Advisor')).toBeInTheDocument();
+    // Setup's own Interview Type starts on PHONE, which names no AI category — left at its default.
+    expect(screen.getByText('AI interview type: (default)')).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Interview Type'), 'TECHNICAL');
+    expect(screen.getByText('AI interview type: TECHNICAL')).toBeInTheDocument();
+  });
+
+  it('applies generated questions straight into the set already selected above', async () => {
+    const user = userEvent.setup();
+    await reachSetupStep(user);
+
+    await user.selectOptions(await screen.findByLabelText('Question Set'), 'set-req-1');
+    await user.click(screen.getByRole('button', { name: 'Apply AI Questions' }));
+
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('Added'), 'success'));
+    const importCall = mockApiFetch.mock.calls.find(([url]) => url === '/api/interview-question-sets/set-req-1/import-ai-suggestions');
+    expect(importCall).toBeDefined();
+    expect(JSON.parse((importCall![1] as RequestInit).body as string)).toMatchObject([{ question: 'Explain dependency injection' }]);
+  });
+
+  it('creates a new set scoped to the requisition and applies into it when nothing is selected yet', async () => {
+    const user = userEvent.setup();
+    await reachSetupStep(user);
+
+    // Nothing selected in the Question Set picker — the new-set name field is what shows instead.
+    await user.type(screen.getByPlaceholderText('Name a new question set to generate into'), 'Legal Advisor AI Set');
+    await user.click(screen.getByRole('button', { name: 'Apply AI Questions' }));
+
+    await waitFor(() => {
+      const createCall = mockApiFetch.mock.calls.find(
+        ([url, options]) => /^\/api\/interview-question-sets\?/.test(url) && (options as RequestInit)?.method === 'POST',
+      );
+      expect(createCall).toBeDefined();
+      const params = new URLSearchParams(createCall![0].split('?')[1]);
+      expect(params.get('title')).toBe('Legal Advisor AI Set');
+      expect(params.get('createdBy')).toBe('actor-1');
+      expect(params.get('requisitionId')).toBe('req-1');
+    });
+
+    const importCall = await waitFor(() => {
+      const call = mockApiFetch.mock.calls.find(([url]) => url === '/api/interview-question-sets/set-new-1/import-ai-suggestions');
+      expect(call).toBeDefined();
+      return call!;
+    });
+    expect(JSON.parse((importCall[1] as RequestInit).body as string)).toMatchObject([{ question: 'Explain dependency injection' }]);
+
+    // The newly created set is now selected, same as a manual pick would leave it.
+    expect(await screen.findByLabelText('Question Set')).toHaveValue('set-new-1');
   });
 });
