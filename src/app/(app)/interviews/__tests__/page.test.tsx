@@ -60,6 +60,9 @@ const INTERVIEW_A = {
     applicant: { name: 'Thabo', surname: 'Nkosi' },
     jobPosting: { title: 'Backend Engineer' },
   },
+  // Panel of two; one already filed. Chasing should only name the other one.
+  expectedPanelistUserIds: ['panelist-1', 'panelist-2'],
+  feedbacks: [{ id: 1, submittedBy: 'panelist-2', interviewerName: 'Nomsa Dlamini', feedback: '', recommendation: 'HIRE', submittedAt: '2026-12-01T10:00:00' }],
 };
 
 const INTERVIEW_B = {
@@ -73,12 +76,20 @@ const INTERVIEW_B = {
     applicant: { name: 'Lerato', surname: 'Mokoena' },
     jobPosting: { title: 'Data Analyst' },
   },
+  // Not on the interviewer roster below — exercises the "Panelist" fallback label.
+  expectedPanelistUserIds: ['panelist-99'],
+  feedbacks: [],
 };
+
+const INTERVIEWERS = [{ id: 'panelist-1', name: 'Sipho Mkhize', email: 's@x.com', role: 'Interviewer' }];
 
 function stubLoad() {
   mockApiFetch.mockImplementation((url: string, init?: RequestInit) => {
     if (url === '/api/interviews/summary') return ok(SUMMARY);
     if (url === '/api/interviews') return ok([INTERVIEW_A, INTERVIEW_B]);
+    if (url === '/api/interviews/11') return ok(INTERVIEW_A);
+    if (url === '/api/interviews/22') return ok(INTERVIEW_B);
+    if (url === '/api/auth/interviewers') return ok(INTERVIEWERS);
     if (init?.method === 'POST' && url.endsWith('/request-feedback')) {
       return Promise.resolve({ ok: true });
     }
@@ -110,7 +121,7 @@ describe('interviews page — write-up banner', () => {
     await user.click(screen.getByRole('button', { name: /chase write-ups/i }));
 
     const dialog = await screen.findByRole('dialog', { name: /chase write-ups/i });
-    const thabo = within(dialog).getByText('Thabo Nkosi').closest('label') as HTMLElement;
+    const thabo = (await within(dialog).findByText('Thabo Nkosi')).closest('label') as HTMLElement;
     const lerato = within(dialog).getByText('Lerato Mokoena').closest('label') as HTMLElement;
     expect(within(thabo).getByRole('checkbox')).toBeChecked();
     expect(within(lerato).getByRole('checkbox')).toBeChecked();
@@ -135,10 +146,32 @@ describe('interviews page — write-up banner', () => {
     await user.click(screen.getByRole('button', { name: /chase write-ups/i }));
 
     const dialog = await screen.findByRole('dialog', { name: /chase write-ups/i });
+    await within(dialog).findByText('Thabo Nkosi');
     for (const checkbox of within(dialog).getAllByRole('checkbox')) {
       await user.click(checkbox);
     }
 
     expect(within(dialog).getByRole('button', { name: /^chase panels$/i })).toBeDisabled();
+  });
+
+  it('lists the panel members being chased and those who already filed their write-up', async () => {
+    const user = userEvent.setup();
+    render(<InterviewsPage />);
+
+    await screen.findByText(/finished and nobody has written/i);
+    await user.click(screen.getByRole('button', { name: /chase write-ups/i }));
+    const dialog = await screen.findByRole('dialog', { name: /chase write-ups/i });
+
+    // Thabo's interview has a two-person panel, one of whom already filed — chasing should name
+    // only the other one, and the one who filed should show separately, not as still outstanding.
+    const thabo = (await within(dialog).findByText('Thabo Nkosi')).closest('label') as HTMLElement;
+    expect(within(thabo).getByText('Chasing: Sipho Mkhize')).toBeInTheDocument();
+    expect(within(thabo).getByText('Already filed: Nomsa Dlamini')).toBeInTheDocument();
+
+    // Lerato's sole panelist isn't on the interviewer roster — falls back to a generic label
+    // rather than showing a raw id, and nobody has filed yet.
+    const lerato = within(dialog).getByText('Lerato Mokoena').closest('label') as HTMLElement;
+    expect(within(lerato).getByText('Chasing: Panelist')).toBeInTheDocument();
+    expect(within(lerato).queryByText(/Already filed/)).not.toBeInTheDocument();
   });
 });
