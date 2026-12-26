@@ -42,6 +42,19 @@ class CandidateComparisonControllerAuthorisationTest {
     }
 
     @Test
+    @DisplayName("downloading the comparison PDF admits the same broad read-role set as getComparison")
+    void pdfDownloadIsBroadlyAdmitted() {
+        String expression = expressionOf("downloadComparisonPdf");
+
+        assertTrue(expression.contains("ADMIN"));
+        assertTrue(expression.contains("HR_MANAGER"));
+        assertTrue(expression.contains("RECRUITER"));
+        assertTrue(expression.contains("HIRING_MANAGER"));
+        assertTrue(expression.contains("EXECUTIVE"));
+        assertTrue(expression.contains("HR_ADMINISTRATOR"));
+    }
+
+    @Test
     @DisplayName("marking and clearing the preferred candidate are restricted to ADMIN/HR_MANAGER/RECRUITER/HIRING_MANAGER")
     void mutationsAreRestricted() {
         for (String methodName : new String[] {"markPreferred", "clearPreferred"}) {

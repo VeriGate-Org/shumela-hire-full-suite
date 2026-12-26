@@ -33,6 +33,13 @@ jest.mock('@/components/Toast', () => ({
   useToast: () => ({ toast: mockToast }),
 }));
 
+const mockDownloadComparisonPdf = jest.fn().mockResolvedValue(undefined);
+jest.mock('@/services/candidateComparisonReportService', () => ({
+  candidateComparisonReportService: {
+    downloadComparisonPdf: (...args: unknown[]) => mockDownloadComparisonPdf(...args),
+  },
+}));
+
 const mockApiFetch = jest.fn();
 jest.mock('@/lib/api-fetch', () => ({
   apiFetch: (...args: unknown[]) => mockApiFetch(...args),
@@ -90,6 +97,7 @@ beforeEach(() => {
   mockApiFetch.mockReset();
   mockPush.mockReset();
   mockToast.mockReset();
+  mockDownloadComparisonPdf.mockReset().mockResolvedValue(undefined);
   currentPath = '/requisitions/req-1/compare';
   stubLoad();
 });
@@ -184,5 +192,37 @@ describe('candidate comparison page', () => {
       '/api/requisitions/req-1/candidate-comparison/preferred-candidate',
       expect.objectContaining({ method: 'DELETE' }),
     ));
+  });
+
+  it('register #124 (planned): "Download PDF" downloads this requisition\'s comparison', async () => {
+    render(<CandidateComparisonClientPage />);
+
+    const downloadButton = await screen.findByText('Download PDF');
+    fireEvent.click(downloadButton);
+
+    expect(mockDownloadComparisonPdf).toHaveBeenCalledWith('req-1');
+  });
+
+  it('register #124 (planned): shows "Generating…" while the download is in flight', async () => {
+    let resolveDownload: () => void = () => {};
+    mockDownloadComparisonPdf.mockReturnValueOnce(new Promise<void>((resolve) => { resolveDownload = resolve; }));
+    render(<CandidateComparisonClientPage />);
+
+    const downloadButton = await screen.findByText('Download PDF');
+    fireEvent.click(downloadButton);
+
+    await screen.findByText('Generating…');
+    resolveDownload();
+    await screen.findByText('Download PDF');
+  });
+
+  it('register #124 (planned): toasts an error if the download fails', async () => {
+    mockDownloadComparisonPdf.mockRejectedValueOnce(new Error('Failed to download candidate comparison PDF'));
+    render(<CandidateComparisonClientPage />);
+
+    const downloadButton = await screen.findByText('Download PDF');
+    fireEvent.click(downloadButton);
+
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Failed to download candidate comparison PDF', 'error'));
   });
 });

@@ -88,22 +88,36 @@ public final class ReportBrandKit {
      * coordinate body content should start at.
      */
     public Header newPage(PDDocument document, String eyebrow, String title, String subtitle) throws IOException {
-        PDPage page = new PDPage(PDRectangle.A4);
+        return newPage(document, eyebrow, title, subtitle, false);
+    }
+
+    /**
+     * Same brand header as {@link #newPage(PDDocument, String, String, String)}, on a landscape
+     * page when {@code landscape} is true — the comparison matrix (candidates as columns) needs
+     * the extra width portrait can't give it, unlike every other report's one-row-per-entity
+     * table. {@link Header#pageWidth} tells the caller how much width it actually has to lay out.
+     */
+    public Header newPage(PDDocument document, String eyebrow, String title, String subtitle, boolean landscape) throws IOException {
+        PDRectangle size = landscape ? new PDRectangle(PAGE_HEIGHT, PAGE_WIDTH) : PDRectangle.A4;
+        float pageWidth = size.getWidth();
+        float pageHeight = size.getHeight();
+
+        PDPage page = new PDPage(size);
         document.addPage(page);
         PDPageContentStream cs = new PDPageContentStream(document, page);
 
         cs.setNonStrokingColor(TEAL);
-        cs.addRect(0, PAGE_HEIGHT - ACCENT_BAR_HEIGHT, PAGE_WIDTH, ACCENT_BAR_HEIGHT);
+        cs.addRect(0, pageHeight - ACCENT_BAR_HEIGHT, pageWidth, ACCENT_BAR_HEIGHT);
         cs.fill();
 
         float logoHeight = 20;
         float shumelaLogoWidth = logoHeight * ((float) shumelaHireLogo.getWidth() / shumelaHireLogo.getHeight());
-        float logoTop = PAGE_HEIGHT - ACCENT_BAR_HEIGHT - 28;
+        float logoTop = pageHeight - ACCENT_BAR_HEIGHT - 28;
         cs.drawImage(shumelaHireLogo, MARGIN, logoTop - logoHeight, shumelaLogoWidth, logoHeight);
 
         float clientLogoHeight = 26;
         float clientLogoWidth = clientLogoHeight * ((float) clientLogo.getWidth() / clientLogo.getHeight());
-        cs.drawImage(clientLogo, PAGE_WIDTH - MARGIN - clientLogoWidth, logoTop - clientLogoHeight + 3,
+        cs.drawImage(clientLogo, pageWidth - MARGIN - clientLogoWidth, logoTop - clientLogoHeight + 3,
                 clientLogoWidth, clientLogoHeight);
 
         float y = logoTop - logoHeight - 22;
@@ -139,12 +153,12 @@ public final class ReportBrandKit {
         cs.setStrokingColor(GRAY_BORDER);
         cs.setLineWidth(0.75f);
         cs.moveTo(MARGIN, y);
-        cs.lineTo(PAGE_WIDTH - MARGIN, y);
+        cs.lineTo(pageWidth - MARGIN, y);
         cs.stroke();
         y -= 22;
 
         cs.setNonStrokingColor(BLACK);
-        return new Header(cs, y);
+        return new Header(cs, y, pageWidth);
     }
 
     /** Section heading in the brand accent colour — call before writing a body section. */
@@ -161,11 +175,17 @@ public final class ReportBrandKit {
     /** Footer every page shares: divider rule, small wordmark, confidentiality line, page number,
      *  and the POPIA notice — replacing the previous bare italic POPIA line with no brand mark. */
     public void footer(PDPageContentStream cs, String popiaNotice, int pageNumber, int totalPages) throws IOException {
+        footer(cs, PAGE_WIDTH, popiaNotice, pageNumber, totalPages);
+    }
+
+    /** Same footer, for a page whose width isn't the portrait default — read {@code pageWidth}
+     *  off the {@link Header} the matching {@link #newPage} call returned. */
+    public void footer(PDPageContentStream cs, float pageWidth, String popiaNotice, int pageNumber, int totalPages) throws IOException {
         float y = 36;
         cs.setStrokingColor(GRAY_BORDER);
         cs.setLineWidth(0.5f);
         cs.moveTo(MARGIN, y + 14);
-        cs.lineTo(PAGE_WIDTH - MARGIN, y + 14);
+        cs.lineTo(pageWidth - MARGIN, y + 14);
         cs.stroke();
 
         cs.beginText();
@@ -187,7 +207,7 @@ public final class ReportBrandKit {
         cs.beginText();
         cs.setFont(regular, 7.5f);
         cs.setNonStrokingColor(GRAY);
-        cs.newLineAtOffset(PAGE_WIDTH - MARGIN - textWidth, y);
+        cs.newLineAtOffset(pageWidth - MARGIN - textWidth, y);
         cs.showText(pageLabel);
         cs.endText();
 
@@ -201,14 +221,17 @@ public final class ReportBrandKit {
         cs.setNonStrokingColor(BLACK);
     }
 
-    /** The result of {@link #newPage}: the open content stream and the y to start body content at. */
+    /** The result of {@link #newPage}: the open content stream, the y to start body content at,
+     *  and the page's actual width (portrait or landscape) for the caller's own layout math. */
     public static final class Header {
         public final PDPageContentStream contentStream;
         public final float y;
+        public final float pageWidth;
 
-        Header(PDPageContentStream contentStream, float y) {
+        Header(PDPageContentStream contentStream, float y, float pageWidth) {
             this.contentStream = contentStream;
             this.y = y;
+            this.pageWidth = pageWidth;
         }
     }
 }
