@@ -55,6 +55,7 @@ class CandidateComparisonServiceTest {
     @Mock private PsychometricAssessmentDataRepository psychometricAssessmentRepository;
     @Mock private InterviewScoringService interviewScoringService;
     @Mock private AuditLogService auditLogService;
+    @Mock private com.arthmatic.shumelahire.service.RequisitionTeamNotifier requisitionTeamNotifier;
 
     @InjectMocks
     private CandidateComparisonService service;
@@ -221,10 +222,14 @@ class CandidateComparisonServiceTest {
     }
 
     @Test
-    @DisplayName("marking preferred persists the decision and audits it")
+    @DisplayName("marking preferred persists the decision, audits it, and notifies the requisition team")
     void markPreferredPersistsDecision() {
+        Applicant applicant = new Applicant();
+        applicant.setName("Zinhle");
+        applicant.setSurname("Mthethwa");
         Application application = new Application();
         application.setId("app-1");
+        application.setApplicant(applicant);
         when(applicationRepository.findById("app-1")).thenReturn(Optional.of(application));
         when(requisitionRepository.save(requisition)).thenReturn(requisition);
 
@@ -237,6 +242,20 @@ class CandidateComparisonServiceTest {
         verify(auditLogService).saveLog(org.mockito.ArgumentMatchers.eq("user-1"),
                 org.mockito.ArgumentMatchers.eq("REQUISITION_PREFERRED_CANDIDATE_MARKED"),
                 anyString(), anyString(), anyString());
+        verify(requisitionTeamNotifier).preferredCandidateMarked(result, "Zinhle Mthethwa");
+    }
+
+    @Test
+    @DisplayName("marking preferred falls back to \"Candidate\" in the notification when the name can't be resolved")
+    void markPreferredNotifiesWithFallbackName() {
+        Application application = new Application();
+        application.setId("app-1");
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(application));
+        when(requisitionRepository.save(requisition)).thenReturn(requisition);
+
+        service.markPreferred("req-1", "app-1", "Strongest technical interview", "user-1", "Jane HR");
+
+        verify(requisitionTeamNotifier).preferredCandidateMarked(requisition, "Candidate");
     }
 
     @Test
