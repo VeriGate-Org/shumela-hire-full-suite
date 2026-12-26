@@ -29,6 +29,7 @@ import { requisitionService } from '@/services/requisitionService';
 import VerificationRequirementsPanel from '@/components/requisitions/VerificationRequirementsPanel';
 import RequisitionTeamPanel from '@/components/requisitions/RequisitionTeamPanel';
 import PreferredCandidateBanner from '@/components/requisitions/PreferredCandidateBanner';
+import SignOffPanel from '@/components/requisitions/SignOffPanel';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import {
   RequisitionRouting,
@@ -378,6 +379,10 @@ export default function RequisitionDetailPage() {
           clearing={clearingPreferred}
           compareHref={`/requisitions/${requisition.id}/compare`}
         />
+      )}
+
+      {requisition.preferredApplicationId && (
+        <SignOffPanel requisitionId={requisition.id} hasPreferredCandidate={!!requisition.preferredApplicationId} />
       )}
 
       {routing && (

@@ -9,6 +9,7 @@ import ErrorState from '@/components/ErrorState';
 import { FormSkeleton } from '@/components/LoadingComponents';
 import Modal from '@/components/Modal';
 import PreferredCandidateBanner from '@/components/requisitions/PreferredCandidateBanner';
+import SignOffPanel from '@/components/requisitions/SignOffPanel';
 import { useToast } from '@/components/Toast';
 import { apiFetch, refusalMessage } from '@/lib/api-fetch';
 import {
@@ -191,6 +192,10 @@ export default function CandidateComparisonClientPage() {
           onClear={clearPreferred}
           clearing={clearing}
         />
+      )}
+
+      {comparison.preferredApplicationId && (
+        <SignOffPanel requisitionId={requisitionId} hasPreferredCandidate={!!comparison.preferredApplicationId} />
       )}
 
       {comparison.candidates.length === 0 ? (

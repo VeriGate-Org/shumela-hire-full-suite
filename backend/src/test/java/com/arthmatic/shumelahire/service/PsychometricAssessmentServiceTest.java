@@ -314,6 +314,34 @@ class PsychometricAssessmentServiceTest {
     }
 
     @Test
+    @DisplayName("latestCompletedScoredAssessment finds a completed assessment with a score, ignoring an earlier scheduled one")
+    void latestCompletedScoredAssessmentFindsRealResult() {
+        PsychometricAssessment scheduled = assessmentFor("assess-1", "app-1", "consent-1");
+        scheduled.setStatus(PsychometricAssessmentStatus.SCHEDULED);
+        PsychometricAssessment completed = assessmentFor("assess-2", "app-1", "consent-1");
+        completed.setStatus(PsychometricAssessmentStatus.COMPLETED);
+        completed.setScore(4);
+        when(assessmentRepository.findByApplicationIdOrderByCreatedAtDesc("app-1"))
+                .thenReturn(List.of(scheduled, completed));
+
+        Optional<PsychometricAssessment> result = service.latestCompletedScoredAssessment("app-1");
+
+        assertTrue(result.isPresent());
+        assertEquals("assess-2", result.get().getId());
+    }
+
+    @Test
+    @DisplayName("latestCompletedScoredAssessment is empty for a completed assessment with no score")
+    void latestCompletedScoredAssessmentIgnoresUnscoredCompletion() {
+        PsychometricAssessment completedNoScore = assessmentFor("assess-1", "app-1", "consent-1");
+        completedNoScore.setStatus(PsychometricAssessmentStatus.COMPLETED);
+        when(assessmentRepository.findByApplicationIdOrderByCreatedAtDesc("app-1"))
+                .thenReturn(List.of(completedNoScore));
+
+        assertTrue(service.latestCompletedScoredAssessment("app-1").isEmpty());
+    }
+
+    @Test
     @DisplayName("Requesting consults the lifecycle guard with the First-Interview-to-Background-Check range")
     void requestConsultsLifecycleGuard() {
         Application application = new Application();

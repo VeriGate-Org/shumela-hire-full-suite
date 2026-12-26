@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Tracks psychometric assessments against an application — register #57 follow-up. Linked to,
@@ -243,5 +244,17 @@ public class PsychometricAssessmentService {
 
     public List<PsychometricAssessment> getForApplication(String applicationId) {
         return assessmentRepository.findByApplicationIdOrderByCreatedAtDesc(applicationId);
+    }
+
+    /**
+     * The most recent completed assessment with a numeric score on file — register #122's
+     * sign-off chain reads this as the confirming evidence alongside a preferred candidate's
+     * recommendation. Empty whenever no assessment has both: a report filed with no rating, or a
+     * rating with no report, is not yet a confirming result.
+     */
+    public Optional<PsychometricAssessment> latestCompletedScoredAssessment(String applicationId) {
+        return getForApplication(applicationId).stream()
+                .filter(a -> a.getStatus() == PsychometricAssessmentStatus.COMPLETED && a.getScore() != null)
+                .findFirst();
     }
 }

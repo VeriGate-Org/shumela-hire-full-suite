@@ -24,6 +24,10 @@ jest.mock('@/contexts/PageHeadingContext', () => ({
   usePageHeading: () => pageHeading,
 }));
 
+jest.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'user-1', role: 'ADMIN' } }),
+}));
+
 const mockToast = jest.fn();
 jest.mock('@/components/Toast', () => ({
   useToast: () => ({ toast: mockToast }),
