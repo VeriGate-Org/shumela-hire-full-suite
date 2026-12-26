@@ -11,6 +11,7 @@ import com.arthmatic.shumelahire.entity.OfferStatus;
 import com.arthmatic.shumelahire.entity.PipelineStage;
 import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
+import com.arthmatic.shumelahire.repository.InterviewPanelMemberDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
 import com.arthmatic.shumelahire.repository.OfferDataRepository;
@@ -43,7 +44,7 @@ class RecruiterDashboardOwnWorkTest {
     private final InterviewDataRepository interviews = mock(InterviewDataRepository.class);
     private final OfferDataRepository offers = mock(OfferDataRepository.class);
     private final PipelineService pipeline = mock(PipelineService.class);
-    private final OwnWork ownWork = new OwnWork(postings, requisitions, applications);
+    private final OwnWork ownWork = new OwnWork(postings, requisitions, applications, noPanels());
     private final RecruiterDashboardService service = new RecruiterDashboardService(null, null, null, null,
             pipeline, offers, applications, interviews, ownWork);
 
@@ -214,5 +215,12 @@ class RecruiterDashboardOwnWorkTest {
         when(interview.getCreatedBy()).thenReturn(createdBy);
         when(interview.requiresFeedback()).thenReturn(true);
         return interview;
+    }
+
+    /** No panel seats: these cases are about postings and applications, not interview panels. */
+    private static InterviewPanelMemberDataRepository noPanels() {
+        InterviewPanelMemberDataRepository repo = mock(InterviewPanelMemberDataRepository.class);
+        when(repo.findByUserId(org.mockito.ArgumentMatchers.anyString())).thenReturn(java.util.List.of());
+        return repo;
     }
 }

@@ -12,6 +12,7 @@ import com.arthmatic.shumelahire.entity.OfferStatus;
 import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.entity.Requisition.RequisitionStatus;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
+import com.arthmatic.shumelahire.repository.InterviewPanelMemberDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
 import com.arthmatic.shumelahire.repository.OfferDataRepository;
@@ -69,7 +70,7 @@ class OwnWorkListsTest {
         other.setId("theirs");
         other.setCreatedBy("colleague");
         when(postings.findAll()).thenReturn(List.of(other, mine));
-        return new OwnWork(postings, mock(RequisitionDataRepository.class), applications);
+        return new OwnWork(postings, mock(RequisitionDataRepository.class), applications, noPanels());
     }
 
     @BeforeEach
@@ -188,7 +189,7 @@ class OwnWorkListsTest {
         when(postings.findJobsWithFilters(any(), any(), any(), any(), any(), any(), any(), any(Pageable.class)))
                 .thenAnswer(call -> cut(all, call.getArgument(7)));
         JobPostingService service = new JobPostingService(postings, null, null, null, null, requisitions, null, null);
-        ReflectionTestUtils.setField(service, "ownWork", new OwnWork(postings, requisitions, applications));
+        ReflectionTestUtils.setField(service, "ownWork", new OwnWork(postings, requisitions, applications, noPanels()));
 
         var second = service.searchJobPostingsWithFilters(null, null, null, null, null, null, null,
                 PageRequest.of(1, 1), ME, false);
@@ -274,5 +275,12 @@ class OwnWorkListsTest {
         offer.setCreatedBy(createdBy);
         offer.setApplication(application(applicationId, null));
         return offer;
+    }
+
+    /** No panel seats: these cases are about postings and applications, not interview panels. */
+    private static InterviewPanelMemberDataRepository noPanels() {
+        InterviewPanelMemberDataRepository repo = mock(InterviewPanelMemberDataRepository.class);
+        when(repo.findByUserId(org.mockito.ArgumentMatchers.anyString())).thenReturn(java.util.List.of());
+        return repo;
     }
 }

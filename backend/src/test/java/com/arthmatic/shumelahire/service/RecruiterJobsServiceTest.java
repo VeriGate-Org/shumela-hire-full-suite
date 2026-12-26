@@ -11,6 +11,7 @@ import com.arthmatic.shumelahire.entity.JobPostingStatus;
 import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.entity.Requisition.RequisitionStatus;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
+import com.arthmatic.shumelahire.repository.InterviewPanelMemberDataRepository;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 import com.arthmatic.shumelahire.service.common.WorkingDayCalculator;
@@ -52,7 +53,7 @@ class RecruiterJobsServiceTest {
         TimeToHireKpiService kpi = new TimeToHireKpiService();
         ReflectionTestUtils.setField(kpi, "workingDayCalculator", calendar);
         service = new RecruiterJobsService(requisitions, postings, applications, kpi,
-                new OwnWork(postings, requisitions, applications));
+                new OwnWork(postings, requisitions, applications, noPanels()));
     }
 
     @Test
@@ -157,5 +158,12 @@ class RecruiterJobsServiceTest {
         application.setJobPostingId(postingId);
         application.setStatus(status);
         return application;
+    }
+
+    /** No panel seats: these cases are about postings and applications, not interview panels. */
+    private static InterviewPanelMemberDataRepository noPanels() {
+        InterviewPanelMemberDataRepository repo = mock(InterviewPanelMemberDataRepository.class);
+        when(repo.findByUserId(org.mockito.ArgumentMatchers.anyString())).thenReturn(java.util.List.of());
+        return repo;
     }
 }

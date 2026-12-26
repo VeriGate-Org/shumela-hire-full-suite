@@ -33,4 +33,7 @@ public interface InterviewPanelMemberDataRepository {
 
     /** The specific panelist row for one (interview, user) pair, if one exists. */
     Optional<InterviewPanelMember> findByInterviewIdAndUserId(String interviewId, String userId);
+
+    /** Every panel seat this person holds — the other direction from {@link #findByInterviewId}. */
+    List<InterviewPanelMember> findByUserId(String userId);
 }
