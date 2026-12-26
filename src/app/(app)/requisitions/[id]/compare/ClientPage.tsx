@@ -217,7 +217,7 @@ export default function CandidateComparisonClientPage() {
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-border">
-                <th className="text-left font-medium text-muted-foreground py-3 pr-4 sticky left-0 bg-card min-w-[160px]">
+                <th className="text-left align-top font-medium text-muted-foreground py-3 pr-4 sticky left-0 bg-card min-w-[160px]">
                   Candidate
                 </th>
                 {comparison.candidates.map((candidate) => (
@@ -243,57 +243,60 @@ export default function CandidateComparisonClientPage() {
             </thead>
             <tbody>
               <tr className="border-b border-border bg-muted/30">
-                <td className="py-2 pr-4 font-medium text-muted-foreground sticky left-0 bg-card">Gender</td>
+                <td className="py-2.5 pr-4 align-top font-medium text-foreground sticky left-0 bg-muted/30">Gender</td>
                 {comparison.candidates.map((c) => (
-                  <td key={c.applicationId} className="py-2 px-4 text-foreground">{formatDemographic(c.gender)}</td>
+                  <td key={c.applicationId} className="py-2.5 px-4 align-top text-foreground">{formatDemographic(c.gender)}</td>
                 ))}
               </tr>
               <tr className="border-b border-border">
-                <td className="py-2 pr-4 font-medium text-muted-foreground sticky left-0 bg-card">Race</td>
+                <td className="py-2.5 pr-4 align-top font-medium text-foreground sticky left-0 bg-card">Race</td>
                 {comparison.candidates.map((c) => (
-                  <td key={c.applicationId} className="py-2 px-4 text-foreground">{formatDemographic(c.race)}</td>
+                  <td key={c.applicationId} className="py-2.5 px-4 align-top text-foreground">{formatDemographic(c.race)}</td>
                 ))}
               </tr>
               <tr className="border-b border-border bg-muted/30">
-                <td className="py-2 pr-4 font-medium text-muted-foreground sticky left-0 bg-card">Disability status</td>
+                <td className="py-2.5 pr-4 align-top font-medium text-foreground sticky left-0 bg-muted/30">Disability status</td>
                 {comparison.candidates.map((c) => (
-                  <td key={c.applicationId} className="py-2 px-4 text-foreground">{formatDemographic(c.disabilityStatus)}</td>
+                  <td key={c.applicationId} className="py-2.5 px-4 align-top text-foreground">{formatDemographic(c.disabilityStatus)}</td>
                 ))}
               </tr>
 
-              {CATEGORY_ROWS.map(({ key, weightKey, label }) => (
-                <tr key={key} className="border-b border-border">
-                  <td className="py-2 pr-4 font-medium text-muted-foreground sticky left-0 bg-card">
-                    {label}
-                    <span className="block text-xs font-normal">
-                      {Math.round(comparison[weightKey] * 100)}% weight
-                    </span>
-                  </td>
-                  {comparison.candidates.map((c) => (
-                    <td key={c.applicationId} className="py-2 px-4 text-foreground" title={c[key].unavailableReason ?? undefined}>
-                      {formatCategory(c[key])}
+              {CATEGORY_ROWS.map(({ key, weightKey, label }, idx) => {
+                const striped = (3 + idx) % 2 === 0;
+                return (
+                  <tr key={key} className={`border-b border-border ${striped ? 'bg-muted/30' : ''}`}>
+                    <td className={`py-2.5 pr-4 align-top sticky left-0 ${striped ? 'bg-muted/30' : 'bg-card'}`}>
+                      <div className="font-medium text-foreground">{label}</div>
+                      <div className="text-xs text-muted-foreground mt-0.5">
+                        {Math.round(comparison[weightKey] * 100)}% weight
+                      </div>
                     </td>
-                  ))}
-                </tr>
-              ))}
+                    {comparison.candidates.map((c) => (
+                      <td key={c.applicationId} className="py-2.5 px-4 align-top text-foreground" title={c[key].unavailableReason ?? undefined}>
+                        {formatCategory(c[key])}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
 
-              <tr className="border-b border-border bg-muted/30">
-                <td className="py-3 pr-4 font-semibold text-foreground sticky left-0 bg-card">Overall Score</td>
+              <tr className="border-t-2 border-b border-border bg-muted/30">
+                <td className="py-3 pr-4 align-top font-semibold text-foreground sticky left-0 bg-muted/30">Overall Score</td>
                 {comparison.candidates.map((c) => (
-                  <td key={c.applicationId} className="py-3 px-4 font-semibold text-foreground">
+                  <td key={c.applicationId} className="py-3 px-4 align-top font-semibold text-foreground">
                     {c.overallScorePercent !== null ? `${Math.round(c.overallScorePercent)}%` : 'Not yet scorable'}
                     {c.scoredWeightFraction < 1 && c.overallScorePercent !== null && (
-                      <span className="block text-xs font-normal text-muted-foreground">
+                      <div className="text-xs font-normal text-muted-foreground mt-0.5">
                         based on {Math.round(c.scoredWeightFraction * 100)}% of the model
-                      </span>
+                      </div>
                     )}
                   </td>
                 ))}
               </tr>
               <tr>
-                <td className="py-3 pr-4 font-medium text-muted-foreground sticky left-0 bg-card">Recommendation</td>
+                <td className="py-3 pr-4 align-top font-medium text-foreground sticky left-0 bg-card">Recommendation</td>
                 {comparison.candidates.map((c) => (
-                  <td key={c.applicationId} className="py-3 px-4 text-foreground">
+                  <td key={c.applicationId} className="py-3 px-4 align-top text-foreground">
                     {c.recommendationBand ? RECOMMENDATION_BAND_LABELS[c.recommendationBand] : '—'}
                   </td>
                 ))}
