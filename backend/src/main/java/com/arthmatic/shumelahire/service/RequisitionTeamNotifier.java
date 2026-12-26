@@ -104,9 +104,41 @@ public class RequisitionTeamNotifier {
             tell(memberIds, "Requisition approved: " + requisition.getJobTitle(),
                     String.format("You are on the team for %s, which is approved. You can start preparing the job posting.",
                             requisition.getJobTitle()),
-                    "/requisitions/" + requisition.getId(), "Open requisition");
+                    "/requisitions/" + requisition.getId(), "Open requisition", NotificationType.TASK_ASSIGNED);
         } catch (Exception e) {
             logger.error("Could not notify the team of requisition {}: {}", requisition.getId(), e.getMessage(), e);
+        }
+    }
+
+    /**
+     * A candidate has just been marked preferred — register #115/#122. Tells the team's HR
+     * Administrators the same way {@link #requisitionApproved} does, and separately tells the
+     * requisition's own HR approver directly (not filtered through the team's HR_ADMINISTRATOR
+     * check — they are accountable for the HR sign-off stage next regardless of whether they are
+     * also a named team member).
+     */
+    public void preferredCandidateMarked(Requisition requisition, String candidateName) {
+        try {
+            String title = "Preferred candidate marked: " + requisition.getJobTitle();
+            String message = String.format(
+                    "%s has been marked as the preferred candidate for %s. Review the comparison and start the sign-off when ready.",
+                    candidateName, requisition.getJobTitle());
+            String url = "/requisitions/" + requisition.getId() + "/compare";
+            String label = "View comparison";
+
+            tell(requisition.getTeamMemberIds(), title, message, url, label, NotificationType.PREFERRED_CANDIDATE_MARKED);
+
+            String hrApproverId = requisition.getHrApproverId();
+            if (hrApproverId != null) {
+                userRepository.findById(hrApproverId)
+                        .filter(User::isEnabled)
+                        .ifPresent(hrApprover -> notificationService.sendInternalNotification(
+                                hrApprover.getId(), title, message, NotificationType.PREFERRED_CANDIDATE_MARKED,
+                                NotificationPriority.HIGH, url, label));
+            }
+        } catch (Exception e) {
+            logger.error("Could not notify about the preferred candidate for requisition {}: {}",
+                    requisition.getId(), e.getMessage(), e);
         }
     }
 
@@ -131,14 +163,15 @@ public class RequisitionTeamNotifier {
                             candidate, stage.getDisplayName(), requisition.getJobTitle());
             tell(requisition.getTeamMemberIds(),
                     interview ? "Candidate needs an interview" : "Candidate needs checks",
-                    message, "/applications/" + application.getId(), "Open candidate");
+                    message, "/applications/" + application.getId(), "Open candidate", NotificationType.TASK_ASSIGNED);
         } catch (Exception e) {
             logger.error("Could not notify the requisition team about application {}: {}",
                     application.getId(), e.getMessage(), e);
         }
     }
 
-    private void tell(Collection<String> memberIds, String title, String message, String url, String label) {
+    private void tell(Collection<String> memberIds, String title, String message, String url, String label,
+                       NotificationType type) {
         if (memberIds == null) {
             return;
         }
@@ -151,7 +184,7 @@ public class RequisitionTeamNotifier {
                 .toList();
         for (User recipient : recipients) {
             notificationService.sendInternalNotification(recipient.getId(), title, message,
-                    NotificationType.TASK_ASSIGNED, NotificationPriority.HIGH, url, label);
+                    type, NotificationPriority.HIGH, url, label);
         }
     }
 
