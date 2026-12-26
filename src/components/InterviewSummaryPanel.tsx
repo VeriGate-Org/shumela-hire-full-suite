@@ -68,6 +68,14 @@ interface InterviewData {
   questionSetId?: string;
   sectionAverages?: Partial<Record<InterviewQuestionCategory, SectionAverage>>;
   application?: any;
+  /**
+   * The backend's own authoritative start window — `Interview.canBeStarted()` requires
+   * `status == SCHEDULED` and now being between 15 minutes before the slot and 30 minutes after
+   * it ends — and `InterviewService.startInterview` refuses with "Interview cannot be started at
+   * this time" outside it. The Start button below mirrors this exactly rather than its own
+   * looser status-only check, so it never offers an action the backend is about to refuse.
+   */
+  canBeStarted?: boolean;
 }
 
 interface FeedbackData {
@@ -237,14 +245,14 @@ export default function InterviewSummaryPanel({
     loadInterviews();
   }, [loadInterviews]);
 
-  const doAction = async (label: string, url: string, body?: any) => {
+  // Every action below is a plain @RequestParam endpoint, not @RequestBody — none of them read a
+  // JSON body at all, so `params` is always sent as a query string.
+  const doAction = async (label: string, url: string, params?: Record<string, string>) => {
     setActionLoading(label);
     setError(null);
     try {
-      const response = await apiFetch(url, {
-        method: 'POST',
-        ...(body ? { body: JSON.stringify(body) } : {}),
-      });
+      const query = params ? `?${new URLSearchParams(params).toString()}` : '';
+      const response = await apiFetch(`${url}${query}`, { method: 'POST' });
       if (!response.ok) {
         const text = await response.text();
         throw new Error(text || `HTTP ${response.status}`);
@@ -260,8 +268,9 @@ export default function InterviewSummaryPanel({
   const handleReschedule = async (interviewId: number) => {
     if (!rescheduleDate) return;
     await doAction(`reschedule-${interviewId}`, `/api/interviews/${interviewId}/reschedule`, {
-      scheduledAt: rescheduleDate,
+      newScheduledAt: rescheduleDate,
       reason: rescheduleReason || 'Rescheduled',
+      rescheduledBy: user?.id ?? '',
     });
     setRescheduleId(null);
     setRescheduleDate('');
@@ -271,6 +280,7 @@ export default function InterviewSummaryPanel({
   const handleCancel = async (interviewId: number) => {
     await doAction(`cancel-${interviewId}`, `/api/interviews/${interviewId}/cancel`, {
       reason: cancelReason || 'Cancelled',
+      cancelledBy: user?.id ?? '',
     });
     setCancelId(null);
     setCancelReason('');
@@ -533,9 +543,11 @@ export default function InterviewSummaryPanel({
 
                   {/* Quick Actions */}
                   <div className="flex items-center gap-1.5 flex-shrink-0 ml-2">
-                    {conducts && isActive && (
+                    {conducts && interview.canBeStarted && (
                       <button
-                        onClick={() => doAction(`start-${interview.id}`, `/api/interviews/${interview.id}/start`)}
+                        onClick={() => doAction(`start-${interview.id}`, `/api/interviews/${interview.id}/start`, {
+                          startedBy: user?.id ?? '',
+                        })}
                         disabled={actionLoading !== null}
                         className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded bg-green-50 text-green-700 border border-green-200 hover:bg-green-100 disabled:opacity-50"
                         title="Start Interview"
@@ -546,7 +558,9 @@ export default function InterviewSummaryPanel({
                     )}
                     {conducts && isInProgress && (
                       <button
-                        onClick={() => doAction(`complete-${interview.id}`, `/api/interviews/${interview.id}/complete`)}
+                        onClick={() => doAction(`complete-${interview.id}`, `/api/interviews/${interview.id}/complete`, {
+                          completedBy: user?.id ?? '',
+                        })}
                         disabled={actionLoading !== null}
                         className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 disabled:opacity-50"
                         title="Complete Interview"
