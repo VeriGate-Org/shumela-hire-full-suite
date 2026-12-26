@@ -49,6 +49,13 @@ public final class InterviewsReportPdfRenderer {
     private static final float DETAIL_TEXT_WIDTH = 495f;
     private static final float DETAIL_NOTE_INDENT = 10f;
 
+    // Register #118: the single-interview summary as a vertical field list instead of the bulk
+    // table's one-row layout — see SUMMARY_FIELD_COUNT's own note.
+    private static final float SUMMARY_FIELD_HEIGHT = 16f;
+    private static final float SUMMARY_LABEL_WIDTH = 100f;
+    private static final int SUMMARY_FIELD_COUNT = 5;
+    private static final float SUMMARY_HEIGHT = SUMMARY_FIELD_HEIGHT * SUMMARY_FIELD_COUNT;
+
     private record Column(String label, float x, float width) {}
 
     // x is relative to ReportBrandKit.MARGIN; widths sum to ~495pt, the A4 usable width.
@@ -137,6 +144,12 @@ public final class InterviewsReportPdfRenderer {
      * using font metrics alone (no page needed to measure text width), so {@code countDetailPages}
      * can walk that same list once to find how many pages it needs, before a single real page is
      * drawn — not a second render pass, just a dry layout pass over already-wrapped lines.
+     *
+     * <p>Register #118: the summary above Per-Question Detail is its own vertical field list
+     * ({@link #drawSummaryFields}), not the bulk table's one compressed row — "Interviewer" and
+     * "Scores" are dropped entirely here, since Per-Question Detail right below already names
+     * every real panelist and shows every raw score; a document about exactly one interview has no
+     * need for either a fixed-width column or a field that can only show one of several panelists.
      */
     public static byte[] renderSingleInterviewWithDetail(InterviewReportRow row, String subtitle,
                                                           List<QuestionScoreDetail> questionScores) throws IOException {
@@ -145,16 +158,14 @@ public final class InterviewsReportPdfRenderer {
             List<List<DetailLine>> blocks = buildDetailBlocks(questionScores, brand);
 
             ReportBrandKit.Header probeHeader = brand.newPage(document, "Recruitment Report", "Interviews Report", subtitle);
-            float page1DetailStartY = probeHeader.y - HEADER_ROW_HEIGHT - ROW_HEIGHT
+            float page1DetailStartY = probeHeader.y - SUMMARY_HEIGHT
                     - DETAIL_GAP_BEFORE_SECTION - DETAIL_SECTION_HEADING_RESERVE;
             float continuationDetailStartY = probeHeader.y - DETAIL_SECTION_HEADING_RESERVE;
             int totalPages = blocks.isEmpty() ? 1
                     : countDetailPages(blocks, page1DetailStartY, continuationDetailStartY, BODY_BOTTOM);
 
             PDPageContentStream cs = probeHeader.contentStream;
-            float y = drawColumnHeaders(cs, brand, probeHeader.y);
-            drawRow(cs, brand, row, y);
-            y -= ROW_HEIGHT;
+            float y = drawSummaryFields(cs, brand, row, probeHeader.y);
 
             int pageNumber = 1;
             if (!blocks.isEmpty()) {
@@ -344,6 +355,38 @@ public final class InterviewsReportPdfRenderer {
         }
         if (current.length() > 0) lines.add(current.toString());
         return lines;
+    }
+
+    /** Register #118: Applicant/Job Title/Type/Date/Recommendation, one per line — label in the
+     *  same uppercase gray semibold the bulk table's column headers use, value beside it in black.
+     *  Keep {@link #SUMMARY_FIELD_COUNT} in sync with the number of fields drawn here; it drives
+     *  {@link #SUMMARY_HEIGHT}, which the page-count pre-calculation depends on. */
+    private static float drawSummaryFields(PDPageContentStream cs, ReportBrandKit brand, InterviewReportRow row, float y) throws IOException {
+        String[][] fields = {
+                {"Applicant", row.applicantName == null || row.applicantName.isBlank() ? "—" : row.applicantName},
+                {"Job Title", row.jobTitle == null || row.jobTitle.isBlank() ? "—" : row.jobTitle},
+                {"Type", row.interviewType == null || row.interviewType.isBlank() ? "—" : row.interviewType},
+                {"Date", row.scheduledDate != null ? row.scheduledDate.format(DATE_FMT) : "—"},
+                {"Recommendation", row.recommendation == null || row.recommendation.isBlank() ? "—" : row.recommendation},
+        };
+        for (String[] field : fields) {
+            cs.beginText();
+            cs.setFont(brand.semibold, 7.5f);
+            cs.setNonStrokingColor(ReportBrandKit.GRAY);
+            cs.newLineAtOffset(ReportBrandKit.MARGIN, y);
+            cs.showText(field[0].toUpperCase(Locale.ENGLISH));
+            cs.endText();
+
+            cs.beginText();
+            cs.setFont(brand.regular, 10f);
+            cs.setNonStrokingColor(ReportBrandKit.BLACK);
+            cs.newLineAtOffset(ReportBrandKit.MARGIN + SUMMARY_LABEL_WIDTH, y);
+            cs.showText(field[1]);
+            cs.endText();
+
+            y -= SUMMARY_FIELD_HEIGHT;
+        }
+        return y;
     }
 
     private static float drawColumnHeaders(PDPageContentStream cs, ReportBrandKit brand, float y) throws IOException {
