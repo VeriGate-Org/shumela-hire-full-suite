@@ -28,6 +28,7 @@ import { apiFetch } from '@/lib/api-fetch';
 import { requisitionService } from '@/services/requisitionService';
 import VerificationRequirementsPanel from '@/components/requisitions/VerificationRequirementsPanel';
 import RequisitionTeamPanel from '@/components/requisitions/RequisitionTeamPanel';
+import PreferredCandidateBanner from '@/components/requisitions/PreferredCandidateBanner';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import {
   RequisitionRouting,
@@ -62,6 +63,8 @@ export default function RequisitionDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [showAudit, setShowAudit] = useState(false);
   const [assignedRecruiterNames, setAssignedRecruiterNames] = useState<string[]>([]);
+  const [preferredCandidateName, setPreferredCandidateName] = useState<string | null>(null);
+  const [clearingPreferred, setClearingPreferred] = useState(false);
   const { hrManagers } = useHrManagers();
 
   const fetchRequisitionDetails = useCallback(async () => {
@@ -105,6 +108,22 @@ export default function RequisitionDetailPage() {
         );
       } catch {
         setAssignedRecruiterNames([]);
+      }
+
+      // Register #120: the requisition already carries preferredApplicationId/justification/
+      // markedBy/markedAt directly (GET /api/requisitions/{id} returns the real entity), but not
+      // the candidate's name — a separate, best-effort lookup, same reasoning as the recruiters
+      // call above, so an unavailable application doesn't take the whole page down with it.
+      if (data.preferredApplicationId) {
+        try {
+          const appResponse = await apiFetch(`/api/applications/${data.preferredApplicationId}`);
+          const app = appResponse.ok ? await appResponse.json() : null;
+          setPreferredCandidateName(app?.applicantName ?? null);
+        } catch {
+          setPreferredCandidateName(null);
+        }
+      } else {
+        setPreferredCandidateName(null);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
@@ -191,6 +210,23 @@ export default function RequisitionDetailPage() {
       toast('Requisition marked filled', 'success');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Failed to mark the requisition filled', 'error');
+    }
+  };
+
+  const handleClearPreferred = async () => {
+    if (!requisition) return;
+    try {
+      setClearingPreferred(true);
+      const response = await apiFetch(`/api/requisitions/${requisition.id}/candidate-comparison/preferred-candidate`, {
+        method: 'DELETE',
+      });
+      if (!response.ok) throw new Error('Failed to clear the preferred-candidate decision');
+      await fetchRequisitionDetails();
+      toast('Preferred-candidate decision cleared', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not clear the decision', 'error');
+    } finally {
+      setClearingPreferred(false);
     }
   };
 
@@ -331,6 +367,18 @@ export default function RequisitionDetailPage() {
           Compare Candidates
         </SecondaryAction>
       </DecisionBar>
+
+      {requisition.preferredApplicationId && (
+        <PreferredCandidateBanner
+          candidateName={preferredCandidateName ?? 'Candidate'}
+          justification={requisition.preferredCandidateJustification ?? null}
+          markedBy={requisition.preferredCandidateMarkedBy ?? null}
+          markedAt={requisition.preferredCandidateMarkedAt ?? null}
+          onClear={handleClearPreferred}
+          clearing={clearingPreferred}
+          compareHref={`/requisitions/${requisition.id}/compare`}
+        />
+      )}
 
       {routing && (
         <RoutingStrip
