@@ -4,6 +4,7 @@ import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.Interview;
 import com.arthmatic.shumelahire.entity.InterviewFeedback;
 import com.arthmatic.shumelahire.entity.InterviewQuestionCategory;
+import com.arthmatic.shumelahire.entity.InterviewQuestionScore;
 import com.arthmatic.shumelahire.entity.User;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewDataRepository;
@@ -251,16 +252,64 @@ public class ReportingService {
         return InterviewsReportPdfRenderer.render(rows, startDate, endDate);
     }
 
+    /** One panelist's score and optional write-up against one question, with the panelist's real
+     *  name already resolved — register #114. {@code InterviewQuestionScore} snapshots the
+     *  question text and category at scoring time (so a later question-bank edit never
+     *  retroactively changes what a past score was actually scored against); this just adds the
+     *  one thing it doesn't carry — a real name instead of a bare {@code panelistUserId}. */
+    public static final class QuestionScoreDetail {
+        public final String panelistName;
+        public final InterviewQuestionCategory category;
+        public final String questionText;
+        public final Integer score;
+        public final String note;
+
+        public QuestionScoreDetail(String panelistName, InterviewQuestionCategory category, String questionText,
+                                    Integer score, String note) {
+            this.panelistName = panelistName;
+            this.category = category;
+            this.questionText = questionText;
+            this.score = score;
+            this.note = note;
+        }
+    }
+
     /** The same report, scoped to one interview — register #104. Lets a Recruiter/HR Manager/Admin
      *  download a candidate's scores right from the Application page (where {@code
      *  InterviewSummaryPanel} already shows them on screen) instead of generating the bulk,
-     *  whole-date-range report from the Reports page and finding the one row that matters. */
+     *  whole-date-range report from the Reports page and finding the one row that matters.
+     *
+     *  <p>Register #114: also carries the real per-question write-ups, not just the per-category
+     *  averages {@link #buildInterviewReportRows} already resolves — doesn't belong in the bulk
+     *  report (one row per interview there; a panel of 2-3 scoring 13 questions each is 26-39+
+     *  variable-length rows, which does not fit a fixed-row-height table), but this document is
+     *  already scoped to one interview, so there's no shape conflict here. */
     public byte[] generateSingleInterviewReportPdf(String interviewId) throws IOException {
         Interview interview = interviewRepository.findById(interviewId)
                 .orElseThrow(() -> new IllegalArgumentException("Interview not found"));
         InterviewReportRow row = buildInterviewReportRows(List.of(interview)).get(0);
         String subtitle = row.applicantName + (row.jobTitle != null && !row.jobTitle.isBlank() ? " — " + row.jobTitle : "");
-        return InterviewsReportPdfRenderer.render(List.of(row), subtitle);
+
+        List<InterviewQuestionScore> rawScores = interviewScoringService.getScoresForInterview(interviewId);
+        Set<String> panelistIds = rawScores.stream()
+                .map(InterviewQuestionScore::getPanelistUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<String, String> panelistNamesById = new HashMap<>();
+        for (String panelistId : panelistIds) {
+            userRepository.findById(panelistId)
+                    .ifPresent(u -> panelistNamesById.put(panelistId, (u.getFirstName() + " " + u.getLastName()).trim()));
+        }
+        List<QuestionScoreDetail> questionScores = rawScores.stream()
+                .map(s -> new QuestionScoreDetail(
+                        panelistNamesById.getOrDefault(s.getPanelistUserId(), "Panelist"),
+                        s.getCategory(),
+                        s.getQuestionTextSnapshot(),
+                        s.getScore(),
+                        s.getNote()))
+                .toList();
+
+        return InterviewsReportPdfRenderer.renderSingleInterviewWithDetail(row, subtitle, questionScores);
     }
 
     public String generateApplicantsCSV() {
