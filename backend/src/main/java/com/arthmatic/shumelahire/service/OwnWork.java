@@ -5,7 +5,9 @@ import com.arthmatic.shumelahire.entity.Interview;
 import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.entity.Offer;
 import com.arthmatic.shumelahire.entity.Requisition;
+import com.arthmatic.shumelahire.entity.InterviewPanelMember;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
+import com.arthmatic.shumelahire.repository.InterviewPanelMemberDataRepository;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 import org.springframework.data.domain.Page;
@@ -40,12 +42,15 @@ public class OwnWork {
     private final JobPostingDataRepository jobPostings;
     private final RequisitionDataRepository requisitions;
     private final ApplicationDataRepository applications;
+    private final InterviewPanelMemberDataRepository panelMembers;
 
     public OwnWork(JobPostingDataRepository jobPostings, RequisitionDataRepository requisitions,
-                   ApplicationDataRepository applications) {
+                   ApplicationDataRepository applications,
+                   InterviewPanelMemberDataRepository panelMembers) {
         this.jobPostings = jobPostings;
         this.requisitions = requisitions;
         this.applications = applications;
+        this.panelMembers = panelMembers;
     }
 
     /** Requisitions they raised, or are assigned to as a recruiter or on the team. */
@@ -89,16 +94,32 @@ public class OwnWork {
     }
 
     public Predicate<Interview> interviewsOf(String userId) {
-        return interviewsOf(userId, applicationIdsOf(userId));
+        return interviewsOf(userId, applicationIdsOf(userId), panelInterviewIdsOf(userId));
+    }
+
+    /** The interviews this person holds a panel seat on (register #90). */
+    private Set<String> panelInterviewIdsOf(String userId) {
+        return panelMembers.findByUserId(userId).stream()
+                .map(InterviewPanelMember::getInterviewId)
+                .collect(Collectors.toSet());
     }
 
     public Predicate<Offer> offersOf(String userId) {
         return offersOf(userId, applicationIdsOf(userId));
     }
 
-    static Predicate<Interview> interviewsOf(String userId, Set<String> applicationIds) {
+    /**
+     * Theirs if they booked it, lead it, own the application, <em>or sit on the panel</em>.
+     *
+     * <p>Panel membership was missing, so "mine" dropped interviews a person was genuinely on
+     * whenever somebody else was named lead — which is the normal shape of a panel. Scoping an
+     * interviewer to their own work without this would have hidden their own interviews from them.
+     */
+    static Predicate<Interview> interviewsOf(String userId, Set<String> applicationIds,
+                                             Set<String> panelInterviewIds) {
         return interview -> userId.equals(interview.getCreatedBy())
                 || userId.equals(interview.getInterviewerId())
+                || (interview.getId() != null && panelInterviewIds.contains(interview.getId()))
                 || (interview.getApplicationId() != null && applicationIds.contains(interview.getApplicationId()));
     }
 

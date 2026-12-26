@@ -41,6 +41,10 @@ public class ActorResolver {
         return user(authentication).map(User::getId);
     }
 
+    private boolean isInterviewer(Authentication authentication) {
+        return user(authentication).map(User::getRole).filter(User.Role.INTERVIEWER::equals).isPresent();
+    }
+
     /** The acting user's own record, matched the same way as {@link #userId}. */
     public Optional<User> user(Authentication authentication) {
         if (authentication == null) {
@@ -64,7 +68,12 @@ public class ActorResolver {
      * showing them nothing, or everyone's under the wrong heading.
      */
     public String ownerFilter(boolean mine, Authentication authentication) {
-        if (!mine) {
+        // An interviewer is scoped to their own work whether they asked to be or not. The flag is a
+        // view preference for people who legitimately see everything; for this role it would be a
+        // way to read every interview in the tenant, including candidates and panels they have
+        // nothing to do with. Applied here rather than per-endpoint so the counts on a summary
+        // cannot disagree with the rows on the list beneath them.
+        if (!mine && !isInterviewer(authentication)) {
             return null;
         }
         return userId(authentication).orElseThrow(() ->

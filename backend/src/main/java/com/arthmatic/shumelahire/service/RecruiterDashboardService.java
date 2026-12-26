@@ -123,8 +123,10 @@ public class RecruiterDashboardService {
         List<Application> applications = byStatus.values().stream().flatMap(List::stream).toList();
         Set<String> applicationIds = applications.stream().map(Application::getId).collect(Collectors.toSet());
 
+        // Through the instance, not the static two-arg form: that one cannot see panel seats, and a
+        // recruiter sitting on a panel owns that interview the same as one they booked.
         List<Interview> interviews = interviewRepository.findAll().stream()
-                .filter(OwnWork.interviewsOf(userId, applicationIds))
+                .filter(ownWork.interviewsOf(userId))
                 .toList();
         List<Offer> offers = offerRepository.findAll().stream()
                 .filter(OwnWork.offersOf(userId, applicationIds))

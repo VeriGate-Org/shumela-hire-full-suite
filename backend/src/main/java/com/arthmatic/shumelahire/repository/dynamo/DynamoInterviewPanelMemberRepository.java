@@ -52,6 +52,16 @@ public class DynamoInterviewPanelMemberRepository
     }
 
     @Override
+    public List<InterviewPanelMember> findByUserId(String userId) {
+        // Filtered in memory over the whole table rather than behind a by-user GSI, matching
+        // findByInterviewIdAndUserId below: a panel is a handful of rows per interview, and a
+        // second index for one caller is not worth the write cost on every seat assigned.
+        return findAll().stream()
+                .filter(member -> userId.equals(member.getUserId()))
+                .toList();
+    }
+
+    @Override
     public Optional<InterviewPanelMember> findByInterviewIdAndUserId(String interviewId, String userId) {
         // Roster sizes per interview are small; filtering the FK-lookup result in memory avoids a
         // dedicated unique-constraint GSI for what is at most a handful of rows per interview.
