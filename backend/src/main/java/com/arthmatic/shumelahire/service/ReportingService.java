@@ -1,5 +1,6 @@
 package com.arthmatic.shumelahire.service;
 
+import com.arthmatic.shumelahire.entity.Applicant;
 import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.entity.Interview;
 import com.arthmatic.shumelahire.entity.InterviewFeedback;
@@ -163,6 +164,7 @@ public class ReportingService {
         for (String applicationId : applicationIds) {
             applicationRepository.findById(applicationId).ifPresent(app -> applicationsById.put(applicationId, app));
         }
+        Map<String, Applicant> fallbackApplicantsById = resolveFallbackApplicants(applicationsById.values());
 
         List<InterviewReportRow> rows = new ArrayList<>();
         for (Interview interview : interviews) {
@@ -185,7 +187,7 @@ public class ReportingService {
 
             rows.add(new InterviewReportRow(
                     interview.getId(),
-                    application != null ? application.resolveCandidateName() : "",
+                    resolveApplicantName(application, fallbackApplicantsById),
                     application != null ? application.getJobTitle() : "",
                     String.valueOf(interview.getInterviewType()),
                     String.valueOf(interview.getStatus()),
@@ -203,6 +205,46 @@ public class ReportingService {
             ));
         }
         return rows;
+    }
+
+    /**
+     * {@code Application.candidateName} is a denormalised convenience field, not guaranteed to be
+     * set on every application (confirmed on a real interview whose report showed a blank
+     * applicant and a literal "null" in the single-interview PDF's subtitle) — and
+     * {@code Application.applicant} is only ever loaded as an id-only stub by the repository, so
+     * {@code resolveCandidateName()} has nothing to fall back to either. Batches a real
+     * {@code Applicant} fetch for exactly the applications that need one, the same
+     * fetch-by-distinct-id discipline this method already uses for interviewers and applications.
+     */
+    private Map<String, Applicant> resolveFallbackApplicants(Collection<Application> applications) {
+        Set<String> applicantIdsNeedingFallback = applications.stream()
+                .filter(app -> {
+                    String name = app.resolveCandidateName();
+                    return (name == null || name.isBlank()) && app.getApplicant() != null && app.getApplicant().getId() != null;
+                })
+                .map(app -> app.getApplicant().getId())
+                .collect(Collectors.toSet());
+
+        Map<String, Applicant> result = new HashMap<>();
+        for (String applicantId : applicantIdsNeedingFallback) {
+            applicantRepository.findById(applicantId).ifPresent(a -> result.put(applicantId, a));
+        }
+        return result;
+    }
+
+    private static String resolveApplicantName(Application application, Map<String, Applicant> fallbackApplicantsById) {
+        if (application == null) return "";
+        String name = application.resolveCandidateName();
+        if (name != null && !name.isBlank()) return name;
+
+        if (application.getApplicant() != null && application.getApplicant().getId() != null) {
+            Applicant fallback = fallbackApplicantsById.get(application.getApplicant().getId());
+            if (fallback != null) {
+                String fullName = fallback.getFullName();
+                if (fullName != null && !fullName.isBlank()) return fullName;
+            }
+        }
+        return "";
     }
 
     public String generateInterviewsCSV(LocalDateTime startDate, LocalDateTime endDate) {
@@ -288,7 +330,11 @@ public class ReportingService {
         Interview interview = interviewRepository.findById(interviewId)
                 .orElseThrow(() -> new IllegalArgumentException("Interview not found"));
         InterviewReportRow row = buildInterviewReportRows(List.of(interview)).get(0);
-        String subtitle = row.applicantName + (row.jobTitle != null && !row.jobTitle.isBlank() ? " — " + row.jobTitle : "");
+        // row.applicantName can be blank (no candidateName on file and no resolvable Applicant
+        // either) — "Candidate", the same fallback NotificationService already uses for this
+        // exact gap, not a literal "null" from unguarded string concatenation.
+        String applicantLabel = row.applicantName != null && !row.applicantName.isBlank() ? row.applicantName : "Candidate";
+        String subtitle = applicantLabel + (row.jobTitle != null && !row.jobTitle.isBlank() ? " — " + row.jobTitle : "");
 
         List<InterviewQuestionScore> rawScores = interviewScoringService.getScoresForInterview(interviewId);
         Set<String> panelistIds = rawScores.stream()
@@ -654,6 +700,7 @@ public class ReportingService {
         for (String applicationId : applicationIds) {
             applicationRepository.findById(applicationId).ifPresent(app -> applicationsById.put(applicationId, app));
         }
+        Map<String, Applicant> fallbackApplicantsById = resolveFallbackApplicants(applicationsById.values());
 
         for (var interview : interviews) {
             Application application = interview.getApplicationId() != null
@@ -666,7 +713,7 @@ public class ReportingService {
                         values.add(interview.getId());
                         break;
                     case "applicant_name":
-                        values.add(application != null ? application.resolveCandidateName() : "");
+                        values.add(resolveApplicantName(application, fallbackApplicantsById));
                         break;
                     case "job_title":
                         values.add(application != null ? application.getJobTitle() : "");

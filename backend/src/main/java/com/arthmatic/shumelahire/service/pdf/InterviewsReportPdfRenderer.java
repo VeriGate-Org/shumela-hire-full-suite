@@ -411,7 +411,7 @@ public final class InterviewsReportPdfRenderer {
     private static void drawRow(PDPageContentStream cs, ReportBrandKit brand, InterviewReportRow row, float y) throws IOException {
         String scores = scoresLabel(row);
         String[] values = {
-                row.applicantName,
+                row.applicantName == null || row.applicantName.isBlank() ? "—" : row.applicantName,
                 row.jobTitle,
                 row.interviewType,
                 row.scheduledDate != null ? row.scheduledDate.format(DATE_FMT) : "",

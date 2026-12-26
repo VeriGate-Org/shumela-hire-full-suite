@@ -278,6 +278,81 @@ class ReportingServiceInterviewCsvTest {
         }
     }
 
+    @Test
+    @DisplayName("register #117: no candidateName on file falls back to a real Applicant fetch by id, not a blank name")
+    void singleInterviewPdfFallsBackToRealApplicantWhenCandidateNameMissing() throws Exception {
+        Applicant applicantStub = new Applicant();
+        applicantStub.setId("applicant-1"); // an unhydrated stub — just an id, same shape the real repository returns
+
+        Application application = new Application();
+        application.setApplicant(applicantStub);
+        application.setJobTitle("Product Manager");
+        // Deliberately no candidateName set — the real data gap found on a live interview whose
+        // report showed a blank applicant and a literal "null" in the subtitle.
+
+        Applicant realApplicant = new Applicant();
+        realApplicant.setId("applicant-1");
+        realApplicant.setName("Zinhle");
+        realApplicant.setSurname("Mthethwa");
+
+        when(applicationRepository.findById("app-interview-13")).thenReturn(Optional.of(application));
+        when(applicantRepository.findById("applicant-1")).thenReturn(Optional.of(realApplicant));
+
+        Interview interview = new Interview();
+        interview.setId("interview-13");
+        interview.setApplicationId("app-interview-13");
+        interview.setType(InterviewType.IN_PERSON);
+        interview.setStatus(InterviewStatus.COMPLETED);
+        interview.setScheduledAt(LocalDateTime.of(2026, 1, 1, 9, 0));
+
+        when(interviewRepository.findById("interview-13")).thenReturn(Optional.of(interview));
+        when(interviewFeedbackRepository.findByInterviewIdOrderBySubmittedAtDesc("interview-13")).thenReturn(List.of());
+        when(interviewScoringService.computeSectionAverages("interview-13")).thenReturn(Map.of());
+
+        byte[] pdf = service.generateSingleInterviewReportPdf("interview-13");
+
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            String text = new PDFTextStripper().getText(document);
+            assertThat(text).contains("Zinhle Mthethwa");
+            assertThat(text).doesNotContain("null");
+        }
+    }
+
+    @Test
+    @DisplayName("register #117: when neither a denormalised name nor a real Applicant resolves, the subtitle reads \"Candidate\", not a literal \"null\"")
+    void singleInterviewPdfSubtitleFallsBackToCandidateWhenNothingResolves() throws Exception {
+        Applicant applicantStub = new Applicant();
+        applicantStub.setId("applicant-missing");
+
+        Application application = new Application();
+        application.setApplicant(applicantStub);
+        application.setJobTitle("Product Manager");
+
+        when(applicationRepository.findById("app-interview-14")).thenReturn(Optional.of(application));
+        when(applicantRepository.findById("applicant-missing")).thenReturn(Optional.empty());
+
+        Interview interview = new Interview();
+        interview.setId("interview-14");
+        interview.setApplicationId("app-interview-14");
+        interview.setType(InterviewType.IN_PERSON);
+        interview.setStatus(InterviewStatus.COMPLETED);
+        interview.setScheduledAt(LocalDateTime.of(2026, 1, 1, 9, 0));
+
+        when(interviewRepository.findById("interview-14")).thenReturn(Optional.of(interview));
+        when(interviewFeedbackRepository.findByInterviewIdOrderBySubmittedAtDesc("interview-14")).thenReturn(List.of());
+        when(interviewScoringService.computeSectionAverages("interview-14")).thenReturn(Map.of());
+
+        byte[] pdf = service.generateSingleInterviewReportPdf("interview-14");
+
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            String text = new PDFTextStripper().getText(document);
+            // Register #118: "Candidate" is the field-list APPLICANT value here too, and the
+            // subtitle's fallback — both read the same resolveApplicantName/applicantLabel path.
+            assertThat(text).contains("Candidate — Product Manager");
+            assertThat(text).doesNotContain("null");
+        }
+    }
+
     private InterviewQuestionScore questionScore(String panelistId, InterviewQuestionCategory category,
                                                   String questionText, Integer score, String note) {
         InterviewQuestionScore s = new InterviewQuestionScore();
