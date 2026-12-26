@@ -85,6 +85,12 @@ export interface RequisitionData {
   filledAt?: string;
   /** When the day-30 time-to-hire warning last fired, if it has. */
   kpiWarningIssuedAt?: string;
+  /** The application marked preferred from the candidate comparison screen (register #115) —
+   *  null until that decision has been made, clearable back to null. */
+  preferredApplicationId?: string | null;
+  preferredCandidateJustification?: string | null;
+  preferredCandidateMarkedBy?: string | null;
+  preferredCandidateMarkedAt?: string | null;
 }
 
 export interface ApprovalHistoryEntry {

@@ -8,6 +8,7 @@ import IdentityBand from '@/components/record/IdentityBand';
 import ErrorState from '@/components/ErrorState';
 import { FormSkeleton } from '@/components/LoadingComponents';
 import Modal from '@/components/Modal';
+import PreferredCandidateBanner from '@/components/requisitions/PreferredCandidateBanner';
 import { useToast } from '@/components/Toast';
 import { apiFetch, refusalMessage } from '@/lib/api-fetch';
 import {
@@ -182,30 +183,14 @@ export default function CandidateComparisonClientPage() {
       )}
 
       {preferredCandidate && (
-        <div className="enterprise-card bg-success-bg border border-success text-success-on-tint text-sm px-4 py-3 mb-4 flex items-start justify-between gap-4">
-          <div>
-            <p className="font-semibold">
-              {preferredCandidate.candidateName ?? 'Candidate'} is marked as the preferred candidate
-            </p>
-            <p className="mt-1">{comparison.preferredCandidateJustification}</p>
-            {comparison.preferredCandidateMarkedBy && (
-              <p className="mt-1 opacity-80">
-                Marked by {comparison.preferredCandidateMarkedBy}
-                {comparison.preferredCandidateMarkedAt
-                  ? ` on ${new Date(comparison.preferredCandidateMarkedAt).toLocaleDateString()}`
-                  : ''}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={clearPreferred}
-            disabled={clearing}
-            className="text-sm font-medium underline shrink-0 disabled:opacity-50"
-          >
-            {clearing ? 'Clearing…' : 'Clear decision'}
-          </button>
-        </div>
+        <PreferredCandidateBanner
+          candidateName={preferredCandidate.candidateName ?? 'Candidate'}
+          justification={comparison.preferredCandidateJustification}
+          markedBy={comparison.preferredCandidateMarkedBy}
+          markedAt={comparison.preferredCandidateMarkedAt}
+          onClear={clearPreferred}
+          clearing={clearing}
+        />
       )}
 
       {comparison.candidates.length === 0 ? (
