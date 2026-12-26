@@ -168,6 +168,9 @@ public class SecurityConfig {
                 .requestMatchers(new AntPathRequestMatcher("/api/interviews/assigned/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "INTERVIEWER")
                 .requestMatchers(new AntPathRequestMatcher("/api/interviews/application/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "INTERVIEWER", "APPLICANT", "EMPLOYEE", "HR_ADMINISTRATOR")
                 .requestMatchers(new AntPathRequestMatcher("/api/interviews/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "INTERVIEWER", "HR_ADMINISTRATOR")
+                // Register #118. INTERVIEWER is admitted here because raising and withdrawing a
+                // request is theirs; the queue and accept/decline narrow it at the method level.
+                .requestMatchers(new AntPathRequestMatcher("/api/reschedule-requests/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "INTERVIEWER", "HR_ADMINISTRATOR")
 
                 // Application management endpoints
                 .requestMatchers(new AntPathRequestMatcher("/api/applications/manage/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "HR_ADMINISTRATOR")

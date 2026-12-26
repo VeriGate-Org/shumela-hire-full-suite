@@ -208,7 +208,14 @@ public class InterviewController {
     }
 
     // Reschedule interview
+    /**
+     * Moving a booked interview emails the candidate in IDC's name. An interviewer raises a
+     * reschedule request instead (register #118) rather than moving it themselves.
+     *
+     * <p>Everyone but INTERVIEWER; HR_ADMINISTRATOR keeps it, since scheduling is its job.
+     */
     @PostMapping("/{id}/reschedule")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<Interview> rescheduleInterview(@PathVariable String id,
                                                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime newScheduledAt,
                                                        @RequestParam String reason,
@@ -224,7 +231,14 @@ public class InterviewController {
     }
 
     // Cancel interview
+    /**
+     * Cancelling emails the candidate. Same reasoning as reschedule above: an interviewer who
+     * cannot move an interview but can cancel it outright is a halfway house.
+     *
+     * <p>Everyone but INTERVIEWER; HR_ADMINISTRATOR keeps it, since scheduling is its job.
+     */
     @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<Interview> cancelInterview(@PathVariable String id,
                                                    @RequestParam String reason,
                                                    @RequestParam String cancelledBy) {
@@ -239,7 +253,14 @@ public class InterviewController {
     }
 
     // Postpone interview
+    /**
+     * Postponing changes the booking the candidate was given. Grouped with reschedule and cancel
+     * rather than left behind as the one way an interviewer could still unbook an interview.
+     *
+     * <p>Everyone but INTERVIEWER; HR_ADMINISTRATOR keeps it, since scheduling is its job.
+     */
     @PostMapping("/{id}/postpone")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<Interview> postponeInterview(@PathVariable String id,
                                                       @RequestParam String reason,
                                                       @RequestParam String postponedBy) {

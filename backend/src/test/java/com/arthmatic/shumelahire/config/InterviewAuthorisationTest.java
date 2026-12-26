@@ -92,6 +92,38 @@ class InterviewAuthorisationTest {
     }
 
     @Test
+    @DisplayName("An interviewer cannot move, cancel or postpone an interview, but keeps editing it")
+    void interviewerCannotChangeTheBooking() throws IOException {
+        String source = read(CONTROLLER);
+
+        // Counting overrides proves somebody reviewed a rule; it does not prove the rule says what
+        // register #118 asked for. These three each email the candidate in IDC's name.
+        for (String method : List.of("rescheduleInterview", "cancelInterview", "postponeInterview")) {
+            String rule = ruleAbove(source, method);
+            assertFalse(rule.isEmpty(), method + " has no method-level rule, so it inherits one admitting INTERVIEWER");
+            assertFalse(rule.contains("'INTERVIEWER'"), method + " still admits INTERVIEWER: " + rule);
+            assertTrue(rule.contains("'HR_ADMINISTRATOR'"), method + " must keep HR_ADMINISTRATOR, which schedules");
+        }
+
+        // The counterweight: an interviewer keeps their own prep material. Removing this too would
+        // be a different decision from the one taken, and would show up here.
+        assertTrue(ruleAbove(source, "updateInterview").isEmpty(),
+                "updateInterview should still inherit the class rule, which admits INTERVIEWER");
+    }
+
+    /** The @PreAuthorize immediately above a method, or empty when it inherits the class rule. */
+    private String ruleAbove(String source, String methodName) {
+        int at = source.indexOf(" " + methodName + "(");
+        if (at < 0) return "";
+        String before = source.substring(0, at);
+        int block = before.lastIndexOf("\n    }\n");
+        String window = block < 0 ? before : before.substring(block);
+        int rule = window.lastIndexOf("@PreAuthorize(");
+        if (rule < 0) return "";
+        return window.substring(rule, window.indexOf(")\n", rule) + 1);
+    }
+
+    @Test
     @DisplayName("Only the known, reviewed method-level overrides exist, and neither opens the door to candidates")
     void onlyKnownEndpointsOverrideTheClassRule() throws IOException {
         String source = read(CONTROLLER);
@@ -114,8 +146,14 @@ class InterviewAuthorisationTest {
         // HR_ADMINISTRATOR: chasing asks the panel for an outstanding write-up, and an interviewer
         // is who gets asked, not who asks. It still refuses candidates, like every other override
         // here.
+        // Register #118 adds three: reschedule, cancel and postpone. Like requestFeedback they
+        // narrow by removing INTERVIEWER, and for a sharper reason — each one emails the candidate
+        // in IDC's name, so an interviewer moving or unbooking an interview is not an internal
+        // edit. updateInterview is deliberately NOT among them: title, agenda and instructions are
+        // the interviewer's own prep material. HR_ADMINISTRATOR keeps all three, as scheduling is
+        // its job, so HrAdministratorAuthorisationTest's set is unchanged.
         long methodLevel = source.lines().filter(l -> l.startsWith("    @PreAuthorize")).count();
-        assertEquals(12, methodLevel,
+        assertEquals(15, methodLevel,
                 "a new method-level @PreAuthorize silently drops the class-level restriction — "
                         + "review it the same way the existing ones were, then bump this count");
 

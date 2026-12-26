@@ -55,6 +55,12 @@ class HrAdministratorAuthorisationTest {
             // Register #90: build and maintain the panel's question sets. Scoring is not here.
             "InterviewQuestionBankController.createSet", "InterviewQuestionBankController.addQuestion",
             "InterviewQuestionBankController.removeQuestion", "InterviewQuestionBankController.importAiSuggestions",
+            // Register #118: raising and withdrawing a reschedule request. Redundant for this role
+            // in practice — it can reschedule directly — but the request is open to the
+            // coordinating roles on purpose, so a clash spotted by a coordinator lands in the same
+            // queue instead of being moved silently. Accepting and declining are NOT here: those
+            // carry their own narrower rule on RescheduleRequestController.
+            "RescheduleRequestController.request", "RescheduleRequestController.withdraw",
             "DocumentLibraryController.upload",
             // Checks and the consent they need.
             "BackgroundCheckController.initiateCheck", "BackgroundCheckController.cancelCheck",
