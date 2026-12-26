@@ -6,6 +6,7 @@ import com.arthmatic.shumelahire.entity.Interview;
 import com.arthmatic.shumelahire.entity.InterviewFeedback;
 import com.arthmatic.shumelahire.entity.InterviewQuestionCategory;
 import com.arthmatic.shumelahire.entity.InterviewQuestionScore;
+import com.arthmatic.shumelahire.entity.InterviewRecommendation;
 import com.arthmatic.shumelahire.entity.InterviewStatus;
 import com.arthmatic.shumelahire.entity.InterviewType;
 import com.arthmatic.shumelahire.entity.User;
@@ -230,14 +231,9 @@ class ReportingServiceInterviewCsvTest {
     @DisplayName("register #104: the single-interview PDF carries that interview's own real data, with a candidate-focused subtitle, not a date range")
     void singleInterviewPdfContainsRealData() throws Exception {
         Interview interview = interviewWithApplicant("interview-7", "Thandi");
-        interview.setInterviewerId("user-1");
-
-        User interviewer = new User();
-        interviewer.setFirstName("Nomvula");
-        interviewer.setLastName("Dlamini");
+        interview.setRecommendation(InterviewRecommendation.HIRE);
 
         when(interviewRepository.findById("interview-7")).thenReturn(Optional.of(interview));
-        when(userRepository.findById("user-1")).thenReturn(Optional.of(interviewer));
         when(interviewFeedbackRepository.findByInterviewIdOrderBySubmittedAtDesc("interview-7")).thenReturn(List.of());
         when(interviewScoringService.computeSectionAverages("interview-7")).thenReturn(Map.of());
 
@@ -247,8 +243,38 @@ class ReportingServiceInterviewCsvTest {
         try (PDDocument document = Loader.loadPDF(pdf)) {
             assertThat(document.getNumberOfPages()).isEqualTo(1);
             String text = new PDFTextStripper().getText(document);
-            assertThat(text).contains("Thandi Molefe", "Nomvula Dlamini", "Communications Speci");
+            // Register #118: a field list, not a fixed-width table row — the job title shows in
+            // full ("Communications Specialist"), not truncated to "Communications Speci".
+            assertThat(text).contains("Thandi Molefe", "Communications Specialist", "HIRE");
             assertThat(text).doesNotContain("Scheduled ");
+        }
+    }
+
+    @Test
+    @DisplayName("register #118: the summary is a field list without Interviewer or Scores — both already shown, per-panelist, in Per-Question Detail")
+    void singleInterviewPdfSummaryOmitsInterviewerAndScores() throws Exception {
+        Interview interview = interviewWithApplicant("interview-16", "Thandi");
+
+        User panelist = new User();
+        panelist.setFirstName("David");
+        panelist.setLastName("Chen");
+
+        when(interviewRepository.findById("interview-16")).thenReturn(Optional.of(interview));
+        when(userRepository.findById("panelist-1")).thenReturn(Optional.of(panelist));
+        when(interviewFeedbackRepository.findByInterviewIdOrderBySubmittedAtDesc("interview-16")).thenReturn(List.of());
+        when(interviewScoringService.computeSectionAverages("interview-16")).thenReturn(Map.of());
+        when(interviewScoringService.getScoresForInterview("interview-16")).thenReturn(List.of(
+                questionScore("panelist-1", InterviewQuestionCategory.TECHNICAL, "Explain a rate limiter", 4, null)
+        ));
+
+        byte[] pdf = service.generateSingleInterviewReportPdf("interview-16");
+
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            String text = new PDFTextStripper().getText(document);
+            assertThat(text).doesNotContain("INTERVIEWER", "SCORES");
+            // David Chen still appears — as the real panelist named in Per-Question Detail, not a
+            // summary-row "Interviewer" field.
+            assertThat(text).contains("David Chen", "Per-Question Detail");
         }
     }
 
