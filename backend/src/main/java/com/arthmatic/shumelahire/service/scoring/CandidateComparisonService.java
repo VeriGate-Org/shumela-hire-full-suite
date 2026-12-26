@@ -19,6 +19,7 @@ import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 import com.arthmatic.shumelahire.repository.ShortlistScoreDataRepository;
 import com.arthmatic.shumelahire.service.AuditLogService;
 import com.arthmatic.shumelahire.service.InterviewScoringService;
+import com.arthmatic.shumelahire.service.RequisitionTeamNotifier;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -73,6 +74,9 @@ public class CandidateComparisonService {
 
     @Autowired
     private AuditLogService auditLogService;
+
+    @Autowired
+    private RequisitionTeamNotifier requisitionTeamNotifier;
 
     @Transactional(readOnly = true)
     public CandidateComparisonResponse getComparison(String requisitionId) {
@@ -222,7 +226,7 @@ public class CandidateComparisonService {
         }
         Requisition requisition = requisitionRepository.findById(requisitionId)
                 .orElseThrow(() -> new IllegalArgumentException("Requisition not found: " + requisitionId));
-        applicationRepository.findById(applicationId)
+        Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("Application not found: " + applicationId));
 
         requisition.setPreferredApplicationId(applicationId);
@@ -233,6 +237,10 @@ public class CandidateComparisonService {
 
         auditLogService.saveLog(actorUserId, "REQUISITION_PREFERRED_CANDIDATE_MARKED", ENTITY_TYPE, requisitionId,
                 String.format("Marked application %s as the preferred candidate: %s", applicationId, justification));
+
+        String candidateName = application.resolveCandidateName();
+        requisitionTeamNotifier.preferredCandidateMarked(saved,
+                candidateName != null && !candidateName.isBlank() ? candidateName : "Candidate");
         return saved;
     }
 

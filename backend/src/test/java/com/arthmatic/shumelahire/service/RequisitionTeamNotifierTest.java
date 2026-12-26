@@ -127,6 +127,43 @@ class RequisitionTeamNotifierTest {
     }
 
     @Test
+    @DisplayName("Marking preferred tells the team's HR Administrator and the requisition's own HR approver directly")
+    void preferredCandidateMarked() {
+        user("hr-manager-approver", User.Role.HR_MANAGER);
+        requisition.setHrApproverId("hr-manager-approver");
+
+        notifier.preferredCandidateMarked(requisition, "Zinhle Mthethwa");
+
+        verify(notifications).sendInternalNotification(eq("hr-admin"), contains("Preferred candidate marked"),
+                contains("Zinhle Mthethwa"), eq(NotificationType.PREFERRED_CANDIDATE_MARKED), any(),
+                eq("/requisitions/req-1/compare"), any());
+        // The HR approver is told directly even though HR_MANAGER is not the team's HR_ADMINISTRATOR filter.
+        verify(notifications).sendInternalNotification(eq("hr-manager-approver"), contains("Preferred candidate marked"),
+                contains("Zinhle Mthethwa"), eq(NotificationType.PREFERRED_CANDIDATE_MARKED), any(),
+                eq("/requisitions/req-1/compare"), any());
+        verifyNoMoreInteractions(notifications);
+    }
+
+    @Test
+    @DisplayName("Marking preferred with no HR approver set only tells the team")
+    void preferredCandidateMarkedNoHrApprover() {
+        notifier.preferredCandidateMarked(requisition, "Zinhle Mthethwa");
+
+        verify(notifications).sendInternalNotification(eq("hr-admin"), any(), any(),
+                eq(NotificationType.PREFERRED_CANDIDATE_MARKED), any(), any(), any());
+        verifyNoMoreInteractions(notifications);
+    }
+
+    @Test
+    @DisplayName("Marking preferred never breaks the decision, even if notifying fails")
+    void preferredCandidateMarkedNeverBreaks() {
+        requisition.setHrApproverId("hr-manager-approver");
+        when(userRepository.findById("hr-manager-approver")).thenThrow(new RuntimeException("table unavailable"));
+
+        assertDoesNotThrow(() -> notifier.preferredCandidateMarked(requisition, "Zinhle Mthethwa"));
+    }
+
+    @Test
     @DisplayName("No team, no requisition, or a failed lookup never breaks the move")
     void neverBreaksTheMove() {
         requisition.setTeamMemberIds(null);

@@ -42,6 +42,7 @@ public enum NotificationType {
     // Requisition notifications
     REQUISITION_ESCALATED("Requisition Escalated", "Requisition escalated after waiting too long on executive approval", "🚨", "REQUISITION", "bg-red-100 text-red-800"),
     REQUISITION_KPI_WARNING("Time-to-Hire Warning", "Requisition is approaching its time-to-hire target", "⏳", "REQUISITION", "bg-yellow-100 text-yellow-800"),
+    PREFERRED_CANDIDATE_MARKED("Preferred Candidate Marked", "A candidate has been marked preferred and is ready for sign-off", "⭐", "REQUISITION", "bg-blue-100 text-blue-800"),
 
     // Pipeline notifications
     PIPELINE_STAGE_CHANGED("Stage Changed", "Application stage has changed", "🔄", "PIPELINE", "bg-purple-100 text-purple-800"),
@@ -137,7 +138,8 @@ public enum NotificationType {
 
     public boolean requiresAction() {
         return this == APPROVAL_REQUIRED || this == INTERVIEW_FEEDBACK_REQUESTED ||
-               this == TASK_ASSIGNED || this == OFFER_NEGOTIATION || this == CONSENT_FORM_SENT;
+               this == TASK_ASSIGNED || this == OFFER_NEGOTIATION || this == CONSENT_FORM_SENT ||
+               this == PREFERRED_CANDIDATE_MARKED;
     }
 
     public static NotificationType[] getByCategory(String category) {
