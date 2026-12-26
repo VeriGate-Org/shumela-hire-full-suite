@@ -184,7 +184,8 @@ public class PsychometricAssessmentService {
         return saved;
     }
 
-    public PsychometricAssessment complete(String id, MultipartFile file, String recommendation, String actorUserId) {
+    public PsychometricAssessment complete(String id, MultipartFile file, String recommendation, Integer score,
+                                            String actorUserId) {
         PsychometricAssessment assessment = assessmentRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Psychometric assessment not found: " + id));
 
@@ -197,6 +198,9 @@ public class PsychometricAssessmentService {
         if (recommendation == null || recommendation.isBlank()) {
             throw new IllegalArgumentException("A recommendation is required to complete the assessment");
         }
+        if (score != null && (score < 1 || score > 5)) {
+            throw new IllegalArgumentException("Score must be between 1 and 5");
+        }
 
         String key;
         try {
@@ -208,6 +212,7 @@ public class PsychometricAssessmentService {
         assessment.setReportDocumentKey(key);
         assessment.setReportDocumentFilename(file.getOriginalFilename());
         assessment.setRecommendation(recommendation);
+        assessment.setScore(score);
         assessment.setStatus(PsychometricAssessmentStatus.COMPLETED);
         assessment.setCompletedAt(LocalDateTime.now());
         assessment.setCompletedBy(actorUserId);

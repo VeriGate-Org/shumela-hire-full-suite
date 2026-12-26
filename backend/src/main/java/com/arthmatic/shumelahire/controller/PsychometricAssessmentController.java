@@ -58,9 +58,10 @@ public class PsychometricAssessmentController {
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
     public PsychometricAssessment complete(Authentication authentication, @PathVariable String id,
                                             @RequestParam("file") MultipartFile file,
-                                            @RequestParam("recommendation") String recommendation) {
+                                            @RequestParam("recommendation") String recommendation,
+                                            @RequestParam(value = "score", required = false) Integer score) {
         String actorId = actorResolver.actingUserId(authentication);
-        return assessmentService.complete(id, file, recommendation, actorId);
+        return assessmentService.complete(id, file, recommendation, score, actorId);
     }
 
     @PatchMapping("/{id}/cancel")

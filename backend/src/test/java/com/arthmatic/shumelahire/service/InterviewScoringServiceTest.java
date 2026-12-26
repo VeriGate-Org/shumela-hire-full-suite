@@ -5,7 +5,9 @@ import com.arthmatic.shumelahire.entity.InterviewQuestion;
 import com.arthmatic.shumelahire.entity.InterviewQuestionCategory;
 import com.arthmatic.shumelahire.entity.InterviewQuestionScore;
 import com.arthmatic.shumelahire.entity.InterviewQuestionSet;
+import com.arthmatic.shumelahire.repository.InterviewDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewQuestionScoreDataRepository;
+import com.arthmatic.shumelahire.service.InterviewScoringService.OverallInterviewScore;
 import com.arthmatic.shumelahire.service.InterviewScoringService.QuestionScoreInput;
 import com.arthmatic.shumelahire.service.InterviewScoringService.SectionAverage;
 
@@ -36,6 +38,7 @@ class InterviewScoringServiceTest {
     @Mock private InterviewQuestionScoreDataRepository scoreRepository;
     @Mock private InterviewQuestionBankService questionBankService;
     @Mock private InterviewService interviewService;
+    @Mock private InterviewDataRepository interviewRepository;
 
     @InjectMocks
     private InterviewScoringService service;
@@ -151,5 +154,40 @@ class InterviewScoringServiceTest {
         s.setCategory(category);
         s.setScore(score);
         return s;
+    }
+
+    @Test
+    @DisplayName("overall interview score pools scores across every round and panelist for the application")
+    void overallInterviewScoreAveragesAcrossRounds() {
+        Interview round1 = new Interview();
+        round1.setId("interview-1");
+        Interview round2 = new Interview();
+        round2.setId("interview-2");
+        when(interviewRepository.findByApplicationId("app-1")).thenReturn(List.of(round1, round2));
+        when(scoreRepository.findByInterviewId("interview-1"))
+                .thenReturn(List.of(scoreOf(InterviewQuestionCategory.TECHNICAL, 4)));
+        when(scoreRepository.findByInterviewId("interview-2"))
+                .thenReturn(List.of(scoreOf(InterviewQuestionCategory.BEHAVIOURAL, 2)));
+
+        OverallInterviewScore result = service.computeOverallInterviewScore("app-1");
+
+        assertThat(result.average()).isEqualTo(3.0);
+        assertThat(result.scoredCount()).isEqualTo(2);
+        assertThat(result.interviewCount()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("overall interview score is null, not a fabricated zero, when nothing has been scored")
+    void overallInterviewScoreNullWhenUnscored() {
+        Interview round1 = new Interview();
+        round1.setId("interview-1");
+        when(interviewRepository.findByApplicationId("app-1")).thenReturn(List.of(round1));
+        when(scoreRepository.findByInterviewId("interview-1")).thenReturn(List.of());
+
+        OverallInterviewScore result = service.computeOverallInterviewScore("app-1");
+
+        assertThat(result.average()).isNull();
+        assertThat(result.scoredCount()).isEqualTo(0);
+        assertThat(result.interviewCount()).isEqualTo(1);
     }
 }

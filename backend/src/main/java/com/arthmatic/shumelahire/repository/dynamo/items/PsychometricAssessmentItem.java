@@ -31,6 +31,7 @@ public class PsychometricAssessmentItem {
     private String reportDocumentKey;
     private String reportDocumentFilename;
     private String recommendation;
+    private Integer score;
     private String requestedBy;
     private String completedBy;
     private String createdAt;
@@ -85,6 +86,9 @@ public class PsychometricAssessmentItem {
 
     public String getRecommendation() { return recommendation; }
     public void setRecommendation(String recommendation) { this.recommendation = recommendation; }
+
+    public Integer getScore() { return score; }
+    public void setScore(Integer score) { this.score = score; }
 
     public String getRequestedBy() { return requestedBy; }
     public void setRequestedBy(String requestedBy) { this.requestedBy = requestedBy; }

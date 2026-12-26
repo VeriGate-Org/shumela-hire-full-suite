@@ -213,7 +213,7 @@ class PsychometricAssessmentServiceTest {
         when(assessmentRepository.findById("assess-1")).thenReturn(Optional.of(assessment));
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.complete("assess-1", null, "Strong fit", "hr-1"));
+                () -> service.complete("assess-1", null, "Strong fit", null, "hr-1"));
     }
 
     @Test
@@ -224,7 +224,7 @@ class PsychometricAssessmentServiceTest {
         MockMultipartFile file = new MockMultipartFile("file", "report.pdf", "application/pdf", new byte[]{1, 2, 3});
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.complete("assess-1", file, "  ", "hr-1"));
+                () -> service.complete("assess-1", file, "  ", null, "hr-1"));
         verifyNoInteractions(storageService);
     }
 
@@ -236,7 +236,7 @@ class PsychometricAssessmentServiceTest {
         MockMultipartFile file = new MockMultipartFile("file", "report.pdf", "application/pdf", new byte[]{1, 2, 3});
         when(storageService.store(eq(file), anyString())).thenReturn("psychometric-reports/app-1/report.pdf");
 
-        PsychometricAssessment result = service.complete("assess-1", file, "Strong fit for the role", "hr-1");
+        PsychometricAssessment result = service.complete("assess-1", file, "Strong fit for the role", null, "hr-1");
 
         assertEquals(PsychometricAssessmentStatus.COMPLETED, result.getStatus());
         assertEquals("Strong fit for the role", result.getRecommendation());
@@ -244,6 +244,32 @@ class PsychometricAssessmentServiceTest {
         assertEquals("report.pdf", result.getReportDocumentFilename());
         assertEquals("hr-1", result.getCompletedBy());
         assertNotNull(result.getCompletedAt());
+        assertNull(result.getScore());
+    }
+
+    @Test
+    @DisplayName("completing with a score records it")
+    void completeRecordsScore() throws Exception {
+        PsychometricAssessment assessment = assessmentFor("assess-1", "app-1", "consent-1");
+        when(assessmentRepository.findById("assess-1")).thenReturn(Optional.of(assessment));
+        MockMultipartFile file = new MockMultipartFile("file", "report.pdf", "application/pdf", new byte[]{1, 2, 3});
+        when(storageService.store(eq(file), anyString())).thenReturn("psychometric-reports/app-1/report.pdf");
+
+        PsychometricAssessment result = service.complete("assess-1", file, "Strong fit for the role", 4, "hr-1");
+
+        assertEquals(4, result.getScore());
+    }
+
+    @Test
+    @DisplayName("completing refuses a score outside 1-5")
+    void completeRefusesOutOfRangeScore() throws Exception {
+        PsychometricAssessment assessment = assessmentFor("assess-1", "app-1", "consent-1");
+        when(assessmentRepository.findById("assess-1")).thenReturn(Optional.of(assessment));
+        MockMultipartFile file = new MockMultipartFile("file", "report.pdf", "application/pdf", new byte[]{1, 2, 3});
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.complete("assess-1", file, "Strong fit", 6, "hr-1"));
+        verifyNoInteractions(storageService);
     }
 
     @Test
@@ -255,7 +281,7 @@ class PsychometricAssessmentServiceTest {
         MockMultipartFile file = new MockMultipartFile("file", "report.pdf", "application/pdf", new byte[]{1});
 
         assertThrows(IllegalStateException.class,
-                () -> service.complete("assess-1", file, "Strong fit", "hr-1"));
+                () -> service.complete("assess-1", file, "Strong fit", null, "hr-1"));
     }
 
     @Test

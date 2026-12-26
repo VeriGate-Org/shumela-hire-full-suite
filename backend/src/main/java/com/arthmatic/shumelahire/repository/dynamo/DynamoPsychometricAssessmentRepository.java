@@ -88,6 +88,7 @@ public class DynamoPsychometricAssessmentRepository
         entity.setReportDocumentKey(item.getReportDocumentKey());
         entity.setReportDocumentFilename(item.getReportDocumentFilename());
         entity.setRecommendation(item.getRecommendation());
+        entity.setScore(item.getScore());
         entity.setRequestedBy(item.getRequestedBy());
         entity.setCompletedBy(item.getCompletedBy());
         if (item.getCreatedAt() != null) {
@@ -129,6 +130,7 @@ public class DynamoPsychometricAssessmentRepository
         item.setReportDocumentKey(entity.getReportDocumentKey());
         item.setReportDocumentFilename(entity.getReportDocumentFilename());
         item.setRecommendation(entity.getRecommendation());
+        item.setScore(entity.getScore());
         item.setRequestedBy(entity.getRequestedBy());
         item.setCompletedBy(entity.getCompletedBy());
         item.setCreatedAt(createdAtStr);

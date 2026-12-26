@@ -5,6 +5,7 @@ import com.arthmatic.shumelahire.entity.InterviewQuestion;
 import com.arthmatic.shumelahire.entity.InterviewQuestionCategory;
 import com.arthmatic.shumelahire.entity.InterviewQuestionScore;
 import com.arthmatic.shumelahire.entity.InterviewQuestionSet;
+import com.arthmatic.shumelahire.repository.InterviewDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewQuestionScoreDataRepository;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,8 +35,15 @@ public class InterviewScoringService {
     @Autowired
     private InterviewService interviewService;
 
+    @Autowired
+    private InterviewDataRepository interviewRepository;
+
     /** One question's score from one panelist, as submitted from the score-capture form. */
     public record QuestionScoreInput(String questionId, Integer score, String note) {}
+
+    /** The averaged 0-5 Interview-category input to {@code CandidateComparisonService}'s
+     *  weighted Overall Score, plus an honest count of what it was averaged across. */
+    public record OverallInterviewScore(Double average, int scoredCount, int interviewCount) {}
 
     /** A category's average across every score recorded for it so far — across all panelists,
      *  not per-panelist — with an honest count rather than a fabricated completeness percentage
@@ -107,5 +115,27 @@ public class InterviewScoringService {
                     "averaged across " + inCategory.size() + " score(s)"));
         }
         return result;
+    }
+
+    /**
+     * One Interview-category number for {@code CandidateComparisonService}, across every round
+     * and every panelist for this application — register-#90's per-question scores averaged
+     * together, not {@code Interview.recommendation}'s last-write-wins single field. A candidate
+     * interviewed twice (e.g. a panel round and a line-manager round) gets one pooled average
+     * across both, not a pick of either.
+     */
+    public OverallInterviewScore computeOverallInterviewScore(String applicationId) {
+        List<Interview> interviews = interviewRepository.findByApplicationId(applicationId);
+        List<InterviewQuestionScore> allScores = interviews.stream()
+                .flatMap(interview -> getScoresForInterview(interview.getId()).stream())
+                .filter(s -> s.getScore() != null)
+                .toList();
+
+        if (allScores.isEmpty()) {
+            return new OverallInterviewScore(null, 0, interviews.size());
+        }
+
+        double average = allScores.stream().mapToInt(InterviewQuestionScore::getScore).average().orElse(0);
+        return new OverallInterviewScore(average, allScores.size(), interviews.size());
     }
 }

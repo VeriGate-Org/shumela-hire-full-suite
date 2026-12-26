@@ -12,9 +12,13 @@ import java.time.LocalDateTime;
  * alone its outcome. This is linked to, not a duplicate of, that consent step: scheduling
  * refuses until the linked consent is signed.
  * <p>
- * Deliberately no score or pass/fail threshold — no psychometric provider or instrument has been
- * named for this engagement, and reports are read as prose in practice, not benchmarked against
- * a cutoff. A report file plus a short free-text recommendation is the whole result.
+ * No pass/fail threshold — no psychometric provider or instrument has been named for this
+ * engagement, and reports are read as prose in practice, not benchmarked against a cutoff. A
+ * report file plus a short free-text recommendation is the core result; {@link #score} is an
+ * optional 1-5 manual rating, filed alongside the recommendation for requisitions that need a
+ * numeric Assessments input into {@code CandidateComparisonService}'s weighted Overall Score —
+ * the same manual, read-the-report-and-rate convention the real IDC "TA Integrated Matrix"
+ * template uses, not an automated benchmark.
  */
 public class PsychometricAssessment extends TenantAwareEntity {
 
@@ -38,6 +42,10 @@ public class PsychometricAssessment extends TenantAwareEntity {
     private String reportDocumentFilename;
 
     private String recommendation;
+
+    /** Optional 1-5 manual rating, set when the report is filed. Null for assessments completed
+     *  before this field existed, and for any assessment still in progress. */
+    private Integer score;
 
     @NotNull(message = "Requester is required")
     private String requestedBy;
@@ -82,6 +90,9 @@ public class PsychometricAssessment extends TenantAwareEntity {
 
     public String getRecommendation() { return recommendation; }
     public void setRecommendation(String recommendation) { this.recommendation = recommendation; }
+
+    public Integer getScore() { return score; }
+    public void setScore(Integer score) { this.score = score; }
 
     public String getRequestedBy() { return requestedBy; }
     public void setRequestedBy(String requestedBy) { this.requestedBy = requestedBy; }
