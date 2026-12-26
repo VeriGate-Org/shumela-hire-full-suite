@@ -657,9 +657,15 @@ public class InterviewController {
         return ResponseEntity.ok(InterviewRecommendation.values());
     }
 
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, String>> handleException(Exception e) {
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Map.of("error", e.getMessage()));
-    }
+    // No controller-local catch-all here on purpose.
+    //
+    // There was one — @ExceptionHandler(Exception.class) answering 500 Map.of("error",
+    // e.getMessage()) — and a controller-local handler beats @ControllerAdvice. So every
+    // AccessDeniedException on this controller came back as 500 "Access Denied" instead of 403,
+    // defeating the handler GlobalExceptionHandler added for exactly that symptom, and flattening
+    // every business rule and genuine fault into the same indistinguishable 500. It would also
+    // NPE on any exception with a null message, since Map.of rejects null values.
+    //
+    // GlobalExceptionHandler maps each case: AccessDenied -> 403, IllegalArgument/IllegalState ->
+    // 400, everything else -> 500 with a body that does not leak the exception message.
 }
