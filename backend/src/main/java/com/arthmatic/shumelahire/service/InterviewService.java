@@ -146,6 +146,8 @@ public class InterviewService {
         // above) — reschedule/cancel/completion all notify the candidate, but nothing told them
         // about the original booking at all.
         notificationService.notifyInterviewScheduled(savedInterview);
+        notificationService.notifyPanelOfBookingChange(savedInterview, expectedPanelistUserIds(savedInterview),
+                "Interview booked", "you are on the panel", NotificationType.INTERVIEW_SCHEDULED);
 
         return savedInterview;
     }
@@ -273,6 +275,8 @@ public class InterviewService {
         );
 
         notificationService.notifyInterviewRescheduled(savedInterview);
+        notificationService.notifyPanelOfBookingChange(savedInterview, expectedPanelistUserIds(savedInterview),
+                "Interview moved", "the time has changed", NotificationType.INTERVIEW_RESCHEDULED);
 
         return savedInterview;
     }
@@ -299,6 +303,9 @@ public class InterviewService {
         );
 
         notificationService.notifyInterviewCancelled(savedInterview);
+        notificationService.notifyPanelOfBookingChange(savedInterview, expectedPanelistUserIds(savedInterview),
+                "Interview cancelled", "it has been cancelled, do not attend",
+                NotificationType.INTERVIEW_CANCELLED);
 
         return savedInterview;
     }
@@ -321,6 +328,12 @@ public class InterviewService {
             "Interview", savedInterview.getId(),
             String.format("Interview postponed. Reason: %s", reason)
         );
+
+        // Postponing told nobody — not the candidate, not the panel. Both now hear about it.
+        notificationService.notifyInterviewPostponed(savedInterview, reason);
+        notificationService.notifyPanelOfBookingChange(savedInterview, expectedPanelistUserIds(savedInterview),
+                "Interview postponed", "it has been postponed, a new date will follow",
+                NotificationType.INTERVIEW_POSTPONED);
 
         return savedInterview;
     }

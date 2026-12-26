@@ -47,6 +47,7 @@ class InterviewServiceSchedulingTest {
     @Mock private AuditLogService auditLogService;
     @Mock private NotificationService notificationService;
     @Mock private ApplicationLifecycleGuard applicationLifecycleGuard;
+    @Mock private InterviewPanelService interviewPanelService;
 
     @InjectMocks
     private InterviewService service;

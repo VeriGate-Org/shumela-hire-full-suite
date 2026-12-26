@@ -176,10 +176,29 @@ public class Interview extends TenantAwareEntity {
     }
 
     // Business methods
+    /**
+     * Can this interview be given a new time?
+     *
+     * <p>Postponing exists to take an interview off the calendar when the replacement date is not
+     * known yet, and rescheduling is how it comes back. This required {@code SCHEDULED}, so it
+     * never did: {@code InterviewStatus.canBeRescheduled()} has always said
+     * {@code SCHEDULED || POSTPONED}, and the two disagreed. Postponing was a dead end, and the
+     * calendar's Reschedule button — which reads this flag — stayed hidden on exactly the
+     * interviews that needed it.
+     *
+     * <p>The two-hours-notice rule is deliberately not applied to a postponed interview. It exists
+     * to stop someone moving an interview that is about to start; a postponed one is not about to
+     * start, and its {@code scheduledAt} is a stale date left over from before it was pulled,
+     * usually in the past. Applying the rule there would block every postponed interview forever.
+     */
     @JsonProperty("canBeRescheduled")
     public boolean canBeRescheduled() {
-        return status == InterviewStatus.SCHEDULED &&
-               scheduledAt.isAfter(LocalDateTime.now().plusHours(2));
+        if (status == InterviewStatus.POSTPONED) {
+            return true;
+        }
+        return status == InterviewStatus.SCHEDULED
+               && scheduledAt != null
+               && scheduledAt.isAfter(LocalDateTime.now().plusHours(2));
     }
 
     @JsonProperty("canBeCancelled")

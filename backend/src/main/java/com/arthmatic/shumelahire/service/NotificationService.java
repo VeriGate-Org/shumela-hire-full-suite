@@ -244,6 +244,51 @@ public class NotificationService {
             NotificationType.INTERVIEW_COMPLETED, NotificationPriority.MEDIUM);
     }
 
+    /**
+     * Tell the panel their booking changed.
+     *
+     * <p>Every interview notification wrote to the candidate and nobody else — so a panel whose
+     * interview was moved, cancelled or postponed found out by turning up, or not turning up. The
+     * candidate is told as a courtesy; the panel has to act on it.
+     *
+     * <p>In-app rather than email, matching how the panel is contacted elsewhere
+     * ({@code notifyInterviewFeedbackRequested}). Nothing here reaches the candidate — that is
+     * each caller's own, separate notification.
+     */
+    @Async
+    public void notifyPanelOfBookingChange(Interview interview, Set<String> panelistUserIds,
+                                           String subject, String detail, NotificationType type) {
+        if (panelistUserIds == null || panelistUserIds.isEmpty()) {
+            return;
+        }
+        Application app = interview.getApplication();
+        String message = String.format("%s — %s with %s.%s",
+                interview.getTitle() == null ? "An interview" : interview.getTitle(),
+                detail,
+                candidateNameOf(app),
+                interview.getScheduledAt() == null ? "" : " Now: " + interview.getScheduledAt() + ".");
+        for (String panelist : panelistUserIds) {
+            sendInternalNotification(panelist, subject, message, type, NotificationPriority.HIGH);
+        }
+    }
+
+    /**
+     * Postponing told nobody at all — not the candidate, not the panel. The candidate half is here;
+     * the panel half goes through {@link #notifyPanelOfBookingChange}.
+     */
+    @Async
+    public void notifyInterviewPostponed(Interview interview, String reason) {
+        Application app = interview.getApplication();
+        String subject = "Interview Postponed";
+        String message = String.format(
+            "Dear %s,\n\nYour interview for the position '%s' has been postponed.\n\n" +
+            "Reason: %s\n\nWe will be in touch with a new date.\n\nBest regards,\nHR Team",
+            candidateNameOf(app), app == null ? "the position" : app.getJobTitle(),
+            reason == null || reason.isBlank() ? "Not stated" : reason);
+        sendNotificationDirect(app.getApplicant().getId(), subject, message,
+            NotificationType.INTERVIEW_POSTPONED, NotificationPriority.HIGH);
+    }
+
     @Async
     public void notifyInterviewFeedbackRequested(Interview interview, Set<String> panelistUserIds) {
         Application app = interview.getApplication();
