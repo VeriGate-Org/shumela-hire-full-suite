@@ -109,9 +109,13 @@ class InterviewAuthorisationTest {
         // excluded for the same reason as the five above. assignQuestionSet mirrors that same
         // scheduling-adjacent role set. submitQuestionScores adds HIRING_MANAGER and INTERVIEWER —
         // the people who actually sit on the panel and score the candidate — and excludes
-        // HR_ADMINISTRATOR for the same reason as the rest of this group.
+        // HR_ADMINISTRATOR for the same reason as the rest of this group. requestFeedback is the
+        // twelfth, and the only one so far that narrows by removing INTERVIEWER rather than
+        // HR_ADMINISTRATOR: chasing asks the panel for an outstanding write-up, and an interviewer
+        // is who gets asked, not who asks. It still refuses candidates, like every other override
+        // here.
         long methodLevel = source.lines().filter(l -> l.startsWith("    @PreAuthorize")).count();
-        assertEquals(11, methodLevel,
+        assertEquals(12, methodLevel,
                 "a new method-level @PreAuthorize silently drops the class-level restriction — "
                         + "review it the same way the existing ones were, then bump this count");
 

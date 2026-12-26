@@ -243,22 +243,22 @@ export default function InterviewScoreCapture({ interview, onSuccess, onCancel }
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <div className="bg-card rounded-card border border-border shadow-md">
-        <div className="px-6 py-4 border-b border-border">
-          <h2 className="text-2xl font-bold text-foreground">Submit Your Scores</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            <strong className="text-foreground">Interview:</strong> {interview.title} ·{' '}
-            <strong className="text-foreground">Question set:</strong> {questionSet.title}
-          </p>
-        </div>
+    // The form spans both columns so the rail's Submit still submits it. Questions keep a readable
+    // measure on the left instead of stretching to the viewport; the rail uses the width that was
+    // previously empty for the things worth seeing while scoring a long set.
+    <form onSubmit={handleSubmit} className="max-w-[1600px] mx-auto">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_21rem] gap-6 items-start">
+        <div className="bg-card rounded-card border border-border shadow-md min-w-0">
+          <div className="px-6 py-4 border-b border-border">
+            <h2 className="text-2xl font-bold text-foreground">Submit Your Scores</h2>
+          </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-8">
-          {error && (
-            <div className="p-4 bg-destructive/10 border border-destructive/30 text-destructive rounded-control">
-              {error}
-            </div>
-          )}
+          <div className="p-6 space-y-8">
+            {error && (
+              <div className="p-4 bg-destructive/10 border border-destructive/30 text-destructive rounded-control">
+                {error}
+              </div>
+            )}
 
           <AttachedGuideLink documentId={interview.interviewGuideDocumentId} />
 
@@ -277,13 +277,7 @@ export default function InterviewScoreCapture({ interview, onSuccess, onCancel }
 
           {(Object.keys(questionsBySection) as InterviewQuestionCategory[]).map((category) => (
             <div key={category}>
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-lg font-medium text-foreground">{SECTION_LABELS[category]}</h3>
-                <span className="text-sm text-muted-foreground">
-                  {liveAverage(category) ? `Average: ${liveAverage(category)}/5` : 'Not yet scored'}
-                  {sectionAverages[category] && ` · Panel: ${sectionAverages[category]!.average.toFixed(1)}/5 (${sectionAverages[category]!.confidenceNote})`}
-                </span>
-              </div>
+              <h3 className="text-lg font-medium text-foreground mb-3">{SECTION_LABELS[category]}</h3>
               <div className="space-y-4">
                 {(questionsBySection[category] || []).map((question) => (
                   <div key={question.id} className="p-4 rounded-control bg-muted/50">
@@ -324,25 +318,6 @@ export default function InterviewScoreCapture({ interview, onSuccess, onCancel }
               </div>
             </div>
           ))}
-
-          <fieldset>
-            <legend className="block text-sm font-medium text-foreground mb-1">Recommendation *</legend>
-            <div className="space-y-2">
-              {RECOMMENDATIONS.map((rec) => (
-                <label key={rec.value} className="flex items-center">
-                  <input
-                    type="radio"
-                    name="recommendation"
-                    value={rec.value}
-                    checked={recommendation === rec.value}
-                    onChange={(e) => setRecommendation(e.target.value)}
-                    className="mr-3"
-                  />
-                  <span className={`font-medium ${rec.color}`}>{rec.label}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
 
           <div>
             <label className="block text-sm font-medium text-foreground mb-1">Overall Impression</label>
@@ -385,12 +360,71 @@ export default function InterviewScoreCapture({ interview, onSuccess, onCancel }
             <p className="text-sm text-muted-foreground mt-1">These notes are internal and not shared with the candidate.</p>
           </div>
 
-          <div className="flex justify-end space-x-4 pt-6 border-t border-border">
-            {onCancel && (
-              <button type="button" onClick={onCancel} className="px-6 py-2 border border-border text-foreground rounded-control hover:bg-accent">
-                Cancel
-              </button>
+          </div>
+        </div>
+
+        <aside className="lg:sticky lg:top-4 space-y-4 min-w-0">
+          <div className="bg-card rounded-card border border-border shadow-md p-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">Interview</p>
+            <p className="text-sm font-medium text-foreground mt-0.5">{interview.title}</p>
+            <p className="text-sm text-muted-foreground mt-2">
+              {interview.application?.applicant
+                ? `${interview.application.applicant.name} ${interview.application.applicant.surname}`
+                : 'Candidate'}
+            </p>
+            {interview.application?.jobPosting?.title && (
+              <p className="text-xs text-muted-foreground">{interview.application.jobPosting.title}</p>
             )}
+            <p className="text-xs text-muted-foreground mt-2 pt-2 border-t border-border">
+              {questionSet.title}
+            </p>
+          </div>
+
+          <div className="bg-card rounded-card border border-border shadow-md p-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.05em] text-muted-foreground mb-2">
+              Section averages
+            </p>
+            <div className="space-y-2">
+              {(Object.keys(questionsBySection) as InterviewQuestionCategory[]).map((category) => (
+                <div key={category} className="text-sm">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-foreground">{SECTION_LABELS[category]}</span>
+                    <span className="font-semibold tabular-nums text-foreground">
+                      {liveAverage(category) ? `${liveAverage(category)}/5` : '—'}
+                    </span>
+                  </div>
+                  {sectionAverages[category] && (
+                    <p className="text-xs text-muted-foreground">
+                      Panel {sectionAverages[category]!.average.toFixed(1)}/5 · {sectionAverages[category]!.confidenceNote}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <fieldset className="bg-card rounded-card border border-border shadow-md p-4">
+            <legend className="text-[10px] font-semibold uppercase tracking-[0.05em] text-muted-foreground px-1">
+              Recommendation *
+            </legend>
+            <div className="space-y-2 mt-1">
+              {RECOMMENDATIONS.map((rec) => (
+                <label key={rec.value} className="flex items-center text-sm">
+                  <input
+                    type="radio"
+                    name="recommendation"
+                    value={rec.value}
+                    checked={recommendation === rec.value}
+                    onChange={(e) => setRecommendation(e.target.value)}
+                    className="mr-2.5"
+                  />
+                  <span className={`font-medium ${rec.color}`}>{rec.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <div className="flex flex-col gap-2">
             <button
               type="submit"
               disabled={submitting}
@@ -398,9 +432,14 @@ export default function InterviewScoreCapture({ interview, onSuccess, onCancel }
             >
               {submitting ? 'Submitting…' : 'Submit Scores & Feedback'}
             </button>
+            {onCancel && (
+              <button type="button" onClick={onCancel} className="px-6 py-2 border border-border text-foreground rounded-control hover:bg-accent">
+                Cancel
+              </button>
+            )}
           </div>
-        </form>
+        </aside>
       </div>
-    </div>
+    </form>
   );
 }

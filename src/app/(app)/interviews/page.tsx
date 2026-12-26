@@ -114,7 +114,7 @@ interface ChaseRow {
 export default function InterviewsPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const own = useOwnWork();
   const { ready, mine } = own;
   // Only the newest request may fill the page: a slower answer to a filter since changed is dropped.
@@ -128,6 +128,9 @@ export default function InterviewsPage() {
   const [chasing, setChasing] = useState(false);
   const [chaseConfirmOpen, setChaseConfirmOpen] = useState(false);
   const [chaseSelectedIds, setChaseSelectedIds] = useState<Set<string>>(new Set());
+  // What this person owes, as distinct from what the panel collectively owes. /api/interviews/assigned
+  // is already scoped to the caller and carries feedbackOwed per row, so no new endpoint is needed.
+  const [myOwedCount, setMyOwedCount] = useState<number | null>(null);
   const [chaseRows, setChaseRows] = useState<ChaseRow[]>([]);
   const [chaseRowsLoading, setChaseRowsLoading] = useState(false);
   const [interviews, setInterviews] = useState<Interview[]>([]);
@@ -215,6 +218,26 @@ export default function InterviewsPage() {
    * button that only looks like one. `ids` is whatever the confirm step was left with, which may
    * be fewer than every outstanding write-up if some were unchecked there.
    */
+  const canChase = hasPermission('chase_interview_feedback');
+
+  // Only fetched for the people who cannot chase — an interviewer needs to see their own backlog,
+  // and everyone else already has the panel-wide figure in the banner above.
+  const loadMyOwed = useCallback(async () => {
+    if (canChase) return;
+    try {
+      const response = await apiFetch('/api/interviews/assigned');
+      if (!response.ok) return;
+      const rows = (await response.json()) as { feedbackOwed?: boolean }[];
+      setMyOwedCount(Array.isArray(rows) ? rows.filter((r) => r.feedbackOwed).length : null);
+    } catch {
+      // Left null: the banner simply does not appear rather than claiming a zero backlog.
+    }
+  }, [canChase]);
+
+  useEffect(() => {
+    void loadMyOwed();
+  }, [loadMyOwed]);
+
   const chaseWriteUps = useCallback(async (ids: string[]) => {
     if (ids.length === 0) return;
     setChasing(true);
@@ -441,7 +464,7 @@ export default function InterviewsPage() {
 
         {view !== 'feedback' && <OwnWorkFilter own={own} shows="interviews" />}
 
-        {summary && summary.awaitingWriteUp > 0 && (
+        {canChase && summary && summary.awaitingWriteUp > 0 && (
           <DecisionBar
             ask={`${summary.awaitingWriteUp} ${
               summary.awaitingWriteUp === 1 ? 'interview is' : 'interviews are'
@@ -456,6 +479,20 @@ export default function InterviewsPage() {
           >
             <PrimaryAction onClick={openChaseConfirm} disabled={chasing}>
               {chasing ? 'Chasing…' : 'Chase write-ups'}
+            </PrimaryAction>
+          </DecisionBar>
+        )}
+
+        {/* The same backlog from the other side. An interviewer cannot chase — they are who gets
+            chased — so the panel-wide "nobody has written them up" framing is not theirs to act
+            on. This names what they personally owe and sends them to it. */}
+        {!canChase && myOwedCount !== null && myOwedCount > 0 && (
+          <DecisionBar
+            ask={`You have ${myOwedCount} interview write-${myOwedCount === 1 ? 'up' : 'ups'} outstanding.`}
+            why="Each one is holding a candidate at the interview stage until it is filed."
+          >
+            <PrimaryAction onClick={() => router.push('/dashboard')}>
+              Go to my interviews
             </PrimaryAction>
           </DecisionBar>
         )}

@@ -560,8 +560,16 @@ public class InterviewController {
         }
     }
 
-    // Request feedback
+    /**
+     * Chase the panel for an outstanding write-up.
+     *
+     * <p>Everyone but INTERVIEWER. Chasing is a coordination action: it asks the panel to file
+     * what they owe, and an interviewer is the person being asked, not the one doing the asking.
+     * The class rule admitted them, so the Chase write-ups banner appeared on an interviewer's own
+     * screen offering to chase them for their own write-ups.
+     */
     @PostMapping("/{id}/request-feedback")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<Void> requestFeedback(@PathVariable String id) {
         try {
             interviewService.requestFeedback(id);

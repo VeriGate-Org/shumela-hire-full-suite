@@ -10,7 +10,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'view_approvals',
     'view_dashboard', 'manage_jobs', 'view_applications', 'view_applicants',
     'manage_pipeline', 'view_interviews', 'submit_interview_feedback', 'manage_interview_panel',
-    'manage_offers', 'view_internal_jobs',
+    'chase_interview_feedback', 'manage_offers', 'view_internal_jobs',
     'manage_applications', 'manage_workflow', 'view_salary_data',
     'view_analytics', 'view_recruiter_analytics', 'view_reports',
     'manage_permissions', 'view_audit_logs', 'manage_departments',
@@ -39,7 +39,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'view_approvals',
     'view_dashboard', 'manage_jobs', 'view_applications', 'view_applicants',
     'manage_pipeline', 'view_interviews', 'submit_interview_feedback', 'manage_interview_panel',
-    'manage_offers', 'view_internal_jobs',
+    'chase_interview_feedback', 'manage_offers', 'view_internal_jobs',
     'manage_applications', 'manage_workflow', 'view_salary_data',
     'view_analytics', 'view_recruiter_analytics', 'view_reports',
     'view_training', 'manage_training', 'view_requisitions', 'manage_requisitions',
@@ -73,7 +73,8 @@ export const rolePermissions: Record<UserRole, string[]> = {
   HIRING_MANAGER: [
     'view_approvals',
     'view_dashboard', 'manage_jobs', 'view_applications',
-    'manage_pipeline', 'view_interviews', 'submit_interview_feedback', 'manage_offers', 'view_internal_jobs',
+    'manage_pipeline', 'view_interviews', 'submit_interview_feedback', 'chase_interview_feedback',
+    'manage_offers', 'view_internal_jobs',
     'view_analytics', 'view_requisitions', 'manage_requisitions',
     // Reports: a hiring manager runs and reads recruitment reports on their own
     // vacancies. Granted alongside ReportingController, which class-level
@@ -94,6 +95,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'view_approvals',
     'view_dashboard', 'manage_jobs', 'view_applications', 'view_applicants',
     'manage_pipeline', 'view_interviews', 'submit_interview_feedback', 'manage_interview_panel',
+    'chase_interview_feedback',
     // InterviewQuestionBankController's write endpoints (createSet/addQuestion/removeQuestion/
     // importAiSuggestions) already admit RECRUITER — the frontend permission had drifted narrower
     // than the backend, redirecting a Recruiter away from the one screen meant for managing the
@@ -116,7 +118,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'view_approvals',
     'view_dashboard', 'manage_jobs', 'view_requisitions', 'view_internal_jobs',
     'view_applications', 'view_applicants',
-    'view_interviews', 'interview_questions:manage', 'interview_guides:manage',
+    'view_interviews', 'chase_interview_feedback', 'interview_questions:manage', 'interview_guides:manage',
     'manage_offers', 'manage_onboarding',
   ],
   INTERVIEWER: [
@@ -223,6 +225,7 @@ export const PERMISSION_CATALOGUE: PermissionDefinition[] = [
   { id: 'custom_fields:manage', name: 'Manage custom fields', description: 'Define custom fields on records', category: 'admin', level: 'admin' },
   { id: 'reference_check_questions:manage', name: 'Manage reference check questions', description: 'Edit the question set asked of every referee', category: 'admin', level: 'admin' },
   { id: 'interview_questions:manage', name: 'Manage interview questions', description: 'Create and edit interview question sets', category: 'admin', level: 'admin' },
+  { id: 'chase_interview_feedback', name: 'Chase interview write-ups', description: 'Ask a panel for an outstanding interview write-up', category: 'interviews', level: 'write' },
   { id: 'interview_guides:manage', name: 'Manage interview guides', description: 'Upload and retire the reusable interview guide library', category: 'admin', level: 'admin' },
   { id: 'platform_admin', name: 'Platform administration', description: 'Cross-tenant platform administration', category: 'admin', level: 'admin' },
   { id: 'manage_features', name: 'Manage features', description: 'Enable and disable product features', category: 'admin', level: 'admin' },

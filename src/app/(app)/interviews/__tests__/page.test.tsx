@@ -20,8 +20,13 @@ jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
+// Mutable so a test can take the chase permission away and assert the banner disappears.
+let mockPermissions = ['chase_interview_feedback'];
 jest.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'u1', role: 'ADMIN' } }),
+  useAuth: () => ({
+    user: { id: 'u1', role: 'ADMIN' },
+    hasPermission: (p: string) => mockPermissions.includes(p),
+  }),
 }));
 
 const mockToast = jest.fn();
@@ -101,10 +106,23 @@ beforeEach(() => {
   mockApiFetch.mockReset();
   mockPush.mockReset();
   mockToast.mockReset();
+  mockPermissions = ['chase_interview_feedback'];
   stubLoad();
 });
 
 describe('interviews page — write-up banner', () => {
+  it('does not offer chasing to someone who cannot chase', async () => {
+    // An interviewer is who gets chased, not who chases: the panel-wide "nobody has written them
+    // up" framing is not theirs to act on, and requestFeedback refuses them anyway.
+    mockPermissions = [];
+
+    render(<InterviewsPage />);
+
+    await screen.findByRole('button', { name: /schedule interview/i });
+    expect(screen.queryByText(/finished and nobody has written/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /chase write-ups/i })).not.toBeInTheDocument();
+  });
+
   it('offers Schedule Interview once, not twice, when write-ups are outstanding', async () => {
     render(<InterviewsPage />);
 
