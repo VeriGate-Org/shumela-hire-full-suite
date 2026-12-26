@@ -171,6 +171,21 @@ public class Requisition extends TenantAwareEntity {
     /** Set once the day-30 KPI warning has fired, so the sweep that sets it never fires twice. */
     private LocalDateTime kpiWarningIssuedAt;
 
+    /**
+     * The application a Hiring Manager/HR has marked preferred after reviewing
+     * {@code CandidateComparisonService}'s side-by-side comparison — the one piece of decision
+     * state ShumelaHire never had before. Settable only through that dedicated action, alongside a
+     * required {@link #preferredCandidateJustification}; does not itself advance any pipeline
+     * stage. Null until the decision is made, and clearable back to null if reconsidered.
+     */
+    private String preferredApplicationId;
+
+    private String preferredCandidateJustification;
+
+    private String preferredCandidateMarkedBy;
+
+    private LocalDateTime preferredCandidateMarkedAt;
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     private LocalDateTime updatedAt = LocalDateTime.now();
@@ -294,6 +309,18 @@ public class Requisition extends TenantAwareEntity {
 
     public LocalDateTime getKpiWarningIssuedAt() { return kpiWarningIssuedAt; }
     public void setKpiWarningIssuedAt(LocalDateTime kpiWarningIssuedAt) { this.kpiWarningIssuedAt = kpiWarningIssuedAt; }
+
+    public String getPreferredApplicationId() { return preferredApplicationId; }
+    public void setPreferredApplicationId(String preferredApplicationId) { this.preferredApplicationId = preferredApplicationId; }
+
+    public String getPreferredCandidateJustification() { return preferredCandidateJustification; }
+    public void setPreferredCandidateJustification(String preferredCandidateJustification) { this.preferredCandidateJustification = preferredCandidateJustification; }
+
+    public String getPreferredCandidateMarkedBy() { return preferredCandidateMarkedBy; }
+    public void setPreferredCandidateMarkedBy(String preferredCandidateMarkedBy) { this.preferredCandidateMarkedBy = preferredCandidateMarkedBy; }
+
+    public LocalDateTime getPreferredCandidateMarkedAt() { return preferredCandidateMarkedAt; }
+    public void setPreferredCandidateMarkedAt(LocalDateTime preferredCandidateMarkedAt) { this.preferredCandidateMarkedAt = preferredCandidateMarkedAt; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

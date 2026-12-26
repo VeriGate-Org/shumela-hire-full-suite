@@ -327,6 +327,9 @@ export default function RequisitionDetailPage() {
         {canMarkFilled && (
           <SecondaryAction onClick={handleMarkFilled}>Mark Filled</SecondaryAction>
         )}
+        <SecondaryAction onClick={() => router.push(`/requisitions/${requisition.id}/compare`)}>
+          Compare Candidates
+        </SecondaryAction>
       </DecisionBar>
 
       {routing && (

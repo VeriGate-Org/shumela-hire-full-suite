@@ -180,6 +180,28 @@ function handler(event) {
         return request;
     }
 
+    // /requisitions/<id>/compare — a second dynamic page nested under [id]
+    // (register #115's candidate comparison), pre-rendered at the same
+    // single-placeholder convention: /requisitions/_/compare.html. Checked
+    // before the generic [id] fallback below, which would otherwise rewrite
+    // this straight to the detail-page shell instead — not a 403, but the
+    // wrong page served with no error at all. No regex: CloudFront Functions'
+    // runtime doesn't support it, so this is plain string slicing like every
+    // other rewrite in this file.
+    var afterRequisitions = uri.indexOf('/requisitions/') === 0 ? uri.slice('/requisitions/'.length) : null;
+    if (afterRequisitions !== null) {
+        var idSlash = afterRequisitions.indexOf('/');
+        if (idSlash !== -1) {
+            var afterId = afterRequisitions.slice(idSlash + 1);
+            if (afterId.indexOf('.') !== -1) afterId = afterId.slice(0, afterId.indexOf('.'));
+            if (afterId.endsWith('/')) afterId = afterId.slice(0, -1);
+            if (afterId === 'compare') {
+                request.uri = '/requisitions/_/compare.html';
+                return request;
+            }
+        }
+    }
+
     // Everything else under /requisitions/* is the [id] detail page — only
     // one placeholder (""_"") was ever pre-rendered, so always serve it.
     var isPage = uri.indexOf('.') === -1 || uri.slice(-5) === '.html';

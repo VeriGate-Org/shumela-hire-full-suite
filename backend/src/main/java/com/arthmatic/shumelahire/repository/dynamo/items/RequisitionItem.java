@@ -71,6 +71,10 @@ public class RequisitionItem {
     private String approvedAt;
     private String filledAt;
     private String kpiWarningIssuedAt;
+    private String preferredApplicationId;
+    private String preferredCandidateJustification;
+    private String preferredCandidateMarkedBy;
+    private String preferredCandidateMarkedAt;
     private String createdAt;
     private String updatedAt;
     /** Approval chain history, serialised as JSON. Null on records predating delegation routing. */
@@ -228,6 +232,18 @@ public class RequisitionItem {
 
     public String getKpiWarningIssuedAt() { return kpiWarningIssuedAt; }
     public void setKpiWarningIssuedAt(String kpiWarningIssuedAt) { this.kpiWarningIssuedAt = kpiWarningIssuedAt; }
+
+    public String getPreferredApplicationId() { return preferredApplicationId; }
+    public void setPreferredApplicationId(String preferredApplicationId) { this.preferredApplicationId = preferredApplicationId; }
+
+    public String getPreferredCandidateJustification() { return preferredCandidateJustification; }
+    public void setPreferredCandidateJustification(String preferredCandidateJustification) { this.preferredCandidateJustification = preferredCandidateJustification; }
+
+    public String getPreferredCandidateMarkedBy() { return preferredCandidateMarkedBy; }
+    public void setPreferredCandidateMarkedBy(String preferredCandidateMarkedBy) { this.preferredCandidateMarkedBy = preferredCandidateMarkedBy; }
+
+    public String getPreferredCandidateMarkedAt() { return preferredCandidateMarkedAt; }
+    public void setPreferredCandidateMarkedAt(String preferredCandidateMarkedAt) { this.preferredCandidateMarkedAt = preferredCandidateMarkedAt; }
 
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }

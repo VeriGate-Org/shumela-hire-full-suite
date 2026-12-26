@@ -289,6 +289,12 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         if (item.getKpiWarningIssuedAt() != null) {
             entity.setKpiWarningIssuedAt(TimestampUtils.parseTimestamp(item.getKpiWarningIssuedAt()));
         }
+        entity.setPreferredApplicationId(item.getPreferredApplicationId());
+        entity.setPreferredCandidateJustification(item.getPreferredCandidateJustification());
+        entity.setPreferredCandidateMarkedBy(item.getPreferredCandidateMarkedBy());
+        if (item.getPreferredCandidateMarkedAt() != null) {
+            entity.setPreferredCandidateMarkedAt(TimestampUtils.parseTimestamp(item.getPreferredCandidateMarkedAt()));
+        }
         if (item.getCreatedAt() != null) {
             entity.setCreatedAt(TimestampUtils.parseTimestamp(item.getCreatedAt()));
         }
@@ -397,6 +403,12 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         }
         if (entity.getKpiWarningIssuedAt() != null) {
             item.setKpiWarningIssuedAt(entity.getKpiWarningIssuedAt().format(ISO_FMT));
+        }
+        item.setPreferredApplicationId(entity.getPreferredApplicationId());
+        item.setPreferredCandidateJustification(entity.getPreferredCandidateJustification());
+        item.setPreferredCandidateMarkedBy(entity.getPreferredCandidateMarkedBy());
+        if (entity.getPreferredCandidateMarkedAt() != null) {
+            item.setPreferredCandidateMarkedAt(entity.getPreferredCandidateMarkedAt().format(ISO_FMT));
         }
         if (entity.getCreatedAt() != null) {
             item.setCreatedAt(entity.getCreatedAt().format(ISO_FMT));
