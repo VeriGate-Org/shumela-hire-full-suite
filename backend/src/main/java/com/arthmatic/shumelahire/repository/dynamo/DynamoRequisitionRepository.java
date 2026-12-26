@@ -5,6 +5,9 @@ import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.entity.Requisition.RequisitionStatus;
 import com.arthmatic.shumelahire.entity.RequisitionApproval;
 import com.arthmatic.shumelahire.entity.RequisitionCompetency;
+import com.arthmatic.shumelahire.entity.SignOffHistoryEntry;
+import com.arthmatic.shumelahire.entity.SignOffStage;
+import com.arthmatic.shumelahire.entity.SignOffStatus;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 import com.arthmatic.shumelahire.repository.dynamo.items.RequisitionItem;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -295,6 +298,21 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         if (item.getPreferredCandidateMarkedAt() != null) {
             entity.setPreferredCandidateMarkedAt(TimestampUtils.parseTimestamp(item.getPreferredCandidateMarkedAt()));
         }
+        if (item.getSignOffStatus() != null) {
+            entity.setSignOffStatus(SignOffStatus.valueOf(item.getSignOffStatus()));
+        }
+        if (item.getSignOffStage() != null) {
+            entity.setSignOffStage(SignOffStage.valueOf(item.getSignOffStage()));
+        }
+        if (item.getSignOffHistoryJson() != null) {
+            try {
+                entity.setSignOffHistory(MAPPER.readValue(item.getSignOffHistoryJson(),
+                        new TypeReference<List<SignOffHistoryEntry>>() {}));
+            } catch (JsonProcessingException e) {
+                // A malformed history must not make the requisition unreadable.
+                entity.setSignOffHistory(new java.util.ArrayList<>());
+            }
+        }
         if (item.getCreatedAt() != null) {
             entity.setCreatedAt(TimestampUtils.parseTimestamp(item.getCreatedAt()));
         }
@@ -409,6 +427,15 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         item.setPreferredCandidateMarkedBy(entity.getPreferredCandidateMarkedBy());
         if (entity.getPreferredCandidateMarkedAt() != null) {
             item.setPreferredCandidateMarkedAt(entity.getPreferredCandidateMarkedAt().format(ISO_FMT));
+        }
+        item.setSignOffStatus(entity.getSignOffStatus() != null ? entity.getSignOffStatus().name() : null);
+        item.setSignOffStage(entity.getSignOffStage() != null ? entity.getSignOffStage().name() : null);
+        if (entity.getSignOffHistory() != null && !entity.getSignOffHistory().isEmpty()) {
+            try {
+                item.setSignOffHistoryJson(MAPPER.writeValueAsString(entity.getSignOffHistory()));
+            } catch (JsonProcessingException e) {
+                item.setSignOffHistoryJson(null);
+            }
         }
         if (entity.getCreatedAt() != null) {
             item.setCreatedAt(entity.getCreatedAt().format(ISO_FMT));

@@ -75,6 +75,10 @@ public class RequisitionItem {
     private String preferredCandidateJustification;
     private String preferredCandidateMarkedBy;
     private String preferredCandidateMarkedAt;
+    private String signOffStatus;
+    private String signOffStage;
+    /** Sign-off chain history, serialised as JSON — register #122. */
+    private String signOffHistoryJson;
     private String createdAt;
     private String updatedAt;
     /** Approval chain history, serialised as JSON. Null on records predating delegation routing. */
@@ -244,6 +248,16 @@ public class RequisitionItem {
 
     public String getPreferredCandidateMarkedAt() { return preferredCandidateMarkedAt; }
     public void setPreferredCandidateMarkedAt(String preferredCandidateMarkedAt) { this.preferredCandidateMarkedAt = preferredCandidateMarkedAt; }
+
+    public String getSignOffStatus() { return signOffStatus; }
+    public void setSignOffStatus(String signOffStatus) { this.signOffStatus = signOffStatus; }
+
+    public String getSignOffStage() { return signOffStage; }
+    public void setSignOffStage(String signOffStage) { this.signOffStage = signOffStage; }
+
+    @DynamoDbAttribute("signOffHistoryJson")
+    public String getSignOffHistoryJson() { return signOffHistoryJson; }
+    public void setSignOffHistoryJson(String signOffHistoryJson) { this.signOffHistoryJson = signOffHistoryJson; }
 
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }

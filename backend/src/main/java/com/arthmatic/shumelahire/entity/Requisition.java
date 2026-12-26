@@ -186,6 +186,20 @@ public class Requisition extends TenantAwareEntity {
 
     private LocalDateTime preferredCandidateMarkedAt;
 
+    /**
+     * The formal multi-party sign-off chain on the preferred candidate — register #122, mirroring
+     * the real IDC appointment memo's RECOMMENDED BY / SUPPORTED BY / APPROVED BY block. A
+     * separate, deliberately-later governance step on top of {@link #preferredApplicationId}:
+     * marking a candidate preferred does not start this chain, someone with authority to do so
+     * must explicitly start it (see {@code PreferredCandidateSignOffService}).
+     */
+    private SignOffStatus signOffStatus = SignOffStatus.NOT_STARTED;
+
+    /** Which stage is currently pending; null when not started or finished. */
+    private SignOffStage signOffStage;
+
+    private List<SignOffHistoryEntry> signOffHistory = new ArrayList<>();
+
     private LocalDateTime createdAt = LocalDateTime.now();
 
     private LocalDateTime updatedAt = LocalDateTime.now();
@@ -321,6 +335,25 @@ public class Requisition extends TenantAwareEntity {
 
     public LocalDateTime getPreferredCandidateMarkedAt() { return preferredCandidateMarkedAt; }
     public void setPreferredCandidateMarkedAt(LocalDateTime preferredCandidateMarkedAt) { this.preferredCandidateMarkedAt = preferredCandidateMarkedAt; }
+
+    public SignOffStatus getSignOffStatus() { return signOffStatus; }
+    public void setSignOffStatus(SignOffStatus signOffStatus) { this.signOffStatus = signOffStatus; }
+
+    public SignOffStage getSignOffStage() { return signOffStage; }
+    public void setSignOffStage(SignOffStage signOffStage) { this.signOffStage = signOffStage; }
+
+    public List<SignOffHistoryEntry> getSignOffHistory() { return signOffHistory; }
+    public void setSignOffHistory(List<SignOffHistoryEntry> signOffHistory) {
+        this.signOffHistory = signOffHistory != null ? signOffHistory : new ArrayList<>();
+    }
+
+    /** Append a step to the sign-off history, tolerating a null list on legacy records. */
+    public void recordSignOff(SignOffHistoryEntry entry) {
+        if (this.signOffHistory == null) {
+            this.signOffHistory = new ArrayList<>();
+        }
+        this.signOffHistory.add(entry);
+    }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
