@@ -1,6 +1,5 @@
 package com.arthmatic.shumelahire.entity;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotNull;
@@ -148,8 +147,14 @@ public class Interview extends TenantAwareEntity {
      * hydrated for a response. Not persisted: it's a point-in-time view of the panel, not a stored
      * fact about the interview. Empty until hydration runs, which {@link #requiresFeedback()}
      * treats as "no known panel" rather than "panel of zero" — see there.
+     *
+     * <p>Serialized. It was {@code @JsonIgnore} while only {@code requiresFeedback()} read it, and
+     * the Chase write-ups confirmation later built its "Chasing: …" line on this field — getting
+     * {@code undefined} every time, so every interview claimed "No panelist found" however full its
+     * panel was. Exposing it carries nothing new: these are user ids the same payload already
+     * publishes as {@code interviewerId}, and the screen resolves them against
+     * {@code /api/auth/interviewers} anyway.
      */
-    @JsonIgnore
     private List<String> expectedPanelistUserIds = new ArrayList<>();
 
     // Constructors

@@ -107,6 +107,8 @@ interface ChaseRow {
   detail?: string;
   chasingNames: string[];
   alreadyFiledNames: string[];
+  /** Size of the expected panel, so "nobody left to chase" reads differently from "no panel". */
+  panelSize: number;
 }
 
 export default function InterviewsPage() {
@@ -268,7 +270,7 @@ export default function InterviewsPage() {
       const rows: ChaseRow[] = ids.map((id, index) => {
         const interview = interviewResults[index] as Interview | null;
         if (!interview) {
-          return { id, label: `Interview ${id}`, chasingNames: [], alreadyFiledNames: [] };
+          return { id, label: `Interview ${id}`, chasingNames: [], alreadyFiledNames: [], panelSize: 0 };
         }
         const name = (
           `${interview.application?.applicant?.name ?? ''} ${interview.application?.applicant?.surname ?? ''}`.trim()
@@ -288,6 +290,7 @@ export default function InterviewsPage() {
           detail: [interview.application?.jobPosting?.title, interview.title].filter(Boolean).join(' · '),
           chasingNames,
           alreadyFiledNames,
+          panelSize: (interview.expectedPanelistUserIds ?? []).length,
         };
       });
       setChaseRows(rows);
@@ -806,7 +809,9 @@ export default function InterviewsPage() {
                   <span className="block text-xs text-foreground mt-1">
                     {row.chasingNames.length > 0
                       ? `Chasing: ${row.chasingNames.join(', ')}`
-                      : 'No panelist found for this interview'}
+                      : row.panelSize > 0
+                        ? 'Everyone on this panel has already filed'
+                        : 'No panelist found for this interview'}
                   </span>
                   {row.alreadyFiledNames.length > 0 && (
                     <span className="block text-xs text-accent-teal">
