@@ -251,7 +251,11 @@ public class InterviewService {
         interview.setRescheduledFrom(originalSchedule);
         interview.setScheduledAt(newScheduledAt);
         interview.setRescheduleReason(reason);
-        interview.setRescheduleCount(interview.getRescheduleCount() + 1);
+        // Null-safe: the entity defaults this to 0, but toEntity copies the stored value over that
+        // default, and rows written before the field existed have none. Every seeded interview is
+        // in that state, so this threw an NPE — surfaced as a 500 — on any attempt to move one.
+        int rescheduled = interview.getRescheduleCount() == null ? 0 : interview.getRescheduleCount();
+        interview.setRescheduleCount(rescheduled + 1);
         interview.setStatus(InterviewStatus.RESCHEDULED);
         interview.setUpdatedAt(LocalDateTime.now());
 
