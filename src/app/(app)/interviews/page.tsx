@@ -36,6 +36,7 @@ import {
 } from './queue';
 import InterviewCalendar, { type Interview as CalendarInterview } from '@/components/InterviewCalendar';
 import InterviewScoreCapture from '@/components/InterviewScoreCapture';
+import RescheduleRequestQueue from '@/components/RescheduleRequestQueue';
 import ErrorState from '@/components/ErrorState';
 import { useToast } from '@/components/Toast';
 import { CardSkeleton } from '@/components/LoadingComponents';
@@ -463,6 +464,8 @@ export default function InterviewsPage() {
         />
 
         {view !== 'feedback' && <OwnWorkFilter own={own} shows="interviews" />}
+
+        <RescheduleRequestQueue onActioned={() => { void loadInterviews(); void loadSummary(); }} />
 
         {canChase && summary && summary.awaitingWriteUp > 0 && (
           <DecisionBar

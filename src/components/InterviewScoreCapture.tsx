@@ -10,6 +10,7 @@ import {
   InterviewQuestionCategory,
 } from '@/services/interviewQuestionBankService';
 import AttachedGuideLink from '@/components/documents/AttachedGuideLink';
+import RescheduleRequestPanel from '@/components/RescheduleRequestPanel';
 import {
   interviewScoringService,
   InterviewQuestionScore,
@@ -423,6 +424,8 @@ export default function InterviewScoreCapture({ interview, onSuccess, onCancel }
               ))}
             </div>
           </fieldset>
+
+          <RescheduleRequestPanel interviewId={String(interview.id)} />
 
           <div className="flex flex-col gap-2">
             <button

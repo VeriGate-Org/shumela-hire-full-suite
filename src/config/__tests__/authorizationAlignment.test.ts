@@ -180,3 +180,28 @@ describe('Authorization alignment', () => {
     expect(actual).toEqual(['ADMIN', 'HIRING_MANAGER', 'HR_MANAGER', 'RECRUITER'].sort());
   });
 });
+
+describe('reschedule requests are asked for by one role set and decided by another', () => {
+  // Register #118. An interviewer cannot reschedule, cancel or postpone — each emails the
+  // candidate in IDC's name — so they ask instead. If the deciding permission ever reached
+  // INTERVIEWER the restriction would be decorative: accepting a request reschedules.
+  it('interviewers may ask, and may not decide', () => {
+    expect(rolesWithPermissions(['request_interview_reschedule'])).toContain('INTERVIEWER');
+    expect(rolesWithPermissions(['action_interview_reschedule'])).not.toContain('INTERVIEWER');
+  });
+
+  it('every role that can decide can also ask, so the queue is reachable from either side', () => {
+    const deciders = rolesWithPermissions(['action_interview_reschedule']);
+    const askers = rolesWithPermissions(['request_interview_reschedule']);
+    expect(deciders.length).toBeGreaterThan(0);
+    deciders.forEach((role) => expect(askers).toContain(role));
+  });
+
+  it('candidates and employees are nowhere near either', () => {
+    for (const permission of ['request_interview_reschedule', 'action_interview_reschedule']) {
+      const roles = rolesWithPermissions([permission]);
+      expect(roles).not.toContain('APPLICANT');
+      expect(roles).not.toContain('EMPLOYEE');
+    }
+  });
+});
