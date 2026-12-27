@@ -35,6 +35,10 @@ export const ATTENTION: readonly string[] = [
   'INTERVIEW_CANCELLED',
   'INTERVIEW_FEEDBACK_OVERDUE',
   'INTERVIEW_FEEDBACK_REQUESTED',
+  // Register #131: the coordinator has to decide what happens next — another date, or an ended
+  // candidacy. Marking the interview deliberately decides neither, so this is an open question
+  // sitting on somebody's desk, not a notice.
+  'INTERVIEW_NO_SHOW',
   'INTERVIEW_REMINDER',
   'INTERVIEW_POSTPONED',
   'INTERVIEW_RESCHEDULE_REQUESTED',

@@ -277,6 +277,37 @@ public class NotificationService {
      * the panel half goes through {@link #notifyPanelOfBookingChange}.
      */
     @Async
+    /**
+     * Tells whoever booked the interview that the candidate did not attend.
+     *
+     * <p>Register #131. <b>Deliberately not sent to the candidate.</b> Cancelling, rescheduling and
+     * postponing all write to the candidate because they are logistics changes the candidate has to
+     * act on. A no-show is not a logistics change — it is an assertion about their conduct, and an
+     * automated "you did not attend" to somebody who phoned in sick, to a number nobody recorded,
+     * is the kind of message that ends up in front of a review panel. Whether IDC wants the
+     * candidate told is a policy question flagged in the plan, not a default to assume.
+     *
+     * <p>It goes to the booking coordinator rather than the panel because they are the one who has
+     * to decide what happens next — another date, or an ended candidacy. The panellist who marked it
+     * already knows; notifying them about their own action is noise.
+     */
+    public void notifyInterviewNoShow(Interview interview, String markedBy) {
+        String coordinator = interview.getCreatedBy();
+        if (coordinator == null || coordinator.equals(markedBy)) {
+            return;
+        }
+        Application app = interview.getApplication();
+        String message = String.format(
+            "%s did not attend their interview for '%s'%s.\n\nNothing has been decided about the "
+            + "application — it is still at the interview stage. Rebook it, or end the candidacy "
+            + "with a reason.",
+            candidateNameOf(app),
+            app == null ? "the position" : app.getJobTitle(),
+            interview.getScheduledAt() == null ? "" : " on " + interview.getScheduledAt().toLocalDate());
+        sendNotificationDirect(coordinator, "Candidate did not attend", message,
+            NotificationType.INTERVIEW_NO_SHOW, NotificationPriority.HIGH);
+    }
+
     public void notifyInterviewPostponed(Interview interview, String reason) {
         Application app = interview.getApplication();
         String subject = "Interview Postponed";

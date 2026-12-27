@@ -96,6 +96,7 @@ public class InterviewItem {
     private String cancelledAt;
     private String cancellationReason;
     private String postponementReason;
+    private String noShowRecordedAt;
 
     // ── Table keys ───────────────────────────────────────────────────────────
 
@@ -325,4 +326,6 @@ public class InterviewItem {
     public void setCancellationReason(String cancellationReason) { this.cancellationReason = cancellationReason; }
     public String getPostponementReason() { return postponementReason; }
     public void setPostponementReason(String postponementReason) { this.postponementReason = postponementReason; }
+    public String getNoShowRecordedAt() { return noShowRecordedAt; }
+    public void setNoShowRecordedAt(String noShowRecordedAt) { this.noShowRecordedAt = noShowRecordedAt; }
 }

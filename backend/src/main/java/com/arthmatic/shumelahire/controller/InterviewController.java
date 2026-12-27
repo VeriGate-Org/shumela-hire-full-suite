@@ -237,6 +237,32 @@ public class InterviewController {
      *
      * <p>Everyone but INTERVIEWER; HR_ADMINISTRATOR keeps it, since scheduling is its job.
      */
+    /**
+     * Record that the candidate did not attend.
+     *
+     * <p>Register #131. <b>INTERVIEWER is admitted here, unlike reschedule, cancel and postpone.</b>
+     * Register #118 took those three away from interviewers because each of them changes the booking
+     * the candidate was given and writes to them in IDC's name. This is a different kind of act: the
+     * interviewer is the person who sat in the empty room, and recording what they observed is the
+     * same sort of thing as filing feedback, which interviewers already do. Interviewers report;
+     * coordinators decide — and the deciding half, ending the candidacy, stays on the rejection route
+     * where it has always been.
+     *
+     * <p>No reason parameter: see {@code InterviewService.markNoShow}.
+     */
+    @PostMapping("/{id}/no-show")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER', 'HR_ADMINISTRATOR')")
+    public ResponseEntity<Interview> markNoShow(@PathVariable String id,
+                                                @RequestParam String markedBy) {
+        try {
+            return ResponseEntity.ok(interviewService.markNoShow(id, markedBy));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
     @PostMapping("/{id}/cancel")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'HR_ADMINISTRATOR')")
     public ResponseEntity<Interview> cancelInterview(@PathVariable String id,

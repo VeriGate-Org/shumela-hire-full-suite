@@ -9,6 +9,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -23,6 +24,11 @@ public class PipelineController {
 
     @Autowired
     private PipelineService pipelineService;
+
+    /** The signed-in user, falling back to a claimed id only where the principal cannot be resolved. */
+    private String actor(Authentication authentication, String claimed) {
+        return actorResolver.userId(authentication).orElse(claimed);
+    }
 
     // Transition operations
     //
@@ -67,17 +73,31 @@ public class PipelineController {
         }
     }
 
+    /**
+     * End a candidacy at a named terminal stage.
+     *
+     * <p>Register #131 is the first caller this endpoint has had in the product. It existed, was
+     * properly gated by the class rule, and was reached only by its own tests — which is why it
+     * still asked the client to assert who was doing the rejecting. {@code rejectedBy} is now
+     * optional and the actor comes from the authenticated principal, the same correction made to
+     * the job-posting delete in register #126.
+     *
+     * <p>The reason is required, and this is the half of no-show handling that needs one: recording
+     * that somebody did not attend is an observation, but ending their candidacy because of it is a
+     * judgement, and every rejection has carried a reason since #126.
+     */
     @PostMapping("/applications/{applicationId}/reject")
     public ResponseEntity<?> rejectApplication(
             @PathVariable String applicationId,
             @RequestParam PipelineStage rejectionStage,
             @RequestParam String reason,
             @RequestParam(required = false) String notes,
-            @RequestParam String rejectedBy) {
+            @RequestParam(required = false) String rejectedBy,
+            Authentication authentication) {
 
         try {
             PipelineTransition transition = pipelineService.rejectApplication(
-                applicationId, rejectionStage, reason, notes, rejectedBy);
+                applicationId, rejectionStage, reason, notes, actor(authentication, rejectedBy));
             return ResponseEntity.ok(transition);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();

@@ -52,6 +52,11 @@ class HrAdministratorAuthorisationTest {
             "InterviewController.updateInterview", "InterviewController.rescheduleInterview",
             "InterviewController.cancelInterview", "InterviewController.postponeInterview",
             "InterviewController.markReminderSent", "InterviewController.requestFeedback",
+            // Register #131: recording that a candidate did not attend. Consistent with this role
+            // keeping every other scheduling write — chasing attendance on a booking it made is the
+            // same job. It records the fact only; ending the candidacy is a rejection, which this
+            // role still cannot do (stage and status belong to the recruiter).
+            "InterviewController.markNoShow",
             // Register #90: build and maintain the panel's question sets. Scoring is not here.
             "InterviewQuestionBankController.createSet", "InterviewQuestionBankController.addQuestion",
             "InterviewQuestionBankController.removeQuestion", "InterviewQuestionBankController.importAiSuggestions",

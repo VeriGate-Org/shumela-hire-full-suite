@@ -365,6 +365,48 @@ public class InterviewService {
         return savedInterview;
     }
 
+    /**
+     * Record that the candidate did not attend.
+     *
+     * <p>Register #131. This resolves a stall that previously had no exit: past {@code endTime + 30}
+     * minutes an interview can no longer be started, and {@code canBeRescheduled()} needs the slot
+     * two hours in the future, so the only ways out of a passed slot were cancel and postpone. Since
+     * register #126 cancelling requires a reason and emails the candidate and every panellist to say
+     * the interview "has been cancelled" — false, and faintly absurd, for somebody who simply did not
+     * turn up. The alternative was leaving it in the interviews page's "Slot passed" figure forever.
+     *
+     * <p><b>No reason parameter, by design.</b> Arthur's call on 27 Dec, and the right one: this
+     * records an observation of fact, so there is nothing to explain. Ending the candidacy because of
+     * it is a separate decision, taken separately, and that one is a rejection — which has required a
+     * reason since #126. Marking a no-show deliberately leaves the application exactly where it is.
+     */
+    public Interview markNoShow(String id, String markedBy) {
+        Interview interview = getInterviewById(id);
+
+        if (!interview.canBeMarkedNoShow()) {
+            throw new IllegalStateException(
+                "Interview cannot be recorded as a no-show in its current status or before its "
+                + "scheduled start: " + interview.getStatus());
+        }
+
+        interview.setStatus(InterviewStatus.NO_SHOW);
+        interview.setNoShowRecordedAt(LocalDateTime.now());
+        interview.setUpdatedAt(LocalDateTime.now());
+
+        Interview savedInterview = interviewRepository.save(interview);
+
+        auditLogService.logUserAction(
+            markedBy,
+            "INTERVIEW_NO_SHOW",
+            "Interview", savedInterview.getId(),
+            "Candidate did not attend"
+        );
+
+        notificationService.notifyInterviewNoShow(savedInterview, markedBy);
+
+        return savedInterview;
+    }
+
     public Interview startInterview(String id, String startedBy) {
         Interview interview = getInterviewById(id);
         

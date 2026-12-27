@@ -136,6 +136,16 @@ public class Interview extends TenantAwareEntity {
 
     private LocalDateTime cancelledAt;
 
+    /**
+     * When this interview was recorded as one the candidate did not attend.
+     *
+     * <p>Register #131. Deliberately a timestamp and not a reason: Arthur's call, and the right one
+     * — marking a no-show records an observation of fact, so there is nothing to explain. Ending the
+     * candidacy because of it is a separate decision, and that one is a rejection, which has
+     * required a reason since register #126.
+     */
+    private LocalDateTime noShowRecordedAt;
+
     private String cancellationReason;
 
     /**
@@ -214,14 +224,38 @@ public class Interview extends TenantAwareEntity {
 
     @JsonProperty("canBeCancelled")
     public boolean canBeCancelled() {
-        return status == InterviewStatus.SCHEDULED || status == InterviewStatus.RESCHEDULED;
+        // Register #131, defect B: this admitted SCHEDULED and RESCHEDULED while
+        // InterviewStatus.canBeCancelled() also admits POSTPONED, so a postponed interview could not
+        // be cancelled from the UI although the enum said it could. The enum is the better answer —
+        // a postponement with no new date is exactly the thing somebody may want to call off.
+        return status != null && status.canBeCancelled();
     }
 
     @JsonProperty("canBeStarted")
     public boolean canBeStarted() {
-        return status == InterviewStatus.SCHEDULED &&
+        // Register #131: was `status == SCHEDULED`, so a rescheduled interview could never be
+        // started — and therefore never completed, scored or written up. See isAwaitingAttendance().
+        return status != null && status.isAwaitingAttendance() &&
                LocalDateTime.now().isAfter(scheduledAt.minusMinutes(15)) &&
                LocalDateTime.now().isBefore(getEndTime().plusMinutes(30));
+    }
+
+    /**
+     * Whether this interview can be recorded as one the candidate did not attend.
+     *
+     * <p>Register #131. Two halves: the status must still be awaiting attendance, and the slot must
+     * at least have been due to start — a no-show cannot be declared in advance.
+     *
+     * <p>No grace period beyond that. A fifteen-minute rule would be invented precision; the panel
+     * sitting in the room is better placed than the clock to judge whether someone is late or
+     * absent, and unlike {@code canBeStarted()} there is no upper bound, because the fact that
+     * somebody did not attend stays true however long it takes to get round to recording it.
+     */
+    @JsonProperty("canBeMarkedNoShow")
+    public boolean canBeMarkedNoShow() {
+        return status != null && status.canBeMarkedNoShow()
+               && scheduledAt != null
+               && LocalDateTime.now().isAfter(scheduledAt);
     }
 
     @JsonProperty("canBeCompleted")
@@ -267,13 +301,18 @@ public class Interview extends TenantAwareEntity {
 
     @JsonProperty("isOverdue")
     public boolean isOverdue() {
-        return status == InterviewStatus.SCHEDULED &&
+        // Register #131: was `status == SCHEDULED`, so a missed *rescheduled* interview appeared in
+        // no stall count at all — unrecordable and invisible at the same time.
+        return status != null && status.isAwaitingAttendance() &&
                LocalDateTime.now().isAfter(getEndTime().plusMinutes(15));
     }
 
     @JsonProperty("isUpcoming")
     public boolean isUpcoming() {
-        return status == InterviewStatus.SCHEDULED &&
+        // Register #131: the third instance of the same `== SCHEDULED` blind spot, and the most
+        // costly — needsReminder() is built on this, so a rescheduled interview was never eligible
+        // for a reminder. Moving somebody's interview meant never telling them about the new time.
+        return status != null && status.isAwaitingAttendance() &&
                scheduledAt.isAfter(LocalDateTime.now()) &&
                scheduledAt.isBefore(LocalDateTime.now().plusDays(7));
     }
@@ -529,6 +568,9 @@ public class Interview extends TenantAwareEntity {
 
     public String getPostponementReason() { return postponementReason; }
     public void setPostponementReason(String postponementReason) { this.postponementReason = postponementReason; }
+
+    public LocalDateTime getNoShowRecordedAt() { return noShowRecordedAt; }
+    public void setNoShowRecordedAt(LocalDateTime noShowRecordedAt) { this.noShowRecordedAt = noShowRecordedAt; }
 
     public List<InterviewFeedback> getFeedbacks() { return feedbacks; }
     public void setFeedbacks(List<InterviewFeedback> feedbacks) { this.feedbacks = feedbacks; }

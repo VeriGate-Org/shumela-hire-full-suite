@@ -9,7 +9,7 @@
  * min after the slot) is the backend's actual gate, and the button ignored it entirely.
  */
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import InterviewSummaryPanel from '@/components/InterviewSummaryPanel';
 
@@ -51,6 +51,28 @@ const STARTABLE_NOW = {
   scheduledAt: '2026-12-26T09:00:00',
   durationMinutes: 60,
   canBeStarted: true,
+};
+
+const MISSED_SLOT = {
+  id: 5,
+  title: 'Panel round',
+  type: 'PANEL',
+  round: 'PANEL',
+  status: 'SCHEDULED',
+  scheduledAt: '2026-12-26T09:00:00',
+  durationMinutes: 60,
+  // The backend's own gate. Yesterday's slot, still awaiting attendance.
+  canBeMarkedNoShow: true,
+};
+
+const MARKED_NO_SHOW = {
+  id: 6,
+  title: 'Panel round',
+  type: 'PANEL',
+  round: 'PANEL',
+  status: 'NO_SHOW',
+  scheduledAt: '2026-12-26T09:00:00',
+  durationMinutes: 60,
 };
 
 const SCHEDULED_FAR_OUT = {
@@ -235,5 +257,144 @@ describe('InterviewSummaryPanel — start/complete actions', () => {
 
     await user.type(screen.getByPlaceholderText(/Reason for rescheduling/), 'Panel chair unavailable');
     expect(screen.getByText('Confirm Reschedule')).toBeEnabled();
+  });
+});
+
+/**
+ * Register #131 — recording that a candidate did not attend.
+ *
+ * <p>Before this, a passed slot had no exit: past `endTime + 30min` the interview could no longer be
+ * started (so never completed), and rescheduling needs the slot two hours out. The only ways out
+ * were cancel and postpone — and since register #126, cancelling requires a reason and emails the
+ * candidate and every panellist to say the interview "has been cancelled", which is false for
+ * somebody who simply did not turn up.
+ */
+describe('InterviewSummaryPanel — the candidate did not attend', () => {
+  it('offers the action only when the backend says the interview is eligible', async () => {
+    stub([SCHEDULED_FAR_OUT]);
+    render(<InterviewSummaryPanel applicationId="app-1" candidateName="Thandi" jobTitle="HR Business Partner" />);
+
+    await screen.findByText('Second Interview');
+    // An interview still in the future must not be declarable as a no-show.
+    expect(screen.queryByText(/Didn.t attend/)).not.toBeInTheDocument();
+  });
+
+  it('shows the action once the slot has passed', async () => {
+    stub([MISSED_SLOT]);
+    render(<InterviewSummaryPanel applicationId="app-1" candidateName="Thandi" jobTitle="HR Business Partner" />);
+
+    expect(await screen.findByText(/Didn.t attend/)).toBeInTheDocument();
+  });
+
+  it('asks before recording it, rather than firing on the click', async () => {
+    stub([MISSED_SLOT]);
+    const user = userEvent.setup();
+    render(<InterviewSummaryPanel applicationId="app-1" candidateName="Thandi" jobTitle="HR Business Partner" />);
+
+    await user.click(await screen.findByText(/Didn.t attend/));
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(mockApiFetch.mock.calls.some(([path]) => String(path).includes('/no-show'))).toBe(false);
+  });
+
+  it('asks for no reason — the first confirmation in the suite that does not', async () => {
+    stub([MISSED_SLOT]);
+    const user = userEvent.setup();
+    render(<InterviewSummaryPanel applicationId="app-1" candidateName="Thandi" jobTitle="HR Business Partner" />);
+
+    await user.click(await screen.findByText(/Didn.t attend/));
+
+    // Recording an observation of fact has nothing to explain. Ending the candidacy is separate,
+    // and that one is a rejection, which has required a reason since #126.
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.getByText('They did not attend')).toBeEnabled();
+  });
+
+  it('posts the actor and nothing else once confirmed', async () => {
+    stub([MISSED_SLOT]);
+    const user = userEvent.setup();
+    render(<InterviewSummaryPanel applicationId="app-1" candidateName="Thandi" jobTitle="HR Business Partner" />);
+
+    await user.click(await screen.findByText(/Didn.t attend/));
+    await user.click(screen.getByText('They did not attend'));
+
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledWith(
+      '/api/interviews/5/no-show?markedBy=user-42',
+      expect.objectContaining({ method: 'POST' }),
+    ));
+  });
+
+  it('keeping the interview records nothing', async () => {
+    stub([MISSED_SLOT]);
+    const user = userEvent.setup();
+    render(<InterviewSummaryPanel applicationId="app-1" candidateName="Thandi" jobTitle="HR Business Partner" />);
+
+    await user.click(await screen.findByText(/Didn.t attend/));
+    await user.click(screen.getByText('Keep'));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(mockApiFetch.mock.calls.some(([path]) => String(path).includes('/no-show'))).toBe(false);
+  });
+});
+
+/**
+ * Register #131 — ending the candidacy is the second decision, and the contrast with the first is
+ * the whole design.
+ *
+ * <p>Recording that somebody did not attend asks for no reason, because it is an observation.
+ * Ending their candidacy because of it asks for one, because it is a rejection — and every rejection
+ * has carried a reason since register #126. Keeping them apart is what stops a missed interview
+ * becoming an automatic rejection, which is a policy call the product should not make for IDC.
+ */
+describe('InterviewSummaryPanel — ending a candidacy after a no-show', () => {
+  it('is not offered until the interview has actually been recorded as a no-show', async () => {
+    stub([MISSED_SLOT]);
+    render(<InterviewSummaryPanel applicationId="app-1" candidateName="Thandi" jobTitle="HR Business Partner" />);
+
+    await screen.findByText(/Didn.t attend/);
+    expect(screen.queryByText('End candidacy')).not.toBeInTheDocument();
+  });
+
+  it('is offered once it has been', async () => {
+    stub([MARKED_NO_SHOW]);
+    render(<InterviewSummaryPanel applicationId="app-1" candidateName="Thandi" jobTitle="HR Business Partner" />);
+
+    expect(await screen.findByText('End candidacy')).toBeInTheDocument();
+  });
+
+  it('requires a reason, unlike recording the absence itself', async () => {
+    stub([MARKED_NO_SHOW]);
+    const user = userEvent.setup();
+    render(<InterviewSummaryPanel applicationId="app-1" candidateName="Thandi" jobTitle="HR Business Partner" />);
+
+    await user.click(await screen.findByText('End candidacy'));
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('textbox')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'End candidacy' })).toBeDisabled();
+  });
+
+  it('rejects at the No Show stage, so the board shows why', async () => {
+    stub([MARKED_NO_SHOW]);
+    const user = userEvent.setup();
+    render(<InterviewSummaryPanel applicationId="app-1" candidateName="Thandi" jobTitle="HR Business Partner" />);
+
+    await user.click(await screen.findByText('End candidacy'));
+    await user.type(screen.getByRole('textbox'), 'Did not attend and did not respond');
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'End candidacy' }));
+
+    await waitFor(() => {
+      const call = mockApiFetch.mock.calls.find(
+        ([path]) => typeof path === 'string' && path.includes('/pipeline/applications/'),
+      );
+      expect(call).toBeDefined();
+      // NO_SHOW rather than the canonical REJECTED: the stage is what distinguishes a candidate who
+      // never came from one who was turned down.
+      expect(String(call![0])).toContain('rejectionStage=NO_SHOW');
+      expect(String(call![0])).toContain('reason=Did+not+attend+and+did+not+respond');
+      // The actor is no longer asserted by the client — the principal decides.
+      expect(String(call![0])).not.toContain('rejectedBy');
+    });
   });
 });

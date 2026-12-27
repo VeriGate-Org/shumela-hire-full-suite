@@ -364,6 +364,9 @@ public class DynamoInterviewRepository extends DynamoRepository<InterviewItem, I
         if (item.getCancelledAt() != null) {
             entity.setCancelledAt(TimestampUtils.parseTimestamp(item.getCancelledAt()));
         }
+        if (item.getNoShowRecordedAt() != null) {
+            entity.setNoShowRecordedAt(TimestampUtils.parseTimestamp(item.getNoShowRecordedAt()));
+        }
         entity.setCancellationReason(item.getCancellationReason());
         entity.setPostponementReason(item.getPostponementReason());
         return entity;
@@ -489,6 +492,9 @@ public class DynamoInterviewRepository extends DynamoRepository<InterviewItem, I
         }
         if (entity.getCancelledAt() != null) {
             item.setCancelledAt(entity.getCancelledAt().format(ISO_FMT));
+        }
+        if (entity.getNoShowRecordedAt() != null) {
+            item.setNoShowRecordedAt(entity.getNoShowRecordedAt().format(ISO_FMT));
         }
         item.setCancellationReason(entity.getCancellationReason());
         item.setPostponementReason(entity.getPostponementReason());

@@ -152,8 +152,15 @@ class InterviewAuthorisationTest {
         // edit. updateInterview is deliberately NOT among them: title, agenda and instructions are
         // the interviewer's own prep material. HR_ADMINISTRATOR keeps all three, as scheduling is
         // its job, so HrAdministratorAuthorisationTest's set is unchanged.
+        // Register #131 adds the sixteenth: markNoShow. It is the first override since #118 to
+        // *widen* rather than narrow — INTERVIEWER is admitted, where reschedule/cancel/postpone
+        // deliberately removed them. Reviewed on that basis and kept: those three change the booking
+        // the candidate was given and email them in IDC's name, whereas recording that nobody turned
+        // up is an observation by the person who sat in the empty room, which is the same sort of act
+        // as filing feedback — something interviewers already do. The deciding half, ending the
+        // candidacy, is a rejection and stays on the application routes where it already lives.
         long methodLevel = source.lines().filter(l -> l.startsWith("    @PreAuthorize")).count();
-        assertEquals(15, methodLevel,
+        assertEquals(16, methodLevel,
                 "a new method-level @PreAuthorize silently drops the class-level restriction — "
                         + "review it the same way the existing ones were, then bump this count");
 

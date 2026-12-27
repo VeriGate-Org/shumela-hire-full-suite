@@ -41,8 +41,17 @@ class PipelineRefusalMessageTest {
     @Mock
     private PipelineService pipelineService;
 
+    /**
+     * Register #131: the reject route resolves its actor from the principal. Declared so
+     * {@code @InjectMocks} supplies it; it is stubbed inside the one test that reaches the reject
+     * route, and returns empty because a direct method call carries no principal.
+     */
+    @Mock
+    private com.arthmatic.shumelahire.security.ActorResolver actorResolver;
+
     @InjectMocks
     private PipelineController pipelineController;
+
 
     @Test
     @DisplayName("a refused move returns the reason, not an empty 400")
@@ -80,11 +89,17 @@ class PipelineRefusalMessageTest {
     @Test
     @DisplayName("a refused rejection is a 400 with a reason, not a 500")
     void refusedRejectionIsNotAServerError() {
+        // Stubbed in this test only: the class is strictly stubbed, and the other two cases never
+        // reach the reject route.
+        when(actorResolver.userId(any())).thenReturn(java.util.Optional.empty());
         when(pipelineService.rejectApplication(anyString(), any(PipelineStage.class), anyString(), any(), anyString()))
                 .thenThrow(new IllegalStateException("Cannot move application from HIRED to REJECTED"));
 
+        // Register #131: the endpoint now resolves the actor from the principal rather than
+        // trusting a client-supplied id, so it takes an Authentication. Null here — this test is
+        // about the refusal being a 400 rather than a 500, and carries no principal.
         ResponseEntity<?> response = pipelineController.rejectApplication(
-                "app-1", PipelineStage.REJECTED, "not proceeding", null, "1");
+                "app-1", PipelineStage.REJECTED, "not proceeding", null, "1", null);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         ErrorResponse body = assertInstanceOf(ErrorResponse.class, response.getBody());
