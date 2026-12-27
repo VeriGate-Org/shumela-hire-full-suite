@@ -62,6 +62,24 @@ public enum ApplicationStatus {
     public boolean isTerminal() {
         return this == OFFER_DECLINED || this == REJECTED || this == WITHDRAWN || this == HIRED;
     }
+
+    /**
+     * Whether ending a candidacy this way has to record why.
+     *
+     * <p>Register #126. These three are the terminal statuses with somewhere to put the answer —
+     * {@code REJECTED} and {@code OFFER_DECLINED} write {@code rejectionReason},
+     * {@code WITHDRAWN} writes {@code withdrawalReason} — and until now all three could be set with
+     * no reason at all, because {@code notes} is an optional request parameter and the record page
+     * sent none.
+     *
+     * <p>Deliberately <em>not</em> every terminal status: {@code HIRED} is just as irreversible and
+     * still confirms in the UI, but it has no reason field. Requiring one would mean demanding a
+     * value with nowhere to be stored, and would 400 the entire hiring flow on a rule that protects
+     * nothing. {@code RecordAction}'s {@code needsReason} on the client lists the same three.
+     */
+    public boolean requiresReason() {
+        return this == REJECTED || this == WITHDRAWN || this == OFFER_DECLINED;
+    }
     
     public boolean isActive() {
         return !isTerminal();

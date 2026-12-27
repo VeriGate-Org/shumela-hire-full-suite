@@ -7,6 +7,7 @@ import { formatEnumValue } from '@/utils/enumLabels';
 import { eSignatureService } from '@/services/eSignatureService';
 import ApprovalTimeline, { ApprovalStep } from '@/components/ApprovalTimeline';
 import StatusPill from '@/components/StatusPill';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import {
   DocumentTextIcon,
   PaperAirplaneIcon,
@@ -46,6 +47,9 @@ export default function OfferSummaryPanel({
   const [error, setError] = useState<string | null>(null);
   const [negotiationResponse, setNegotiationResponse] = useState('');
   const [showNegotiateForm, setShowNegotiateForm] = useState(false);
+  // Register #126: rejecting an offer used to be a bare one-click call. See the dialog at the
+  // foot of this component.
+  const [confirmingReject, setConfirmingReject] = useState(false);
 
   if (!offer) {
     return (
@@ -232,7 +236,7 @@ export default function OfferSummaryPanel({
                 {actionLoading === 'approve' ? 'Approving...' : 'Approve'}
               </button>
               <button
-                onClick={() => doAction('reject', `/api/offers/${offer.id}/reject`, 'POST', { rejectionReason: 'Rejected' })}
+                onClick={() => setConfirmingReject(true)}
                 disabled={actionLoading !== null}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-red-600 text-white text-xs font-medium rounded-full hover:bg-red-700 disabled:opacity-50 transition-colors"
               >
@@ -365,6 +369,31 @@ export default function OfferSummaryPanel({
           )}
         </div>
       </div>
+
+      {/*
+        Register #126. This action previously fired on the click itself and sent
+        `{ rejectionReason: 'Rejected' }` — a literal nobody typed, which `OfferService` persists to
+        `Offer.rejectionReason` and then emails to the offer's creator as the stated reason for the
+        decision. Rejecting an approval is terminal for that offer, so it now confirms, and the
+        reason is required rather than invented.
+      */}
+      <ConfirmDialog
+        open={confirmingReject}
+        title="Reject this offer"
+        // The offer carries `createdBy` as a user id, not a name, so the creator is referred to
+        // rather than named — a rendered UUID is worse than no name at all.
+        message="This rejects the offer and notifies whoever created it. The reason you give is what they will be told."
+        confirmLabel={actionLoading === 'reject' ? 'Rejecting…' : 'Reject offer'}
+        variant="danger"
+        reasonLabel="Reason for rejection"
+        reasonRequired
+        reasonPlaceholder="e.g. Package exceeds the approved band for this grade"
+        onConfirm={(reason) => {
+          setConfirmingReject(false);
+          doAction('reject', `/api/offers/${offer.id}/reject`, 'POST', { rejectionReason: reason });
+        }}
+        onCancel={() => setConfirmingReject(false)}
+      />
     </div>
   );
 }

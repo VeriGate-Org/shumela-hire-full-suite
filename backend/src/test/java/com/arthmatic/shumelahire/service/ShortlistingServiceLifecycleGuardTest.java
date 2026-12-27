@@ -103,4 +103,48 @@ class ShortlistingServiceLifecycleGuardTest {
 
         verifyNoInteractions(applicationLifecycleGuard);
     }
+
+    /**
+     * Register #126: removing a candidate from a shortlist has to say why.
+     *
+     * <p>`ShortlistButton` used to send the literal `'Removed from the shortlist'` on a bare click,
+     * which lands in `overrideReason` — the same field the panel-override screen fills from a
+     * required textarea, and the same field the audit trail reads back as a person's stated reason.
+     * Checked on the service rather than only in the dialog, because the field's whole value is
+     * that it records what somebody actually decided.
+     */
+    @Test
+    @DisplayName("Removing from the shortlist without a reason is refused")
+    void removalRequiresAReason() {
+        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class, () ->
+                service.setShortlistedForApplication("app-1", false, null, "hr-1"));
+
+        assertTrue(thrown.getMessage().contains("reason is required"), thrown.getMessage());
+        // Refused before anything is read or written.
+        verify(shortlistScoreRepository, never()).save(any(ShortlistScore.class));
+    }
+
+    @Test
+    @DisplayName("A whitespace reason does not count as a reason for removal")
+    void blankRemovalReasonIsRefused() {
+        assertThrows(IllegalArgumentException.class, () ->
+                service.setShortlistedForApplication("app-1", false, "   ", "hr-1"));
+    }
+
+    @Test
+    @DisplayName("Adding to the shortlist still needs no reason — it is the reversible direction")
+    void inclusionNeedsNoReason() {
+        ShortlistScore score = new ShortlistScore();
+        score.setId("score-1");
+        Application stub = new Application();
+        stub.setId("app-1");
+        score.setApplication(stub);
+        when(shortlistScoreRepository.findByApplicationId("app-1")).thenReturn(Optional.of(score));
+        when(shortlistScoreRepository.findById("score-1")).thenReturn(Optional.of(score));
+        when(shortlistScoreRepository.save(any(ShortlistScore.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(stub));
+
+        assertDoesNotThrow(() ->
+                service.setShortlistedForApplication("app-1", true, null, "hr-1"));
+    }
 }

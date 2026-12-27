@@ -387,6 +387,12 @@ public class ApplicationService {
                              application.getStatus(), newStatus));
         }
 
+        // Register #126: ending a candidacy has to say why. Checked here rather than in the
+        // controller because the bulk endpoint reaches the same decision by a different route, and
+        // a rule enforced on one path only is the dual-write-path gap this codebase has already had
+        // once (PR #420).
+        requireReasonForEnding(newStatus, notes);
+
         ApplicationStatus oldStatus = application.getStatus();
         PipelineStage previousStage = application.getPipelineStage();
         LocalDateTime previousStageEnteredAt = application.getPipelineStageEnteredAt();
@@ -399,41 +405,51 @@ public class ApplicationService {
         // endpoint already enforces. Same gate, same rules, regardless of which endpoint moved it.
         applicationLifecycleGuard.requireTransitionPreconditions(application, previousStage, application.getPipelineStage());
 
-        // Set additional fields based on status
+        // Set additional fields based on status.
+        //
+        // Register #126: every setter below reads through retaining(). `notes` is
+        // `@RequestParam(required = false)` and the record page sent nothing at all, so each of
+        // these was a blind overwrite — a second transition with no notes wiped whatever the first
+        // one recorded. REJECTED was how it was found (the dialog promising "this is final" while
+        // storing a null reason), but INTERVIEW_COMPLETED was the costly one: it erased a panel's
+        // written feedback. An absent `notes` means "the caller said nothing", which is not the
+        // same statement as "the stored value is wrong", and only the second justifies a write.
         switch (newStatus) {
             case SUBMITTED:
                 // Initial submission - no additional fields needed
                 break;
             case SCREENING:
-                application.setScreeningNotes(notes);
+                application.setScreeningNotes(retaining(application.getScreeningNotes(), notes));
                 break;
             case INTERVIEW_SCHEDULED:
                 // Interview scheduling - no additional fields needed
                 break;
             case INTERVIEW_COMPLETED:
-                application.setInterviewFeedback(notes);
+                application.setInterviewFeedback(retaining(application.getInterviewFeedback(), notes));
                 break;
             case REFERENCE_CHECK:
                 // Reference check - no additional fields needed
                 break;
             case REJECTED:
-                application.setRejectionReason(notes);
+                application.setRejectionReason(retaining(application.getRejectionReason(), notes));
                 break;
             case OFFERED:
             case OFFER_PENDING:
-                application.setOfferDetails(notes);
+                application.setOfferDetails(retaining(application.getOfferDetails(), notes));
                 break;
             case OFFER_ACCEPTED:
-                application.setOfferDetails(notes);
+                application.setOfferDetails(retaining(application.getOfferDetails(), notes));
                 break;
             case OFFER_DECLINED:
-                application.setRejectionReason(notes);
+                application.setRejectionReason(retaining(application.getRejectionReason(), notes));
                 break;
             case HIRED:
                 // Set start date if provided in notes
                 break;
             case WITHDRAWN:
-                application.setWithdrawalReason(notes);
+                // The timestamp is set either way: the withdrawal happened whether or not anyone
+                // said why, so this one cannot simply be skipped when notes are absent.
+                application.setWithdrawalReason(retaining(application.getWithdrawalReason(), notes));
                 application.setWithdrawnAt(LocalDateTime.now());
                 break;
         }
@@ -455,6 +471,40 @@ public class ApplicationService {
         logger.info("Application {} status updated to {}", id, newStatus);
 
         return toResponse(updatedApplication);
+    }
+
+    /**
+     * The incoming note where one was supplied, otherwise whatever is already stored.
+     *
+     * <p>Register #126. {@code ApplicationManagementService}'s bulk path has guarded on non-blank
+     * since it was written; this single-application path never did, which is the whole reason a
+     * reject could erase the reason a previous reject recorded. Blank counts as absent — an empty
+     * textarea is a caller saying nothing, not a caller asking for the stored value to be cleared.
+     *
+     * <p>Clearing a reason on purpose is therefore not expressible here, by design: no screen
+     * offers it, and silently supporting it through an empty string is how the erasure went
+     * unnoticed in the first place.
+     */
+    private static String retaining(String existing, String incoming) {
+        return (incoming == null || incoming.isBlank()) ? existing : incoming;
+    }
+
+    /**
+     * Refuses an ending that does not say why.
+     *
+     * <p>Register #126. Shared with {@code ApplicationManagementService}'s bulk path via
+     * {@link ApplicationStatus#requiresReason()}, so a reason cannot be skipped by choosing the
+     * other endpoint. {@code HIRED} is terminal but exempt — see that method for why.
+     *
+     * <p>{@code IllegalArgumentException} rather than a bespoke type: the controller already maps
+     * it to a 400 with the message intact, which is what the client renders.
+     */
+    static void requireReasonForEnding(ApplicationStatus newStatus, String reason) {
+        if (newStatus != null && newStatus.requiresReason() && (reason == null || reason.isBlank())) {
+            throw new IllegalArgumentException(
+                    "A reason is required to set an application to " + newStatus.getDisplayName()
+                            + ". This ends the candidacy and the reason is recorded against it.");
+        }
     }
 
     /**

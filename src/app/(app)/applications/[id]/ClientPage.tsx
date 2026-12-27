@@ -38,6 +38,7 @@ import {
   decisionFor,
   hasEnded,
   isReversible,
+  needsReason,
   narrative,
   narrativeFilled,
   stagePosition,
@@ -225,12 +226,18 @@ export default function ApplicationDetailPage() {
    * <p>The page could previously only reject. The endpoint has always been generic; nothing but
    * the buttons was missing, and the transitions offered are the ones the API says are legal.
    */
-  const runAction = async (action: RecordAction) => {
+  const runAction = async (action: RecordAction, reason?: string) => {
     if (!application) return;
     setWorking(true);
     try {
+      // Register #126: `notes` is what ApplicationService stores as the rejection/withdrawal
+      // reason. The page never sent it, so every terminal transition taken from here recorded
+      // none — beneath a dialog that told the user the decision was final.
+      const notes = reason?.trim()
+        ? `&notes=${encodeURIComponent(reason.trim())}`
+        : '';
       const response = await apiFetch(
-        `/api/applications/${application.id}/status?status=${action.status}`,
+        `/api/applications/${application.id}/status?status=${action.status}${notes}`,
         { method: 'PUT' },
       );
       if (!response.ok) throw new Error(await refusalMessage(response));
@@ -367,34 +374,35 @@ export default function ApplicationDetailPage() {
           </div>
         </IdentityBand>
 
+        {/*
+          Register #126: the dialog is gated on whether the action can be undone, not on how the
+          button is styled. It used to be gated on `intent === 'destructive'`, which only
+          `REJECTED` carries — so "Record withdrawal" and "Record decline" ended a candidacy on a
+          single click with no confirmation at all, and "Mark as hired" likewise. The page already
+          knew: `isReversible` has listed all four terminal statuses the whole time, and was only
+          ever consulted for the wording *inside* the dialog it never opened for three of them.
+        */}
         <DecisionBar ask={decision.ask} why={decision.why} tone={decision.tone}>
-          {actions.map((action) =>
-            action.intent === 'primary' ? (
-              <PrimaryAction
-                key={action.status}
-                onClick={() => runAction(action)}
-                disabled={working}
-              >
+          {actions.map((action) => {
+            const confirmFirst = !isReversible(action.status);
+            const onClick = confirmFirst
+              ? () => setPendingAction(action)
+              : () => runAction(action);
+
+            return action.intent === 'primary' ? (
+              <PrimaryAction key={action.status} onClick={onClick} disabled={working}>
                 {action.label}
               </PrimaryAction>
             ) : action.intent === 'destructive' ? (
-              <DestructiveAction
-                key={action.status}
-                onClick={() => setPendingAction(action)}
-                disabled={working}
-              >
+              <DestructiveAction key={action.status} onClick={onClick} disabled={working}>
                 {action.label}
               </DestructiveAction>
             ) : (
-              <SecondaryAction
-                key={action.status}
-                onClick={() => runAction(action)}
-                disabled={working}
-              >
+              <SecondaryAction key={action.status} onClick={onClick} disabled={working}>
                 {action.label}
               </SecondaryAction>
-            ),
-          )}
+            );
+          })}
         </DecisionBar>
 
         <StageRail
@@ -692,7 +700,15 @@ export default function ApplicationDetailPage() {
         }
         confirmLabel={working ? 'Working…' : pendingAction?.label ?? 'Confirm'}
         variant="danger"
-        onConfirm={() => pendingAction && runAction(pendingAction)}
+        // Only the endings that have somewhere to store a reason ask for one — see needsReason.
+        // Marking someone hired is equally final and still confirms, but prompting for a reason
+        // there would just produce another sentence nobody meant.
+        reasonLabel={
+          pendingAction && needsReason(pendingAction.status) ? 'Reason' : undefined
+        }
+        reasonRequired={pendingAction ? needsReason(pendingAction.status) : false}
+        reasonPlaceholder="Recorded against the application and shown in the audit trail"
+        onConfirm={(reason) => pendingAction && runAction(pendingAction, reason)}
         onCancel={() => setPendingAction(null)}
       />
     </PageWrapper>

@@ -6,6 +6,7 @@ import { CheckCircleIcon as CheckCircleIconSolid } from '@heroicons/react/24/sol
 import { apiFetch, refusalMessage } from '@/lib/api-fetch';
 import { useToast } from '@/components/Toast';
 import { useAuth } from '@/contexts/AuthContext';
+import ConfirmDialog from '@/components/ConfirmDialog';
 
 /** Mirrors ShortlistingController's @PreAuthorize on the shortlist route. */
 const SHORTLIST_ROLES = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER'];
@@ -48,6 +49,8 @@ export default function ShortlistButton({
   const { user } = useAuth();
   const [saving, setSaving] = useState(false);
   const [isShortlisted, setIsShortlisted] = useState(Boolean(shortlisted));
+  // Register #126: removal confirms and asks why. Adding does not — see handleClick.
+  const [confirmingRemoval, setConfirmingRemoval] = useState(false);
 
   const hidden = user?.role != null && !SHORTLIST_ROLES.includes(user.role);
 
@@ -77,17 +80,12 @@ export default function ShortlistButton({
   // errors is the dead-button problem again in a different costume.
   if (hidden) return null;
 
-  const handleClick = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    const next = !isShortlisted;
+  const submit = async (next: boolean, reason: string) => {
     setSaving(true);
     try {
       const response = await apiFetch(`/api/shortlisting/applications/${applicationId}/shortlist`, {
         method: 'POST',
-        body: JSON.stringify({
-          include: next,
-          reason: next ? 'Shortlisted from the candidate record' : 'Removed from the shortlist',
-        }),
+        body: JSON.stringify({ include: next, reason }),
       });
       if (!response.ok) throw new Error(await refusalMessage(response));
 
@@ -102,25 +100,68 @@ export default function ShortlistButton({
     }
   };
 
+  /**
+   * Register #126: the two directions of this toggle are not equally consequential.
+   *
+   * <p>Removal used to fire on the click with the hardcoded reason
+   * `'Removed from the shortlist'`, which `ShortlistingService` stores as `overrideReason` — the
+   * same field the panel-override screen fills from a required textarea, and the same field the
+   * audit trail reads back as a person's stated reason. One screen recorded the decision honestly
+   * and the other fabricated it, for the identical action.
+   *
+   * <p>Adding stays a single click: it is reversible, it is the overwhelmingly common action, and
+   * its reason genuinely is "shortlisted from the candidate record" — a description of where the
+   * click happened, which is true, not a stand-in for a judgement nobody expressed.
+   */
+  const handleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isShortlisted) {
+      setConfirmingRemoval(true);
+      return;
+    }
+    void submit(true, 'Shortlisted from the candidate record');
+  };
+
+  const removalDialog = (
+    <ConfirmDialog
+      open={confirmingRemoval}
+      title="Remove from the shortlist"
+      message={`${candidateName || 'This candidate'} will be excluded from the shortlist for this vacancy. Your reason is recorded against the decision and appears in the audit trail.`}
+      confirmLabel={saving ? 'Removing…' : 'Remove from shortlist'}
+      variant="danger"
+      reasonLabel="Reason for removal"
+      reasonRequired
+      reasonPlaceholder="e.g. Does not meet the minimum qualification requirement"
+      onConfirm={(reason) => {
+        setConfirmingRemoval(false);
+        void submit(false, reason ?? '');
+      }}
+      onCancel={() => setConfirmingRemoval(false)}
+    />
+  );
+
   const label = saving ? 'Saving...' : isShortlisted ? 'Shortlisted' : 'Shortlist';
   const Icon = isShortlisted ? CheckCircleIconSolid : CheckCircleIcon;
 
   if (variant === 'icon') {
     return (
-      <button
-        onClick={handleClick}
-        disabled={saving}
-        title={isShortlisted ? 'Remove from shortlist' : 'Add to shortlist'}
-        aria-label={isShortlisted ? 'Remove from shortlist' : 'Add to shortlist'}
-        aria-pressed={isShortlisted}
-        className={`w-8 h-8 rounded-md flex items-center justify-center transition-all disabled:opacity-50 ${
-          isShortlisted
-            ? 'text-green-600 hover:bg-green-50'
-            : 'text-muted-foreground hover:bg-muted hover:text-primary'
-        } ${className}`}
-      >
-        <Icon className="w-[18px] h-[18px]" />
-      </button>
+      <>
+        <button
+          onClick={handleClick}
+          disabled={saving}
+          title={isShortlisted ? 'Remove from shortlist' : 'Add to shortlist'}
+          aria-label={isShortlisted ? 'Remove from shortlist' : 'Add to shortlist'}
+          aria-pressed={isShortlisted}
+          className={`w-8 h-8 rounded-md flex items-center justify-center transition-all disabled:opacity-50 ${
+            isShortlisted
+              ? 'text-green-600 hover:bg-green-50'
+              : 'text-muted-foreground hover:bg-muted hover:text-primary'
+          } ${className}`}
+        >
+          <Icon className="w-[18px] h-[18px]" />
+        </button>
+        {removalDialog}
+      </>
     );
   }
 
@@ -128,33 +169,39 @@ export default function ShortlistButton({
 
   if (variant === 'primary') {
     return (
-      <button
-        onClick={handleClick}
-        disabled={saving}
-        aria-pressed={isShortlisted}
-        className={`${base} px-5 py-2.5 text-[0.8125rem] uppercase tracking-wider rounded-full shadow-sm hover:shadow-md hover:-translate-y-px ${
-          isShortlisted ? 'bg-green-600 text-cta-foreground hover:bg-green-700' : 'bg-cta text-cta-foreground hover:bg-cta-hover'
-        } ${className}`}
-      >
-        <Icon className="w-4 h-4" />
-        {label}
-      </button>
+      <>
+        <button
+          onClick={handleClick}
+          disabled={saving}
+          aria-pressed={isShortlisted}
+          className={`${base} px-5 py-2.5 text-[0.8125rem] uppercase tracking-wider rounded-full shadow-sm hover:shadow-md hover:-translate-y-px ${
+            isShortlisted ? 'bg-green-600 text-cta-foreground hover:bg-green-700' : 'bg-cta text-cta-foreground hover:bg-cta-hover'
+          } ${className}`}
+        >
+          <Icon className="w-4 h-4" />
+          {label}
+        </button>
+        {removalDialog}
+      </>
     );
   }
 
   return (
-    <button
-      onClick={handleClick}
-      disabled={saving}
-      aria-pressed={isShortlisted}
-      className={`${base} px-3 py-1.5 text-xs rounded-full border ${
-        isShortlisted
-          ? 'border-green-600 bg-green-50 text-green-700 hover:bg-green-100'
-          : 'border-border bg-card text-foreground hover:border-primary hover:text-primary'
-      } ${className}`}
-    >
-      <Icon className="w-3.5 h-3.5" />
-      {label}
-    </button>
+    <>
+      <button
+        onClick={handleClick}
+        disabled={saving}
+        aria-pressed={isShortlisted}
+        className={`${base} px-3 py-1.5 text-xs rounded-full border ${
+          isShortlisted
+            ? 'border-green-600 bg-green-50 text-green-700 hover:bg-green-100'
+            : 'border-border bg-card text-foreground hover:border-primary hover:text-primary'
+        } ${className}`}
+      >
+        <Icon className="w-3.5 h-3.5" />
+        {label}
+      </button>
+      {removalDialog}
+    </>
   );
 }

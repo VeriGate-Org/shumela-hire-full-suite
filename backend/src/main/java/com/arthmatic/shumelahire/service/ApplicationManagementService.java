@@ -212,6 +212,13 @@ public class ApplicationManagementService {
             ApplicationStatus newStatus,
             String reason) {
 
+        // Register #126: the same rule the single-application path enforces. Ending N candidacies
+        // at once is the most consequential action on the board, and it was the one that recorded
+        // nothing — this endpoint has read `reason` off the body since it was written, and no
+        // caller ever sent one. Checked before the loop: a batch either has a reason or does not,
+        // so failing per-application would report N identical errors for one mistake.
+        ApplicationService.requireReasonForEnding(newStatus, reason);
+
         List<Application> applications = applicationRepository.findAllByIds(applicationIds);
         List<String> updatedIds = new ArrayList<>();
         List<String> errors = new ArrayList<>();
