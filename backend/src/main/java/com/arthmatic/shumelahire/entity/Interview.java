@@ -138,6 +138,17 @@ public class Interview extends TenantAwareEntity {
 
     private String cancellationReason;
 
+    /**
+     * Why this interview was postponed.
+     *
+     * <p>Register #126. {@code postponeInterview} has always taken a <em>required</em> reason and
+     * put it only into the audit-log string and the notification body — never onto the interview.
+     * So the record itself showed a postponed interview with no reason anywhere a user could read
+     * it, while the API had insisted on one. Sits beside {@code cancellationReason} because it is
+     * the same kind of fact about the same booking.
+     */
+    private String postponementReason;
+
     @JsonIgnoreProperties({"interview"})
     private List<InterviewFeedback> feedbacks = new ArrayList<>();
 
@@ -515,6 +526,9 @@ public class Interview extends TenantAwareEntity {
 
     public String getCancellationReason() { return cancellationReason; }
     public void setCancellationReason(String cancellationReason) { this.cancellationReason = cancellationReason; }
+
+    public String getPostponementReason() { return postponementReason; }
+    public void setPostponementReason(String postponementReason) { this.postponementReason = postponementReason; }
 
     public List<InterviewFeedback> getFeedbacks() { return feedbacks; }
     public void setFeedbacks(List<InterviewFeedback> feedbacks) { this.feedbacks = feedbacks; }

@@ -256,6 +256,39 @@ function getStatusDotColor(status: string): string {
   }
 }
 
+/**
+ * The one field each action stores its free text in.
+ *
+ * <p>Register #126. This existed twice, in disagreement. The textarea's `value` read
+ * `actionData.reason || actionData.notes || actionData.candidateCounterOffer ||
+ * actionData.escalationReason`, while its `onChange` wrote `approvalNotes` / `rejectionReason` /
+ * `withdrawalReason` / `declineReason` / `candidateCounterOffer` / `escalationReason`. Only
+ * `negotiate` and `escalate` appeared in both lists, so **four of the six actions rendered a
+ * permanently empty box** as the user typed — `reason` and `notes` were keys nothing ever wrote.
+ *
+ * <p>It also corrupted what was stored, which was not obvious until the fix was tested against the
+ * old wiring. A controlled textarea pinned at `''` reports only the character just typed as
+ * `e.target.value`, so each keystroke overwrote the state with a single letter: what reached the
+ * API was the <em>last character typed</em>, not the sentence. `Offer.rejectionReason` could be
+ * literally `"d"`. Reading and writing now go through this map, so the two cannot drift apart.
+ */
+const REASON_FIELD: Record<string, string> = {
+  approve: 'approvalNotes',
+  reject: 'rejectionReason',
+  withdraw: 'withdrawalReason',
+  decline: 'declineReason',
+  negotiate: 'candidateCounterOffer',
+  escalate: 'escalationReason',
+};
+
+/**
+ * The actions that end the offer, and therefore have to say why.
+ *
+ * <p>`approve` is not here: approval notes are genuinely optional, and `negotiate`/`escalate`
+ * continue the conversation rather than closing it.
+ */
+const ENDS_THE_OFFER = ['reject', 'withdraw', 'decline'];
+
 export default function OfferManagement() {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -1699,7 +1732,10 @@ id="offer-notice"
 
               {['approve', 'reject', 'withdraw', 'decline', 'negotiate', 'escalate'].includes(actionType) && (
                 <div className="mb-4">
-                  <label className="block text-sm font-semibold text-foreground mb-1.5">
+                  <label
+                    htmlFor="offer-action-reason"
+                    className="block text-sm font-semibold text-foreground mb-1.5"
+                  >
                     {actionType === 'approve' && 'Approval Notes'}
                     {actionType === 'reject' && 'Rejection Reason'}
                     {actionType === 'withdraw' && 'Withdrawal Reason'}
@@ -1708,16 +1744,13 @@ id="offer-notice"
                     {actionType === 'escalate' && 'Escalation Reason'}
                   </label>
                   <textarea
-                    value={actionData.reason || actionData.notes || actionData.candidateCounterOffer || actionData.escalationReason || ''}
-                    onChange={(e) => {
-                      const field = actionType === 'approve' ? 'approvalNotes' :
-                                   actionType === 'reject' ? 'rejectionReason' :
-                                   actionType === 'withdraw' ? 'withdrawalReason' :
-                                   actionType === 'decline' ? 'declineReason' :
-                                   actionType === 'negotiate' ? 'candidateCounterOffer' :
-                                   'escalationReason';
-                      setActionData({...actionData, [field]: e.target.value});
-                    }}
+                    id="offer-action-reason"
+                    value={actionData[REASON_FIELD[actionType]] ?? ''}
+                    onChange={(e) =>
+                      setActionData({ ...actionData, [REASON_FIELD[actionType]]: e.target.value })
+                    }
+                    required={ENDS_THE_OFFER.includes(actionType)}
+                    aria-required={ENDS_THE_OFFER.includes(actionType)}
                     rows={3}
                     className="w-full px-3.5 py-2.5 border border-border rounded-control text-sm text-foreground bg-card focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-colors"
                     placeholder={`Enter ${actionType} details...`}
@@ -1736,7 +1769,14 @@ id="offer-notice"
               </button>
               <button
                 onClick={executeAction}
-                className="btn-primary px-5 py-2 text-sm"
+                // Register #126: ending the offer requires the reason to actually be there. The
+                // button used to be enabled unconditionally, so a blank submit reached the API and
+                // was stored as the decision's recorded reason.
+                disabled={
+                  ENDS_THE_OFFER.includes(actionType)
+                  && !String(actionData[REASON_FIELD[actionType]] ?? '').trim()
+                }
+                className="btn-primary px-5 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Confirm {actionType.charAt(0).toUpperCase() + actionType.slice(1)}
               </button>

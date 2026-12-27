@@ -365,6 +365,7 @@ public class DynamoInterviewRepository extends DynamoRepository<InterviewItem, I
             entity.setCancelledAt(TimestampUtils.parseTimestamp(item.getCancelledAt()));
         }
         entity.setCancellationReason(item.getCancellationReason());
+        entity.setPostponementReason(item.getPostponementReason());
         return entity;
     }
 
@@ -490,6 +491,7 @@ public class DynamoInterviewRepository extends DynamoRepository<InterviewItem, I
             item.setCancelledAt(entity.getCancelledAt().format(ISO_FMT));
         }
         item.setCancellationReason(entity.getCancellationReason());
+        item.setPostponementReason(entity.getPostponementReason());
 
         return item;
     }

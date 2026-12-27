@@ -785,6 +785,8 @@ export default function MyOffersPage() {
                   value={declineReason}
                   onChange={(e) => setDeclineReason(e.target.value)}
                   rows={4}
+                  required
+                  aria-required
                   className="w-full border border-gray-300 rounded-control p-3 text-sm focus:ring-2 focus:ring-gold-500/60 focus:border-violet-400"
                   placeholder="Reason for declining..."
                 />
@@ -798,7 +800,10 @@ export default function MyOffersPage() {
                   </button>
                   <button
                     onClick={handleDeclineOffer}
-                    disabled={declineSubmitting}
+                    // Register #126: the copy above has always said "please provide a reason", but
+                    // nothing required one and OfferService stored whatever arrived. The candidate
+                    // would otherwise meet a bare 400 now that the endpoint enforces it.
+                    disabled={declineSubmitting || !declineReason.trim()}
                     className="px-4 py-2 bg-red-600 text-white rounded-full text-sm font-medium hover:bg-red-700 disabled:opacity-50"
                   >
                     {declineSubmitting ? 'Declining...' : 'Confirm Decline'}

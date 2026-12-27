@@ -281,7 +281,24 @@ public class InterviewService {
         return savedInterview;
     }
 
+    /**
+     * Refuses a booking change that does not say why.
+     *
+     * <p>Register #126. Cancelling and postponing both reach the candidate and the whole panel by
+     * email, quoting the reason — so a blank or fabricated one is not an internal tidiness problem,
+     * it is a statement made in IDC's name to the person whose interview was moved.
+     */
+    private static void requireReason(String action, String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("A reason is required to " + action + " an interview.");
+        }
+    }
+
     public Interview cancelInterview(String id, String reason, String cancelledBy) {
+        // Register #126: `reason` is required by Spring but an empty string satisfies that, and the
+        // panel defaulted a blank box to the literal 'Cancelled' — which is persisted and then sent
+        // to the candidate and every panellist as the reason the interview was called off.
+        requireReason("cancel", reason);
         Interview interview = getInterviewById(id);
         
         if (!interview.canBeCancelled()) {
@@ -311,6 +328,7 @@ public class InterviewService {
     }
 
     public Interview postponeInterview(String id, String reason, String postponedBy) {
+        requireReason("postpone", reason);
         Interview interview = getInterviewById(id);
 
         if (!interview.getStatus().canBePostponed()) {
@@ -318,6 +336,10 @@ public class InterviewService {
         }
 
         interview.setStatus(InterviewStatus.POSTPONED);
+        // Register #126: the reason is required by the endpoint, and until now reached only the
+        // audit log and the notification email. Neither is the record — a coordinator opening the
+        // interview afterwards saw a postponement with no stated reason at all.
+        interview.setPostponementReason(reason);
         interview.setUpdatedAt(LocalDateTime.now());
 
         Interview savedInterview = interviewRepository.save(interview);
