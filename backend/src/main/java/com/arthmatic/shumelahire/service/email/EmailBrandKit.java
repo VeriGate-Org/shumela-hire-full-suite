@@ -150,6 +150,34 @@ public final class EmailBrandKit {
                 + escape(text) + "</p>";
     }
 
+    /**
+     * Converts an existing plain-text message — the {@code "Dear X,\n\n...\n\n..."} shape every
+     * composer in {@code NotificationService} already builds — into real paragraph markup,
+     * without rewriting a word of the actual copy. A blank line ({@code \n\n}) becomes a new
+     * paragraph; a single {@code \n} inside one becomes a line break. Everything is escaped.
+     *
+     * <p>This is the generic migration path for a message nobody has rebuilt a bespoke layout
+     * for yet (most of them) — a handful of composers construct their own richer body directly
+     * via {@link #paragraph}/{@link #bold}/{@link #detailsBox} instead, where there was already
+     * real, reviewed copy to build from.
+     */
+    public static String fromPlainText(String plainText) {
+        if (plainText == null || plainText.isBlank()) {
+            return "";
+        }
+        StringBuilder html = new StringBuilder();
+        for (String para : plainText.split("\n\n")) {
+            String trimmed = para.strip();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            String escaped = escape(trimmed).replace("\n", "<br />");
+            html.append("<p style=\"font-size:15px; line-height:1.65; color:").append(CHARCOAL)
+                    .append("; margin:0 0 16px;\">").append(escaped).append("</p>");
+        }
+        return html.toString();
+    }
+
     /** A bold inline span, for a role title or similar inside a {@link #paragraph}. Escapes
      *  {@code text} first — callers never hand-assemble {@code <strong>} themselves. */
     public static String bold(String text) {

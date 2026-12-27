@@ -4,6 +4,7 @@ import com.arthmatic.shumelahire.entity.*;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.NotificationDataRepository;
 import com.arthmatic.shumelahire.repository.UserDataRepository;
+import com.arthmatic.shumelahire.service.email.EmailBrandKit;
 import com.arthmatic.shumelahire.service.integration.EmailService;
 import com.arthmatic.shumelahire.service.integration.MsTeamsService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -65,6 +66,9 @@ public class NotificationService {
     @Value("${notification.sqs.queue-url:}")
     private String sqsQueueUrl;
 
+    @Value("${APP_URL:}")
+    private String appUrl;
+
     @Async
     public void notifyApplicationSubmitted(Application application) {
         logger.info("Sending application submitted notification for application {}", application.getId());
@@ -79,9 +83,7 @@ public class NotificationService {
             "- Application ID: %s\n" +
             "- Submitted: %s\n\n" +
             "We will review your application and contact you regarding the next steps.\n\n" +
-            "Thank you for your interest in joining our organization.\n\n" +
-            "Best regards,\n" +
-            "HR Team",
+            "Thank you for your interest in joining our organization.",
             candidateNameOf(application),
             application.getJobTitle(),
             application.getJobTitle(),
@@ -110,13 +112,22 @@ public class NotificationService {
     public void notifyInterviewScheduled(Interview interview) {
         Application app = interview.getApplication();
         String subject = "Interview Scheduled";
+        String roundLabel = interview.getRound().getDisplayName().toLowerCase();
         String message = String.format(
             "Dear %s,\n\nYour %s for the position '%s' has been scheduled.\n\n" +
             "Date: %s\n\nBest regards,\nHR Team",
-            candidateNameOf(app), interview.getRound().getDisplayName().toLowerCase(), app.getJobTitle(),
+            candidateNameOf(app), roundLabel, app.getJobTitle(),
             interview.getScheduledAt());
+        String emailHtml = new EmailBrandKit(appUrl).render(
+            "Interview scheduled",
+            "Your interview is confirmed",
+            EmailBrandKit.paragraphOf("Dear ", EmailBrandKit.bold(candidateNameOf(app)), ",")
+                + EmailBrandKit.paragraphOf("Your " + roundLabel + " for the position ",
+                    EmailBrandKit.bold(app.getJobTitle()), " has been scheduled.")
+                + EmailBrandKit.detailsBox(EmailBrandKit.rows("Date", String.valueOf(interview.getScheduledAt())))
+                + EmailBrandKit.signOff());
         sendNotificationDirect(app.getApplicant().getId(), subject, message,
-            NotificationType.INTERVIEW_SCHEDULED, NotificationPriority.HIGH);
+            NotificationType.INTERVIEW_SCHEDULED, NotificationPriority.HIGH, emailHtml);
     }
 
     @Async
@@ -133,9 +144,7 @@ public class NotificationService {
             "- Withdrawal Date: %s\n" +
             "- Reason: %s\n\n" +
             "You are welcome to apply for other positions or reapply for this position in the future.\n\n" +
-            "Thank you for your interest in our organization.\n\n" +
-            "Best regards,\n" +
-            "HR Team",
+            "Thank you for your interest in our organization.",
             candidateNameOf(application),
             application.getJobTitle(),
             application.getJobTitle(),
@@ -161,9 +170,7 @@ public class NotificationService {
             "- Department: %s\n" +
             "- Application ID: %s\n\n" +
             "We will be in touch soon regarding the next steps in our selection process.\n\n" +
-            "Thank you for your continued interest in our organization.\n\n" +
-            "Best regards,\n" +
-            "HR Team",
+            "Thank you for your continued interest in our organization.",
             candidateNameOf(application),
             application.getJobTitle(),
             application.getJobTitle(),
@@ -192,9 +199,7 @@ public class NotificationService {
             "We have sent you a consent form (%s) that needs your signature as part of your " +
             "application for '%s'.\n\n" +
             "Please check your email for a message from our document-signing partner with a " +
-            "link to review and sign it.\n\n" +
-            "Best regards,\n" +
-            "HR Team",
+            "link to review and sign it.",
             candidateNameOf(application),
             consent.getConsentType().getDisplayName(),
             application.getJobTitle()
@@ -212,7 +217,7 @@ public class NotificationService {
         String subject = "Interview Rescheduled";
         String message = String.format(
             "Dear %s,\n\nYour interview for the position '%s' has been rescheduled.\n\n" +
-            "New Date: %s\nReason: %s\n\nBest regards,\nHR Team",
+            "New Date: %s\nReason: %s",
             candidateNameOf(app), app.getJobTitle(),
             interview.getScheduledAt(), interview.getRescheduleReason());
         sendNotificationDirect(app.getApplicant().getId(), subject, message,
@@ -225,7 +230,7 @@ public class NotificationService {
         String subject = "Interview Cancelled";
         String message = String.format(
             "Dear %s,\n\nWe regret to inform you that your interview for the position '%s' has been cancelled.\n\n" +
-            "Reason: %s\n\nWe will be in touch regarding next steps.\n\nBest regards,\nHR Team",
+            "Reason: %s\n\nWe will be in touch regarding next steps.",
             candidateNameOf(app), app.getJobTitle(),
             interview.getCancellationReason());
         sendNotificationDirect(app.getApplicant().getId(), subject, message,
@@ -238,7 +243,7 @@ public class NotificationService {
         String subject = "Interview Completed";
         String message = String.format(
             "Dear %s,\n\nThank you for completing your interview for the position '%s'.\n\n" +
-            "We are reviewing all candidates and will be in touch soon.\n\nBest regards,\nHR Team",
+            "We are reviewing all candidates and will be in touch soon.",
             candidateNameOf(app), app.getJobTitle());
         sendNotificationDirect(app.getApplicant().getId(), subject, message,
             NotificationType.INTERVIEW_COMPLETED, NotificationPriority.MEDIUM);
@@ -282,7 +287,7 @@ public class NotificationService {
         String subject = "Interview Postponed";
         String message = String.format(
             "Dear %s,\n\nYour interview for the position '%s' has been postponed.\n\n" +
-            "Reason: %s\n\nWe will be in touch with a new date.\n\nBest regards,\nHR Team",
+            "Reason: %s\n\nWe will be in touch with a new date.",
             candidateNameOf(app), app == null ? "the position" : app.getJobTitle(),
             reason == null || reason.isBlank() ? "Not stated" : reason);
         sendNotificationDirect(app.getApplicant().getId(), subject, message,
@@ -352,8 +357,18 @@ public class NotificationService {
             "Dear %s,\n\nCongratulations! We are pleased to extend an offer for the position '%s' in the %s department.\n\n" +
             "Please review the offer details and let us know your decision.\n\nBest regards,\nHR Team",
             candidateNameOf(app), offer.getJobTitle(), offer.getDepartment());
+        String emailHtml = new EmailBrandKit(appUrl).render(
+            "Offer extended",
+            "Congratulations — we have an offer for you",
+            EmailBrandKit.paragraphOf("Dear ", EmailBrandKit.bold(candidateNameOf(app)), ",")
+                + EmailBrandKit.paragraph("We are pleased to extend an offer for the position below. "
+                    + "Please review the offer details and let us know your decision.")
+                + EmailBrandKit.detailsBox(EmailBrandKit.rows(
+                    "Position", offer.getJobTitle(),
+                    "Department", offer.getDepartment()))
+                + EmailBrandKit.signOff());
         sendNotificationDirect(recipientId, subject, message,
-            NotificationType.OFFER_EXTENDED, NotificationPriority.HIGH);
+            NotificationType.OFFER_EXTENDED, NotificationPriority.HIGH, emailHtml);
     }
 
     @Async
@@ -409,7 +424,7 @@ public class NotificationService {
         String subject = "Offer Update";
         String message = String.format(
             "Dear %s,\n\nWe regret to inform you that the offer for the position '%s' has been withdrawn.\n\n" +
-            "We appreciate your interest and wish you the best.\n\nBest regards,\nHR Team",
+            "We appreciate your interest and wish you the best.",
             candidateNameOf(app), offer.getJobTitle());
         sendNotificationDirect(recipientId, subject, message,
             NotificationType.OFFER_WITHDRAWN, NotificationPriority.HIGH);
@@ -525,7 +540,7 @@ public class NotificationService {
         String message = String.format(
             "Dear %s,\n\nThank you for your interest in the position '%s'.\n\n" +
             "After careful consideration, we have decided to move forward with other candidates.\n\n" +
-            "We encourage you to apply for other opportunities with us.\n\nBest regards,\nHR Team",
+            "We encourage you to apply for other opportunities with us.",
             candidateNameOf(application), application.getJobTitle());
         sendNotificationDirect(application.getApplicant().getId(), subject, message,
             NotificationType.APPLICATION_REJECTED, NotificationPriority.HIGH);
@@ -544,6 +559,12 @@ public class NotificationService {
 
     private void sendNotificationDirect(String applicantId, String subject, String message,
                                         NotificationType type, NotificationPriority priority) {
+        sendNotificationDirect(applicantId, subject, message, type, priority, null);
+    }
+
+    private void sendNotificationDirect(String applicantId, String subject, String message,
+                                        NotificationType type, NotificationPriority priority,
+                                        String emailHtmlOverride) {
         try {
             Applicant applicant = applicantRepository.findById(applicantId)
                     .orElseThrow(() -> new IllegalArgumentException("Applicant not found: " + applicantId));
@@ -563,7 +584,7 @@ public class NotificationService {
                 if (sqsEnabled && sqsClient != null && !sqsQueueUrl.isEmpty()) {
                     sent = publishToSqs(applicant, subject, message, NotificationChannel.EMAIL, type.name());
                 } else {
-                    sent = sendEmail(applicant.getEmail(), subject, message);
+                    sent = sendEmail(applicant.getEmail(), subject, message, emailHtmlOverride);
                 }
             } catch (Exception e) {
                 logger.error("Error sending notification to applicant {}: {}", applicantId, e.getMessage());
@@ -648,12 +669,31 @@ public class NotificationService {
             noticeDays
         );
 
+        String candidateName = entry.getApplicant().getName() != null ? entry.getApplicant().getName() : "Candidate";
+        String emailHtml = new EmailBrandKit(appUrl).render(
+            "Data retention notice",
+            "Your talent pool entry is about to expire",
+            EmailBrandKit.paragraphOf("Dear ", EmailBrandKit.bold(candidateName), ",")
+                + EmailBrandKit.paragraphOf("You are currently on our talent pool ", EmailBrandKit.bold(poolName),
+                    ", which means we may contact you about future opportunities that match your background.")
+                + EmailBrandKit.paragraph("We only keep candidate details for as long as we have a reason to. "
+                    + "Your entry has now reached that point, so unless we hear from you we will delete it in "
+                    + noticeDays + " days.")
+                + EmailBrandKit.paragraph("If you would like to stay on the pool, reply to this message and we "
+                    + "will keep your details on file. If you would rather be removed, you do not need to do anything.")
+                + EmailBrandKit.signOff());
+
         sendNotification(entry.getApplicant().getId(), subject, message,
-                        NotificationChannel.EMAIL, "TALENT_POOL_RETENTION_EXPIRING");
+                        NotificationChannel.EMAIL, "TALENT_POOL_RETENTION_EXPIRING", emailHtml);
     }
 
     private void sendNotification(String applicantId, String subject, String message,
                                  NotificationChannel channel, String eventType) {
+        sendNotification(applicantId, subject, message, channel, eventType, null);
+    }
+
+    private void sendNotification(String applicantId, String subject, String message,
+                                 NotificationChannel channel, String eventType, String emailHtmlOverride) {
         try {
             Applicant applicant = applicantRepository.findById(applicantId)
                     .orElseThrow(() -> new IllegalArgumentException("Applicant not found: " + applicantId));
@@ -690,7 +730,7 @@ public class NotificationService {
                 } else {
                     switch (channel) {
                         case EMAIL:
-                            sent = sendEmail(applicant.getEmail(), subject, message);
+                            sent = sendEmail(applicant.getEmail(), subject, message, emailHtmlOverride);
                             break;
                         case IN_APP:
                             sent = true;
@@ -759,12 +799,31 @@ public class NotificationService {
         }
     }
 
-    private boolean sendEmail(String email, String subject, String message) {
+    private boolean sendEmail(String email, String subject, String plainMessage) {
+        return sendEmail(email, subject, plainMessage, null);
+    }
+
+    /**
+     * {@code emailHtmlOverride}, when given, is sent as-is instead of the generic {@link
+     * EmailBrandKit#fromPlainText} conversion of {@code plainMessage} — for the handful of
+     * composers that build a real bespoke branded layout instead of an auto-converted one.
+     * {@code plainMessage} is unaffected either way; it is what the in-app notification center
+     * and the SQS payload keep showing, since {@code GET /api/notifications} returns both EMAIL
+     * and IN_APP rows through the same field.
+     */
+    private boolean sendEmail(String email, String subject, String plainMessage, String emailHtmlOverride) {
         if (!emailEnabled) {
             logger.info("Email sending is disabled - would send to {}: {}", email, subject);
             return true;
         }
-        return emailService.sendEmail(email, subject, message);
+        String html = emailHtmlOverride != null ? emailHtmlOverride : brandEmailBody(subject, plainMessage);
+        return emailService.sendEmail(email, subject, html);
+    }
+
+    private String brandEmailBody(String title, String plainTextMessage) {
+        EmailBrandKit kit = new EmailBrandKit(appUrl);
+        String body = EmailBrandKit.fromPlainText(plainTextMessage) + EmailBrandKit.signOff();
+        return kit.render(null, title, body);
     }
 
     @Transactional(readOnly = true)
@@ -846,32 +905,32 @@ public class NotificationService {
         return switch (application.getStatus()) {
             case SCREENING -> String.format(
                 "Dear %s,\n\nYour application for '%s' is now under review by our hiring team.\n\n" +
-                "We will contact you soon with the next steps.\n\nBest regards,\nHR Team",
+                "We will contact you soon with the next steps.",
                 applicantName, jobTitle);
             case INTERVIEW_SCHEDULED -> String.format(
                 "Dear %s,\n\nGreat news! We would like to invite you for an interview for the position '%s'.\n\n" +
-                "We will send you the interview details separately.\n\nBest regards,\nHR Team",
+                "We will send you the interview details separately.",
                 applicantName, jobTitle);
             case INTERVIEW_COMPLETED -> String.format(
                 "Dear %s,\n\nThank you for taking the time to interview for the position '%s'.\n\n" +
-                "We are currently reviewing all candidates and will be in touch soon.\n\nBest regards,\nHR Team",
+                "We are currently reviewing all candidates and will be in touch soon.",
                 applicantName, jobTitle);
             case OFFER_PENDING, OFFERED -> String.format(
                 "Dear %s,\n\nCongratulations! We are pleased to extend an offer for the position '%s'.\n\n" +
-                "Please review the offer details and let us know your decision.\n\nBest regards,\nHR Team",
+                "Please review the offer details and let us know your decision.",
                 applicantName, jobTitle);
             case HIRED -> String.format(
                 "Dear %s,\n\nWelcome to the team! We are excited to have you join us in the role of '%s'.\n\n" +
-                "We will send you onboarding information separately.\n\nBest regards,\nHR Team",
+                "We will send you onboarding information separately.",
                 applicantName, jobTitle);
             case REJECTED -> String.format(
                 "Dear %s,\n\nThank you for your interest in the position '%s'.\n\n" +
                 "After careful consideration, we have decided to move forward with other candidates.\n\n" +
-                "We encourage you to apply for other opportunities with us.\n\nBest regards,\nHR Team",
+                "We encourage you to apply for other opportunities with us.",
                 applicantName, jobTitle);
             default -> String.format(
                 "Dear %s,\n\nYour application for '%s' has been updated.\n\n" +
-                "Current Status: %s\n\nBest regards,\nHR Team",
+                "Current Status: %s",
                 applicantName, jobTitle, currentStatus);
         };
     }
