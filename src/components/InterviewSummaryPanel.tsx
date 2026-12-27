@@ -279,7 +279,11 @@ export default function InterviewSummaryPanel({
 
   const handleCancel = async (interviewId: number) => {
     await doAction(`cancel-${interviewId}`, `/api/interviews/${interviewId}/cancel`, {
-      reason: cancelReason || 'Cancelled',
+      // Register #126: this used to be `cancelReason || 'Cancelled'`. A blank box became a
+      // literal that is persisted as cancellationReason and sent to the candidate and the whole
+      // panel as the stated reason the interview was called off. The button below is now disabled
+      // until the box has something in it, so there is nothing left to default to.
+      reason: cancelReason.trim(),
       cancelledBy: user?.id ?? '',
     });
     setCancelId(null);
@@ -771,13 +775,15 @@ export default function InterviewSummaryPanel({
                           type="text"
                           value={cancelReason}
                           onChange={e => setCancelReason(e.target.value)}
-                          placeholder="Reason for cancellation"
+                          placeholder="Reason for cancellation (required)"
+                          required
+                          aria-required
                           className="w-full px-3 py-1.5 border border-red-200 rounded-control text-sm focus:ring-2 focus:ring-red-500/60"
                         />
                         <div className="flex gap-2">
                           <button
                             onClick={() => handleCancel(interview.id)}
-                            disabled={actionLoading !== null}
+                            disabled={actionLoading !== null || !cancelReason.trim()}
                             className="px-3 py-1.5 bg-red-600 text-white text-xs font-medium rounded-full hover:bg-red-700 disabled:opacity-50"
                           >
                             {actionLoading === `cancel-${interview.id}` ? 'Cancelling...' : 'Confirm Cancel'}

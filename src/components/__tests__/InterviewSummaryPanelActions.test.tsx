@@ -146,13 +146,58 @@ describe('InterviewSummaryPanel — start/complete actions', () => {
 
     await user.click(await screen.findByText('Panel round'));
     await user.click(await screen.findByText('Cancel'));
-    await user.type(screen.getByPlaceholderText('Reason for cancellation'), 'Candidate withdrew');
+    await user.type(screen.getByPlaceholderText(/Reason for cancellation/), 'Candidate withdrew');
     await user.click(screen.getByText('Confirm Cancel'));
 
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledWith(
       '/api/interviews/4/cancel?reason=Candidate+withdrew&cancelledBy=user-42',
       expect.objectContaining({ method: 'POST' }),
     ));
+  });
+
+  /**
+   * Register #126: the cancel reason used to be `cancelReason || 'Cancelled'`.
+   *
+   * <p>A blank box therefore became a literal, which `InterviewService` persists as
+   * `cancellationReason` and `notifyInterviewCancelled` sends to the candidate and every panellist
+   * as the reason their interview was called off — a sentence nobody wrote, stated in IDC's name.
+   */
+  it('will not cancel until a reason is given', async () => {
+    stub([SCHEDULED_ACTIVE]);
+    const user = userEvent.setup();
+    render(<InterviewSummaryPanel applicationId="app-1" candidateName="Thandi" jobTitle="HR Business Partner" />);
+
+    await user.click(await screen.findByText('Panel round'));
+    await user.click(await screen.findByText('Cancel'));
+
+    expect(screen.getByText('Confirm Cancel')).toBeDisabled();
+
+    // Whitespace is not a reason, and must not become 'Cancelled' either.
+    await user.type(screen.getByPlaceholderText(/Reason for cancellation/), '   ');
+    expect(screen.getByText('Confirm Cancel')).toBeDisabled();
+
+    await user.type(screen.getByPlaceholderText(/Reason for cancellation/), 'Requisition withdrawn');
+    expect(screen.getByText('Confirm Cancel')).toBeEnabled();
+  });
+
+  it('never sends the literal the blank box used to default to', async () => {
+    stub([SCHEDULED_ACTIVE]);
+    const user = userEvent.setup();
+    render(<InterviewSummaryPanel applicationId="app-1" candidateName="Thandi" jobTitle="HR Business Partner" />);
+
+    await user.click(await screen.findByText('Panel round'));
+    await user.click(await screen.findByText('Cancel'));
+    await user.type(screen.getByPlaceholderText(/Reason for cancellation/), 'Requisition withdrawn');
+    await user.click(screen.getByText('Confirm Cancel'));
+
+    await waitFor(() => {
+      const cancelCall = mockApiFetch.mock.calls.find(
+        ([path]) => typeof path === 'string' && path.includes('/cancel?'),
+      );
+      expect(cancelCall).toBeDefined();
+      expect(String(cancelCall![0])).toContain('reason=Requisition+withdrawn');
+      expect(String(cancelCall![0])).not.toContain('reason=Cancelled');
+    });
   });
 
   it('sends the new time under newScheduledAt (not scheduledAt) plus rescheduledBy as query params', async () => {

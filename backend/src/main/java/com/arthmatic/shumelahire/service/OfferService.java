@@ -231,7 +231,26 @@ public class OfferService {
     return savedOffer;
   }
 
+  /**
+   * Refuses an offer ending that does not say why.
+   *
+   * <p>Register #126. All three endings read their reason out of a {@code Map<String, String>} with
+   * no validation, and the reason is persisted and — for a rejection — emailed onward as the stated
+   * reason for the decision. The approval panel was sending the literal {@code 'Rejected'} and the
+   * offers page allowed a blank submit, so the field recorded a sentence nobody had written or
+   * nothing at all.
+   *
+   * <p>Deliberately not applied to approve, negotiate or escalate: those notes are genuinely
+   * optional, and none of them closes the offer.
+   */
+  private static void requireReasonForEnding(String action, String reason) {
+    if (reason == null || reason.isBlank()) {
+      throw new IllegalArgumentException("A reason is required to " + action + " an offer.");
+    }
+  }
+
   public Offer rejectOffer(String id, String rejectionReason, String rejectedBy) {
+    requireReasonForEnding("reject", rejectionReason);
     Offer offer = getOfferOrThrow(id);
 
     if (!offer.getStatus().canTransitionTo(OfferStatus.DRAFT)) {
@@ -324,6 +343,7 @@ public class OfferService {
   }
 
   public Offer withdrawOffer(String id, String withdrawalReason, String withdrawnBy) {
+    requireReasonForEnding("withdraw", withdrawalReason);
     Offer offer = getOfferOrThrow(id);
 
     if (!offer.canBeWithdrawn()) {
@@ -394,6 +414,7 @@ public class OfferService {
   }
 
   public Offer declineOffer(String id, String declineReason, String declinedBy) {
+    requireReasonForEnding("decline", declineReason);
     Offer offer = getOfferOrThrow(id);
 
     if (!offer.getStatus().canTransitionTo(OfferStatus.DECLINED)) {

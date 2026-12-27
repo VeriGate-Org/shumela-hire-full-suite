@@ -95,6 +95,7 @@ public class InterviewItem {
     private String completedAt;
     private String cancelledAt;
     private String cancellationReason;
+    private String postponementReason;
 
     // ── Table keys ───────────────────────────────────────────────────────────
 
@@ -322,4 +323,6 @@ public class InterviewItem {
 
     public String getCancellationReason() { return cancellationReason; }
     public void setCancellationReason(String cancellationReason) { this.cancellationReason = cancellationReason; }
+    public String getPostponementReason() { return postponementReason; }
+    public void setPostponementReason(String postponementReason) { this.postponementReason = postponementReason; }
 }

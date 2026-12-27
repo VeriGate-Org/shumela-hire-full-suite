@@ -131,4 +131,58 @@ class PipelineServiceTest {
                 "cleared", null, "hr-1", false, null);
         verify(teamNotifier).candidateMoved(application, PipelineStage.BACKGROUND_CHECK, PipelineStage.OFFER_PREPARATION);
     }
+
+    /**
+     * Register #126: the reason used to be recorded only when the move also changed the status.
+     *
+     * <p>{@code alignStatus} returned early whenever the computed status matched the current one,
+     * and the reason assignment sat <em>after</em> that return.
+     *
+     * <p>Narrower than it first looked: {@code moveApplicationToStage} refuses a same-stage move
+     * outright, so the everyday "reject something already rejected" never reaches here. What does
+     * reach it is an application already holding the terminal <em>status</em> while still sitting at
+     * an earlier <em>stage</em> — the stage move is legal, the status does not change, and the
+     * reason was silently dropped while the call reported success.
+     */
+    @Test
+    @DisplayName("A rejection records its reason even when the status was already REJECTED")
+    void reasonIsKeptWhenTheStatusDoesNotMove() {
+        application.setStatus(ApplicationStatus.REJECTED);
+        application.setPipelineStage(PipelineStage.FIRST_INTERVIEW);
+
+        service.moveApplicationToStage(application, PipelineStage.REJECTED, TransitionType.REJECTION,
+                "Withdrew from the process", null, "hr-1", false, null);
+
+        assertEquals("Withdrew from the process", application.getRejectionReason());
+    }
+
+    @Test
+    @DisplayName("A second withdrawal keeps the time the candidacy actually ended")
+    void withdrawnAtIsStampedOnceOnly() {
+        application.setStatus(ApplicationStatus.WITHDRAWN);
+        application.setPipelineStage(PipelineStage.FIRST_INTERVIEW);
+        java.time.LocalDateTime originally = java.time.LocalDateTime.now().minusDays(4);
+        application.setWithdrawnAt(originally);
+
+        service.moveApplicationToStage(application, PipelineStage.WITHDRAWN, TransitionType.WITHDRAWAL,
+                "Confirmed by email", null, "hr-1", false, null);
+
+        // Re-stamping would replace the moment the candidacy ended with the moment somebody
+        // repeated the instruction.
+        assertEquals(originally, application.getWithdrawnAt());
+        assertEquals("Confirmed by email", application.getWithdrawalReason());
+    }
+
+    @Test
+    @DisplayName("A move with no reason leaves an existing one alone rather than nulling it")
+    void anAbsentReasonDoesNotEraseTheStoredOne() {
+        application.setStatus(ApplicationStatus.REJECTED);
+        application.setPipelineStage(PipelineStage.FIRST_INTERVIEW);
+        application.setRejectionReason("Did not meet the minimum requirement");
+
+        service.moveApplicationToStage(application, PipelineStage.REJECTED, TransitionType.REJECTION,
+                null, null, "hr-1", false, null);
+
+        assertEquals("Did not meet the minimum requirement", application.getRejectionReason());
+    }
 }

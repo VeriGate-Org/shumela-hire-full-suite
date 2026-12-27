@@ -137,17 +137,34 @@ public class PipelineService {
     private static void alignStatus(Application application, String reason) {
         ApplicationStatus before = application.getStatus();
         ApplicationStatus after = StatusStageAlignment.statusAfterMove(before, application.getPipelineStage());
-        if (after == before) {
-            return;
+        if (after != before) {
+            application.setStatus(after);
         }
-        application.setStatus(after);
-        // The same fields a status change fills in.
+
+        // Register #126: the reason used to live behind the early return above, so it was recorded
+        // only when this call was also what moved the status. A reject or withdraw landing on an
+        // application already at that status dropped the reason silently and reported success —
+        // the caller supplied a required reason and nothing kept it.
         if (after == ApplicationStatus.WITHDRAWN) {
-            application.setWithdrawnAt(LocalDateTime.now());
-            application.setWithdrawalReason(reason);
+            // Only stamped once. Re-stamping on a second withdrawal call would overwrite the time
+            // the candidacy actually ended with the time somebody repeated the instruction.
+            if (application.getWithdrawnAt() == null) {
+                application.setWithdrawnAt(LocalDateTime.now());
+            }
+            application.setWithdrawalReason(retaining(application.getWithdrawalReason(), reason));
         } else if (after == ApplicationStatus.REJECTED || after == ApplicationStatus.OFFER_DECLINED) {
-            application.setRejectionReason(reason);
+            application.setRejectionReason(retaining(application.getRejectionReason(), reason));
         }
+    }
+
+    /**
+     * The incoming reason where one was given, otherwise what is already stored.
+     *
+     * <p>Same rule as {@code ApplicationService.retaining} — a caller that said nothing is not a
+     * caller asking for the stored reason to be deleted.
+     */
+    private static String retaining(String existing, String incoming) {
+        return (incoming == null || incoming.isBlank()) ? existing : incoming;
     }
 
     public PipelineTransition rejectApplication(String applicationId, PipelineStage rejectionStage, 
