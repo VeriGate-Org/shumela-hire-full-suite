@@ -12,8 +12,11 @@ import com.arthmatic.shumelahire.repository.InterviewDataRepository;
 import com.arthmatic.shumelahire.repository.InterviewFeedbackDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.UserDataRepository;
+import com.arthmatic.shumelahire.dto.CandidateComparisonResponse;
 import com.arthmatic.shumelahire.service.InterviewScoringService.SectionAverage;
+import com.arthmatic.shumelahire.service.pdf.CandidateComparisonPdfRenderer;
 import com.arthmatic.shumelahire.service.pdf.InterviewsReportPdfRenderer;
+import com.arthmatic.shumelahire.service.scoring.CandidateComparisonService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -47,6 +50,9 @@ public class ReportingService {
 
     @Autowired
     private InterviewScoringService interviewScoringService;
+
+    @Autowired
+    private CandidateComparisonService candidateComparisonService;
 
     @Autowired
     private PerformanceAnalyticsService performanceAnalyticsService;
@@ -356,6 +362,16 @@ public class ReportingService {
                 .toList();
 
         return InterviewsReportPdfRenderer.renderSingleInterviewWithDetail(row, subtitle, questionScores);
+    }
+
+    /** Register #124 (planned): a branded, landscape PDF export of the candidate comparison
+     *  screen (register #115). Reuses the same {@code getComparison} the screen itself calls, so
+     *  there's exactly one place that computes the weighted scores — this never re-derives them.
+     *  Lets {@code getComparison}'s own {@code IllegalArgumentException} (unknown requisition)
+     *  propagate untouched, the same as every other {@code generate*} method here. */
+    public byte[] generateCandidateComparisonPdf(String requisitionId) throws IOException {
+        CandidateComparisonResponse response = candidateComparisonService.getComparison(requisitionId);
+        return CandidateComparisonPdfRenderer.render(response);
     }
 
     public String generateApplicantsCSV() {

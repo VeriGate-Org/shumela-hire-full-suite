@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowLeftIcon, CheckBadgeIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, CheckBadgeIcon, DocumentArrowDownIcon } from '@heroicons/react/24/outline';
 import PageWrapper from '@/components/PageWrapper';
 import IdentityBand from '@/components/record/IdentityBand';
 import ErrorState from '@/components/ErrorState';
@@ -12,6 +12,7 @@ import PreferredCandidateBanner from '@/components/requisitions/PreferredCandida
 import SignOffPanel from '@/components/requisitions/SignOffPanel';
 import { useToast } from '@/components/Toast';
 import { apiFetch, refusalMessage } from '@/lib/api-fetch';
+import { candidateComparisonReportService } from '@/services/candidateComparisonReportService';
 import {
   CandidateComparisonResponse,
   CandidateComparisonRow,
@@ -63,6 +64,7 @@ export default function CandidateComparisonClientPage() {
   const [justification, setJustification] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const fetchComparison = useCallback(async () => {
     try {
@@ -126,6 +128,17 @@ export default function CandidateComparisonClientPage() {
     }
   };
 
+  const downloadPdf = async () => {
+    try {
+      setDownloadingPdf(true);
+      await candidateComparisonReportService.downloadComparisonPdf(requisitionId);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not download the comparison PDF', 'error');
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   const backButton = (
     <button
       type="button"
@@ -134,6 +147,18 @@ export default function CandidateComparisonClientPage() {
     >
       <ArrowLeftIcon className="w-4 h-4" />
       Back to requisition
+    </button>
+  );
+
+  const downloadButton = (
+    <button
+      type="button"
+      onClick={downloadPdf}
+      disabled={downloadingPdf}
+      className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:text-primary/80 disabled:opacity-50 disabled:cursor-not-allowed mb-4"
+    >
+      <DocumentArrowDownIcon className="w-4 h-4" />
+      {downloadingPdf ? 'Generating…' : 'Download PDF'}
     </button>
   );
 
@@ -163,7 +188,10 @@ export default function CandidateComparisonClientPage() {
 
   return (
     <PageWrapper>
-      {backButton}
+      <div className="flex items-center justify-between">
+        {backButton}
+        {downloadButton}
+      </div>
 
       <IdentityBand
         eyebrow="Candidate comparison"
