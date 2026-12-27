@@ -490,10 +490,16 @@ public class JobPostingController {
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<?> closeJobPosting(@PathVariable String id,
                                              @RequestParam(required = false) String closedBy,
+                                             // Register #126: closing ends every live candidacy
+                                             // under the posting, and had no reason parameter at
+                                             // all. Required by the service, not by Spring, so the
+                                             // refusal arrives as a readable 400 rather than a
+                                             // binding error.
+                                             @RequestParam(required = false) String closureReason,
                                                Authentication authentication) {
         closedBy = actor(authentication, closedBy);
         try {
-            JobPostingResponse response = jobPostingService.closeJobPosting(id, closedBy);
+            JobPostingResponse response = jobPostingService.closeJobPosting(id, closedBy, closureReason);
             return ResponseEntity.ok(forViewer(response, authentication));
         } catch (IllegalArgumentException | IllegalStateException e) {
             logger.warn("Failed to close job posting {}: {}", id, e.getMessage());
@@ -512,9 +518,20 @@ public class JobPostingController {
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
     public ResponseEntity<?> deleteJobPosting(@PathVariable String id,
-                                              @RequestParam String deletedBy) {
+                                              @RequestParam(required = false) String deletedBy,
+                                              Authentication authentication) {
         try {
-            jobPostingService.deleteJobPosting(id, deletedBy);
+            // Register #126: this was `@RequestParam String deletedBy` — required — while both
+            // callers on the job-postings page send `deletedBy` in a JSON body with no query
+            // string, so every delete was rejected at binding with
+            // `Required request parameter 'deletedBy' ... is not present` and the service was never
+            // reached. Reproduced in JobPostingDeleteBindingTest before being called a bug.
+            //
+            // Fixed here rather than at the two call sites: a body on a DELETE is ill-defined and
+            // intermediaries drop it, and a client-asserted actor identity should not be trusted
+            // anyway. Same `actor(...)` helper every other mutation in this controller uses — the
+            // principal wins, with any supplied value as the fallback.
+            jobPostingService.deleteJobPosting(id, actor(authentication, deletedBy));
             return ResponseEntity.noContent().build();
         } catch (IllegalArgumentException | IllegalStateException e) {
             logger.warn("Failed to delete job posting {}: {}", id, e.getMessage());

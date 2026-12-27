@@ -209,11 +209,31 @@ describe('InterviewSummaryPanel — start/complete actions', () => {
     await user.click(await screen.findByText('Reschedule'));
     const [dateInput] = screen.getAllByDisplayValue('');
     await user.type(dateInput, '2027-01-05T14:00');
+    // Register #126: a reason is now required here too. It used to default to the literal
+    // 'Rescheduled', which reaches the candidate and the whole panel by email.
+    await user.type(screen.getByPlaceholderText(/Reason for rescheduling/), 'Panel chair unavailable');
     await user.click(screen.getByText('Confirm Reschedule'));
 
     await waitFor(() => expect(mockApiFetch).toHaveBeenCalledWith(
       expect.stringMatching(/^\/api\/interviews\/4\/reschedule\?newScheduledAt=.*&rescheduledBy=user-42$/),
       expect.objectContaining({ method: 'POST' }),
     ));
+  });
+
+  it('will not reschedule until a reason is given', async () => {
+    stub([SCHEDULED_ACTIVE]);
+    const user = userEvent.setup();
+    render(<InterviewSummaryPanel applicationId="app-1" candidateName="Thandi" jobTitle="HR Business Partner" />);
+
+    await user.click(await screen.findByText('Panel round'));
+    await user.click(await screen.findByText('Reschedule'));
+    const [dateInput] = screen.getAllByDisplayValue('');
+    await user.type(dateInput, '2027-01-05T14:00');
+
+    // A date alone used to be enough, and the reason silently became 'Rescheduled'.
+    expect(screen.getByText('Confirm Reschedule')).toBeDisabled();
+
+    await user.type(screen.getByPlaceholderText(/Reason for rescheduling/), 'Panel chair unavailable');
+    expect(screen.getByText('Confirm Reschedule')).toBeEnabled();
   });
 });

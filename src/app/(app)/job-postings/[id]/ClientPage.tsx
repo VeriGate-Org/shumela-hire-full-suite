@@ -4,6 +4,7 @@ import { isHrAdministrator } from '@/config/permissions';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import PageWrapper from '@/components/PageWrapper';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import IdentityBand from '@/components/record/IdentityBand';
 import DecisionBar, {
   PrimaryAction,
@@ -111,6 +112,8 @@ export default function JobPostingWorkflowPage() {
   const [notFound, setNotFound] = useState(false);
   const [acting, setActing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Register #126: window.prompt replaced by the shared dialog — see the foot of this component.
+  const [confirmingReject, setConfirmingReject] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [sourcingRequests, setSourcingRequests] = useState<SourcingRequest[]>([]);
@@ -348,12 +351,7 @@ export default function JobPostingWorkflowPage() {
             {posting.canBeRejected && (
               <DestructiveAction
                 disabled={acting}
-                onClick={() => {
-                  const reason = window.prompt(
-                    'Why is this being rejected? The reason is shown on the record and in the audit trail.',
-                  );
-                  if (reason && reason.trim()) void act('reject', { rejectionReason: reason.trim() });
-                }}
+                onClick={() => setConfirmingReject(true)}
               >
                 Reject
               </DestructiveAction>
@@ -701,6 +699,31 @@ export default function JobPostingWorkflowPage() {
           </div>
         </section>}
       </div>
+
+      {/*
+        Register #126: this was a `window.prompt`. It is not styleable, not translatable, cannot be
+        dismissed with the page's own affordances, and is suppressed outright by some browsers — a
+        rejection that silently does nothing. It also sat alone among this register's destructive
+        actions in having no confirmation step: the prompt *was* the confirmation.
+      */}
+      <ConfirmDialog
+        open={confirmingReject}
+        title="Reject this posting"
+        message="The posting goes back to its creator as rejected and they are notified. Your reason is shown on the record and in the audit trail."
+        confirmLabel={acting ? 'Rejecting…' : 'Reject posting'}
+        variant="danger"
+        reasonLabel="Reason for rejection"
+        reasonRequired
+        reasonPlaceholder="e.g. Grade and salary band do not match the approved structure"
+        onConfirm={(reason) => {
+          // reasonRequired already holds the button disabled while blank; this narrows the type
+          // without inventing a fallback value, which is the whole point of the register.
+          if (!reason) return;
+          setConfirmingReject(false);
+          void act('reject', { rejectionReason: reason });
+        }}
+        onCancel={() => setConfirmingReject(false)}
+      />
     </PageWrapper>
   );
 }

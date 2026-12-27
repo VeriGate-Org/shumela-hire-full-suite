@@ -240,6 +240,11 @@ public class InterviewService {
 
     public Interview rescheduleInterview(String id, LocalDateTime newScheduledAt, 
                                        String reason, String rescheduledBy) {
+        // Register #126: same rule as cancel and postpone. Rescheduling emails the candidate and
+        // the whole panel quoting this reason (register #118), and the panel was sending the
+        // literal 'Rescheduled' when its box was left blank. The reschedule-request accept path
+        // composes its reason from the requester's own, so it satisfies this.
+        requireReason("reschedule", reason);
         Interview interview = getInterviewById(id);
         
         if (!interview.canBeRescheduled()) {

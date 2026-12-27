@@ -182,6 +182,16 @@ export default function JobPostingWorkflow({ jobPosting, onStatusChange, current
       return;
     }
 
+    // Register #126: closing ends every live candidacy under the posting and unpublishes the
+    // advert. It had no reason at all — the dialog asked "are you sure" and recorded nothing.
+    if (action === 'close' && !notes?.trim()) {
+      setActionFeedback({
+        type: 'error',
+        message: 'A reason is required before closing a job posting.',
+      });
+      return;
+    }
+
     try {
       setLoading(action);
       setActionFeedback(null);
@@ -208,6 +218,7 @@ export default function JobPostingWorkflow({ jobPosting, onStatusChange, current
           break;
         case 'close':
           payload.append('closedBy', String(currentUserId));
+          payload.append('closureReason', notes?.trim() || '');
           break;
       }
 
@@ -1003,11 +1014,14 @@ export default function JobPostingWorkflow({ jobPosting, onStatusChange, current
                 : 'This will make the job posting visible to internal and external applicants. Proceed?'
             : pendingAction === 'unpublish'
               ? 'This will remove the job posting from public view. Proceed?'
-              : 'This will close the job posting and stop accepting applications. Proceed?'
+              : 'This closes the posting, stops it accepting applications and ends every candidacy still open beneath it. Your reason is recorded on the posting and in the audit trail.'
         }
         confirmLabel={pendingAction === 'publish' ? 'Publish' : pendingAction === 'unpublish' ? 'Unpublish' : 'Close'}
         variant={pendingAction === 'close' ? 'warning' : 'default'}
-        onConfirm={() => { const action = pendingAction!; setPendingAction(null); handleWorkflowAction(action); }}
+        reasonLabel={pendingAction === 'close' ? 'Reason for closing' : undefined}
+        reasonRequired={pendingAction === 'close'}
+        reasonPlaceholder="e.g. Post filled; remaining candidates informed"
+        onConfirm={(reason) => { const action = pendingAction!; setPendingAction(null); handleWorkflowAction(action, reason); }}
         onCancel={() => setPendingAction(null)}
       />
 

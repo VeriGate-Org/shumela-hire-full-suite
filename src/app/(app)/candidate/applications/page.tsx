@@ -706,7 +706,12 @@ export default function MyApplicationsPage() {
                 </button>
                 <button
                   onClick={handleWithdraw}
-                  disabled={withdrawLoading}
+                  // Register #126: the endpoint's DTO is @NotBlank, so a blank submit came back as
+                  // a 400 the candidate saw as a generic failure. ApplicationActions.tsx — the
+                  // other caller of this same endpoint — has always disabled correctly, so the
+                  // identical action behaved differently depending on which screen you reached it
+                  // from.
+                  disabled={withdrawLoading || !withdrawReason.trim()}
                   className="px-4 py-2 text-sm text-white bg-red-600 rounded-full hover:bg-red-700 disabled:opacity-50"
                 >
                   {withdrawLoading ? 'Withdrawing...' : 'Withdraw Application'}

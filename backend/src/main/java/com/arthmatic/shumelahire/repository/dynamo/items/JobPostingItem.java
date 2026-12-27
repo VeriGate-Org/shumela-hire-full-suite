@@ -81,6 +81,7 @@ public class JobPostingItem {
     private String publishedBy;
     private String approvalNotes;
     private String rejectionReason;
+    private String closureReason;
     private String rejectedBy;
     private String rejectedAt;
     private String internalNotes;
@@ -263,6 +264,8 @@ public class JobPostingItem {
 
     public String getRejectionReason() { return rejectionReason; }
     public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
+    public String getClosureReason() { return closureReason; }
+    public void setClosureReason(String closureReason) { this.closureReason = closureReason; }
 
     public String getInternalNotes() { return internalNotes; }
     public void setInternalNotes(String internalNotes) { this.internalNotes = internalNotes; }

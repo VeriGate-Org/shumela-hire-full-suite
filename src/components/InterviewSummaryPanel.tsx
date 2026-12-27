@@ -269,7 +269,12 @@ export default function InterviewSummaryPanel({
     if (!rescheduleDate) return;
     await doAction(`reschedule-${interviewId}`, `/api/interviews/${interviewId}/reschedule`, {
       newScheduledAt: rescheduleDate,
-      reason: rescheduleReason || 'Rescheduled',
+      // Register #126: this was `rescheduleReason || 'Rescheduled'`. Found by the
+      // noFabricatedReasons tripwire rather than by the audit that opened the register — the same
+      // defect as cancel, two lines away, and missed on the read-through. Rescheduling emails both
+      // the candidate and the whole panel (register #118), so the literal was stated to all of them
+      // as the reason their interview moved.
+      reason: rescheduleReason.trim(),
       rescheduledBy: user?.id ?? '',
     });
     setRescheduleId(null);
@@ -747,13 +752,15 @@ export default function InterviewSummaryPanel({
                           type="text"
                           value={rescheduleReason}
                           onChange={e => setRescheduleReason(e.target.value)}
-                          placeholder="Reason for rescheduling"
+                          placeholder="Reason for rescheduling (required)"
+                          required
+                          aria-required
                           className="w-full px-3 py-1.5 border border-border rounded-control text-sm focus:ring-2 focus:ring-gold-500/60"
                         />
                         <div className="flex gap-2">
                           <button
                             onClick={() => handleReschedule(interview.id)}
-                            disabled={!rescheduleDate || actionLoading !== null}
+                            disabled={!rescheduleDate || !rescheduleReason.trim() || actionLoading !== null}
                             className="px-3 py-1.5 bg-cta text-cta-foreground text-xs font-medium rounded-full hover:opacity-90 disabled:opacity-50"
                           >
                             {actionLoading === `reschedule-${interview.id}` ? 'Rescheduling...' : 'Confirm Reschedule'}
