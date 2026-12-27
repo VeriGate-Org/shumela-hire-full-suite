@@ -49,7 +49,6 @@ const LEGACY = [
   'app/(app)/expenses/page.tsx',
   'app/(app)/leave/encashment/page.tsx',
   'app/(app)/messages/page.tsx',
-  'app/(app)/notifications/page.tsx',
   'app/(app)/onboarding/page.tsx',
   'app/(app)/onboarding/templates/page.tsx',
   'app/(app)/payroll/payslips/page.tsx',
