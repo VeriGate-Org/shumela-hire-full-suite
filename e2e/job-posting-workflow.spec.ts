@@ -374,15 +374,25 @@ test.describe('Job posting workflow — every action still calls its endpoint', 
     expect(new URLSearchParams(captured.actions[0].body).get('unpublishedBy')).toBe('e2e-user');
   });
 
-  test('close posts to /close after confirmation', async ({ page }) => {
+  test('close posts to /close after confirmation, with a reason', async ({ page }) => {
     const captured = await openWorkflow(page, PUBLISHED);
 
     await page.getByRole('button', { name: /close posting/i }).click();
-    await page.getByRole('button', { name: /^close$/i }).click(); // ConfirmDialog
+
+    // Register #126 made this reason required: closing a posting ends every live candidacy beneath
+    // it and unpublishes the advert, and it previously recorded nothing about why. The confirm
+    // button stays disabled until the box has something in it, which is what this test caught when
+    // it was still clicking straight through.
+    const confirm = page.getByRole('button', { name: /^close$/i });
+    await expect(confirm).toBeDisabled();
+    await page.getByLabel(/reason for closing/i).fill('Post filled; remaining candidates informed');
+    await confirm.click();
 
     await expect.poll(() => captured.actions.length).toBe(1);
     expect(captured.actions[0].path).toBe(`/api/job-postings/${POSTING_ID}/close`);
-    expect(new URLSearchParams(captured.actions[0].body).get('closedBy')).toBe('e2e-user');
+    const body = new URLSearchParams(captured.actions[0].body);
+    expect(body.get('closedBy')).toBe('e2e-user');
+    expect(body.get('closureReason')).toBe('Post filled; remaining candidates informed');
   });
 
   test('submit-for-approval posts to /submit-for-approval', async ({ page }) => {
