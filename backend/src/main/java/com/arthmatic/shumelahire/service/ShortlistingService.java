@@ -653,6 +653,19 @@ public class ShortlistingService {
     @Transactional
     public ShortlistScore setShortlistedForApplication(String applicationId, boolean include,
                                                        String reason, String userId) {
+        // Register #126: removal has to say why; inclusion does not.
+        //
+        // The reason is stored as `overrideReason` — the same field the panel-override screen fills
+        // from a required textarea and the audit trail reads back as somebody's stated reason. The
+        // candidate-record button used to send the literal 'Removed from the shortlist' instead, so
+        // the identical decision was recorded honestly or fabricated depending only on which screen
+        // it was taken from. Only exclusion is checked: adding a candidate is reversible and its
+        // reason is a true description of where the click happened, not a stand-in for a judgement.
+        if (!include && (reason == null || reason.isBlank())) {
+            throw new IllegalArgumentException(
+                    "A reason is required to remove a candidate from the shortlist.");
+        }
+
         ShortlistScore score = shortlistScoreRepository.findByApplicationId(applicationId).orElse(null);
 
         if (score == null) {

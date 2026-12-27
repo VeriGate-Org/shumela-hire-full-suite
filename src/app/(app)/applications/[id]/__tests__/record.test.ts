@@ -5,6 +5,7 @@ import {
   decisionFor,
   hasEnded,
   isReversible,
+  needsReason,
   narrative,
   narrativeFilled,
   stagePosition,
@@ -247,5 +248,50 @@ describe('hasEnded', () => {
   it('counts a declined offer as ended', () => {
     expect(hasEnded('OFFER_DECLINED')).toBe(true);
     expect(hasEnded('OFFERED')).toBe(false);
+  });
+});
+
+/**
+ * Register #126 — which endings must be confirmed, and which must be explained.
+ *
+ * <p>The record page gated its confirmation dialog on `intent === 'destructive'`, a styling label
+ * only `REJECTED` carries. "Record withdrawal" and "Record decline" are styled `secondary` and
+ * "Mark as hired" `primary`, so all three ended a candidacy on a single click with nothing asked —
+ * while `isReversible` had listed every one of them as terminal from the start, consulted only for
+ * the wording inside a dialog that never opened for them. The gate now reads `isReversible`, which
+ * is why these two sets are pinned together here.
+ */
+describe('which endings are final, and which record a reason', () => {
+  const TERMINAL = ['REJECTED', 'WITHDRAWN', 'OFFER_DECLINED', 'HIRED'];
+
+  it.each(TERMINAL)('%s is irreversible, so it must be confirmed', (status) => {
+    expect(isReversible(status)).toBe(false);
+  });
+
+  it.each(['SCREENING', 'INTERVIEW_SCHEDULED', 'OFFER_PENDING', 'OFFERED'])(
+    '%s can still be changed, so it stays a single click',
+    (status) => {
+      expect(isReversible(status)).toBe(true);
+      expect(needsReason(status)).toBe(false);
+    },
+  );
+
+  it('asks for a reason on exactly the three endings with somewhere to store one', () => {
+    // rejectionReason / withdrawalReason / rejectionReason respectively.
+    expect(TERMINAL.filter(needsReason)).toEqual(['REJECTED', 'WITHDRAWN', 'OFFER_DECLINED']);
+  });
+
+  it('confirms a hire without demanding a reason for it', () => {
+    // Just as final, and still gated — but the case for hiring somebody is the record above it,
+    // and a required box here would only collect another sentence nobody meant.
+    expect(isReversible('HIRED')).toBe(false);
+    expect(needsReason('HIRED')).toBe(false);
+  });
+
+  it('never asks for a reason on something that is not an ending', () => {
+    const reasoned = ['SUBMITTED', 'SCREENING', 'INTERVIEW_SCHEDULED', 'INTERVIEW_COMPLETED',
+      'REFERENCE_CHECK', 'OFFER_PENDING', 'OFFERED', 'OFFER_ACCEPTED', 'HIRED',
+      'REJECTED', 'WITHDRAWN', 'OFFER_DECLINED'].filter(needsReason);
+    expect(reasoned.every((status) => !isReversible(status))).toBe(true);
   });
 });

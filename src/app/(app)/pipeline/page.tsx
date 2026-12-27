@@ -1007,13 +1007,24 @@ export default function PipelinePage() {
     setShowBulkRejectConfirm(true);
   };
 
-  const confirmBulkReject = async () => {
+  /**
+   * Register #126: the reason is new here, the field it lands in is not.
+   *
+   * <p>`ApplicationManagementController` has read `reason` off this body since it was written, and
+   * `ApplicationManagementService` guards it on non-blank before storing it as `rejectionReason`.
+   * No caller had ever filled the slot, so the most consequential action on the board — ending N
+   * candidacies at once — recorded nothing against any of them.
+   *
+   * <p>One reason covers the batch. Anyone with a distinct reason per candidate is not performing a
+   * bulk operation; they are performing several single ones, which already prompt individually.
+   */
+  const confirmBulkReject = async (reason?: string) => {
     setShowBulkRejectConfirm(false);
     const ids = Array.from(selectedIds);
     try {
       const response = await apiFetch('/api/applications/manage/bulk/status', {
         method: 'PUT',
-        body: JSON.stringify({ applicationIds: ids, status: 'REJECTED' }),
+        body: JSON.stringify({ applicationIds: ids, status: 'REJECTED', reason }),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       toast(`Rejected ${ids.length} candidates`, 'success');
@@ -2093,9 +2104,14 @@ export default function PipelinePage() {
       <ConfirmDialog
         open={showBulkRejectConfirm}
         title="Reject Candidates"
-        message={`Reject ${selectedIds.size} selected candidates?`}
+        message={`This ends ${selectedIds.size} ${
+          selectedIds.size === 1 ? 'candidacy' : 'candidacies'
+        } and cannot be undone. The reason is recorded against every one of them.`}
         confirmLabel="Reject"
         variant="danger"
+        reasonLabel={`Reason (applies to all ${selectedIds.size})`}
+        reasonRequired
+        reasonPlaceholder="e.g. Position filled internally"
         onConfirm={confirmBulkReject}
         onCancel={() => setShowBulkRejectConfirm(false)}
       />

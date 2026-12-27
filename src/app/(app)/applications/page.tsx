@@ -29,6 +29,9 @@ import {
 import { useToast } from '@/components/Toast';
 import BulkActionBar, { BulkSelect, BulkButton } from '@/components/record/BulkActionBar';
 import ConfirmDialog from '@/components/ConfirmDialog';
+// One definition of "ending that records a reason", shared with the single-application record page
+// so the bulk route cannot quietly diverge from the individual one.
+import { needsReason } from './[id]/record';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -285,7 +288,7 @@ export default function ApplicationsPage() {
 
   const clearSelection = () => setSelectedIds(new Set());
 
-  const runBulk = async () => {
+  const runBulk = async (reason?: string) => {
     if (!bulkConfirm) return;
     const { kind, value } = bulkConfirm;
     const ids = Array.from(selectedIds);
@@ -299,6 +302,10 @@ export default function ApplicationsPage() {
 
     const body: Record<string, unknown> = { applicationIds: ids };
     if (kind === 'status') body.status = value;
+    // Register #126: only the status endpoint has a reason to store, and only a terminal status
+    // asks for one. The stage and rating endpoints take no reason at all, so sending one would be
+    // silently dropped rather than recorded.
+    if (kind === 'status' && reason) body.reason = reason;
     if (kind === 'stage') body.pipelineStage = value;
     if (kind === 'rating') {
       body.ratings = Object.fromEntries(ids.map(id => [id, Number(value)]));
@@ -839,6 +846,20 @@ export default function ApplicationsPage() {
         }
         confirmLabel="Apply"
         variant="warning"
+        // A bulk status change to a terminal status ends every selected candidacy at once. The
+        // same rule as the single-application record page: the endings that have a field to store
+        // a reason must carry one.
+        reasonLabel={
+          bulkConfirm && bulkConfirm.kind === 'status' && needsReason(bulkConfirm.value)
+            ? `Reason (applies to all ${selectedIds.size})`
+            : undefined
+        }
+        reasonRequired={
+          bulkConfirm !== null
+          && bulkConfirm.kind === 'status'
+          && needsReason(bulkConfirm.value)
+        }
+        reasonPlaceholder="e.g. Position filled internally"
         onConfirm={runBulk}
         onCancel={() => setBulkConfirm(null)}
       />

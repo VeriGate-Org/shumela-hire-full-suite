@@ -273,6 +273,21 @@ export function isReversible(status: string): boolean {
   return !['REJECTED', 'WITHDRAWN', 'OFFER_DECLINED', 'HIRED'].includes(status);
 }
 
+/**
+ * Whether ending the candidacy this way should record a stated reason.
+ *
+ * <p>Register #126. Three of the four irreversible statuses have a field waiting for this —
+ * `REJECTED` and `OFFER_DECLINED` write `rejectionReason`, `WITHDRAWN` writes `withdrawalReason`
+ * — and the page sent none of them, so `ApplicationService` stored null.
+ *
+ * <p>`HIRED` is deliberately absent. It is just as irreversible and still confirms, but the reason
+ * for hiring somebody is the entire record above it; there is no field for one and inventing a
+ * prompt would only invite another stand-in sentence.
+ */
+export function needsReason(status: string): boolean {
+  return ['REJECTED', 'WITHDRAWN', 'OFFER_DECLINED'].includes(status);
+}
+
 /** One stage of the record and what it produced. */
 export interface NarrativeEntry {
   stage: string;
