@@ -159,6 +159,16 @@ public class JobPosting extends TenantAwareEntity {
     private LocalDateTime unpublishedAt;
     
     private LocalDateTime closedAt;
+
+    /**
+     * Why this posting was closed.
+     *
+     * <p>Register #126. Closing had no reason parameter anywhere — not on the entity, not on the
+     * endpoint, not in the audit line — yet it ends every live candidacy beneath the posting and
+     * unpublishes the advert. The confirmation dialog asked "are you sure" and recorded nothing
+     * about the answer.
+     */
+    private String closureReason;
     
     // Relationships
     @JsonIgnore
@@ -672,6 +682,14 @@ public class JobPosting extends TenantAwareEntity {
     
     public void setClosedAt(LocalDateTime closedAt) {
         this.closedAt = closedAt;
+    }
+
+    public String getClosureReason() {
+        return closureReason;
+    }
+
+    public void setClosureReason(String closureReason) {
+        this.closureReason = closureReason;
     }
     
     public List<Application> getApplications() {

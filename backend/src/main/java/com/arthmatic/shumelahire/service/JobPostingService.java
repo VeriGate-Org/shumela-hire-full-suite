@@ -503,6 +503,19 @@ public class JobPostingService {
     /**
      * Reject job posting
      */
+    /**
+     * Refuses a posting decision that does not say why.
+     *
+     * <p>Register #126. Both of these reach a person: a rejection is quoted back to the posting's
+     * creator, and a closure ends every live candidacy beneath the posting. A required parameter
+     * that accepts the empty string is not a requirement.
+     */
+    private static void requireReason(String action, String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("A reason is required to " + action + " a job posting.");
+        }
+    }
+
     public JobPostingResponse rejectJobPosting(String id, String rejectedBy, String rejectionReason) {
         logger.info("Rejecting job posting {} by user {}", id, rejectedBy);
         
@@ -512,7 +525,13 @@ public class JobPostingService {
             throw new IllegalStateException("Job posting cannot be rejected in current status: " + jobPosting.getStatus());
         }
         assertSecondPerson(jobPosting, rejectedBy);
-        
+
+        // Register #126: `@RequestParam String rejectionReason` is satisfied by an empty string, and
+        // nothing here checked. The workflow panel guarded it client-side; the detail page used a
+        // window.prompt; the API itself accepted "". The reason is quoted back to the creator in
+        // notifyApprovalDenied below, so an empty one is a notification that states nothing.
+        requireReason("reject", rejectionReason);
+
         jobPosting.setStatus(JobPostingStatus.REJECTED);
         jobPosting.setRejectionReason(rejectionReason);
         jobPosting.setRejectedBy(rejectedBy);
@@ -614,7 +633,7 @@ public class JobPostingService {
     /**
      * Close job posting
      */
-    public JobPostingResponse closeJobPosting(String id, String closedBy) {
+    public JobPostingResponse closeJobPosting(String id, String closedBy, String closureReason) {
         logger.info("Closing job posting {} by user {}", id, closedBy);
         
         JobPosting jobPosting = findJobPostingById(id);
@@ -622,9 +641,15 @@ public class JobPostingService {
         if (!jobPosting.canBeClosed()) {
             throw new IllegalStateException("Job posting cannot be closed in current status: " + jobPosting.getStatus());
         }
-        
+
+        // Register #126: closing had no reason anywhere — not on the entity, not on the endpoint,
+        // not in the audit line — while it ends every live candidacy under the posting and
+        // unpublishes the advert. The dialog asked "are you sure" and kept nothing of the answer.
+        requireReason("close", closureReason);
+
         jobPosting.setStatus(JobPostingStatus.CLOSED);
         jobPosting.setClosedAt(LocalDateTime.now());
+        jobPosting.setClosureReason(closureReason);
         
         JobPosting closedJobPosting = jobPostingRepository.save(jobPosting);
 
@@ -633,7 +658,8 @@ public class JobPostingService {
 
         // Log to audit
         auditLogService.logUserAction(closedBy, "JOB_POSTING_CLOSED", "JOB_POSTING", closedJobPosting.getId(),
-                                     closedJobPosting.getTitle() + " (ID: " + closedJobPosting.getId() + ")");
+                                     closedJobPosting.getTitle() + " (ID: " + closedJobPosting.getId() + ")"
+                                     + " - " + closureReason);
 
         notificationService.notifyJobClosed(closedJobPosting);
 
