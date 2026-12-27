@@ -69,6 +69,14 @@ public class Requisition extends TenantAwareEntity {
     private String hrApproverId;
 
     /**
+     * The Executive who approves this requisition's preferred candidate at the sign-off chain's
+     * APPROVED_BY stage ({@link com.arthmatic.shumelahire.entity.SignOffStage}) — register #125.
+     * No department-default resolution the way {@link #hrApproverId} has; set manually on the form
+     * or reassigned via the sign-off chain itself. Null means any Executive may approve.
+     */
+    private String executiveApproverId;
+
+    /**
      * Storage key and original filename of an uploaded job profile document, if one has been
      * attached. One file per requisition — no version history asked for, so two strings rather
      * than a document-attachment subsystem.
@@ -269,6 +277,9 @@ public class Requisition extends TenantAwareEntity {
     public void setPendingApproverId(String pendingApproverId) { this.pendingApproverId = pendingApproverId; }
     public String getHrApproverId() { return hrApproverId; }
     public void setHrApproverId(String hrApproverId) { this.hrApproverId = hrApproverId; }
+
+    public String getExecutiveApproverId() { return executiveApproverId; }
+    public void setExecutiveApproverId(String executiveApproverId) { this.executiveApproverId = executiveApproverId; }
 
     public String getJobProfileDocumentKey() { return jobProfileDocumentKey; }
     public void setJobProfileDocumentKey(String jobProfileDocumentKey) { this.jobProfileDocumentKey = jobProfileDocumentKey; }

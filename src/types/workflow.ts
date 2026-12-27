@@ -66,6 +66,9 @@ export interface RequisitionData {
   pendingApproverId?: string;
   /** HR Manager who decides the HR stage; null/absent means any HR Manager. */
   hrApproverId?: string | null;
+  /** Executive who approves the preferred-candidate sign-off chain's final stage — register #125;
+   *  null/absent means any Executive. */
+  executiveApproverId?: string | null;
   justification?: string;
   jobProfileId?: string;
   jobProfileVersionNumber?: number;

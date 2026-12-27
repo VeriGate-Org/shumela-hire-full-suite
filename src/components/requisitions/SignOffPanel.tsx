@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import Modal from '@/components/Modal';
+import SignOffReassignModal from '@/components/requisitions/SignOffReassignModal';
 import { useToast } from '@/components/Toast';
 import { apiFetch, refusalMessage } from '@/lib/api-fetch';
 import {
@@ -11,9 +12,18 @@ import {
   SignOffStateResponse,
   SIGNOFF_ACTION_LABELS,
   SIGNOFF_STAGE_ACTION,
+  SIGNOFF_STAGE_ASSIGNEE_KEY,
   SIGNOFF_STAGE_LABELS,
   SIGNOFF_STAGE_ROLE,
 } from '@/types/signOff';
+
+const STAGE_ROLE_LABELS: Record<string, string> = {
+  HIRING_MANAGER: 'Hiring Manager',
+  HR_MANAGER: 'HR Manager',
+  EXECUTIVE: 'Executive',
+};
+
+const ALL_STAGES: SignOffStage[] = ['RECOMMENDED_BY', 'SUPPORTED_BY', 'APPROVED_BY'];
 
 interface SignOffPanelProps {
   requisitionId: string;
@@ -43,6 +53,7 @@ export default function SignOffPanel({ requisitionId, hasPreferredCandidate }: S
   const [deciding, setDeciding] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectComment, setRejectComment] = useState('');
+  const [reassignOpen, setReassignOpen] = useState(false);
 
   const fetchState = useCallback(async () => {
     try {
@@ -94,14 +105,32 @@ export default function SignOffPanel({ requisitionId, hasPreferredCandidate }: S
     }
   };
 
+  const reassign = async (newAssigneeId: string, comment?: string) => {
+    try {
+      const response = await apiFetch(`/api/requisitions/${requisitionId}/sign-off/reassign`, {
+        method: 'POST',
+        body: JSON.stringify({ newAssigneeId, comment: comment ?? null }),
+      });
+      if (!response.ok) throw new Error(await refusalMessage(response));
+      toast('Reassigned', 'success');
+      await fetchState();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not reassign this stage', 'error');
+      throw err;
+    }
+  };
+
   if (loading) {
     return <div className="enterprise-card px-4 py-3 mb-4 text-sm text-muted-foreground">Loading sign-off…</div>;
   }
   if (!state) return null;
 
   const currentStage: SignOffStage | null = state.stage;
+  const currentAssignee = currentStage ? state[SIGNOFF_STAGE_ASSIGNEE_KEY[currentStage]] : null;
   const userMayActAtCurrentStage =
-    currentStage !== null && !!user && (user.role === 'ADMIN' || user.role === SIGNOFF_STAGE_ROLE[currentStage]);
+    currentStage !== null && !!user
+    && (user.role === 'ADMIN'
+        || (user.role === SIGNOFF_STAGE_ROLE[currentStage] && (!currentAssignee || currentAssignee.userId === user.id)));
   const userMayStart = !!user && START_ROLES.includes(user.role);
 
   return (
@@ -123,6 +152,22 @@ export default function SignOffPanel({ requisitionId, hasPreferredCandidate }: S
           </span>
         )}
       </div>
+
+      <ul className="mt-2 space-y-0.5 text-sm text-muted-foreground">
+        {ALL_STAGES.map((stageKey) => {
+          const assignee = state[SIGNOFF_STAGE_ASSIGNEE_KEY[stageKey]];
+          return (
+            <li key={stageKey}>
+              {SIGNOFF_STAGE_LABELS[stageKey]}:{' '}
+              {assignee ? (
+                <span className="text-foreground font-medium">{assignee.name}</span>
+              ) : (
+                <span>Any {STAGE_ROLE_LABELS[SIGNOFF_STAGE_ROLE[stageKey]]}</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
 
       {state.psychometricWarning && (
         <div className="mt-2 enterprise-card bg-warning-bg border border-warning text-warning-on-tint text-sm px-3 py-2">
@@ -184,6 +229,14 @@ export default function SignOffPanel({ requisitionId, hasPreferredCandidate }: S
           >
             Reject
           </button>
+          <button
+            type="button"
+            onClick={() => setReassignOpen(true)}
+            disabled={deciding}
+            className="px-3 py-1.5 text-sm font-medium text-primary hover:underline disabled:opacity-50"
+          >
+            Reassign…
+          </button>
         </div>
       )}
 
@@ -224,6 +277,16 @@ export default function SignOffPanel({ requisitionId, hasPreferredCandidate }: S
           placeholder="e.g. Salary recommendation exceeds the approved band."
         />
       </Modal>
+
+      {currentStage && (
+        <SignOffReassignModal
+          open={reassignOpen}
+          onClose={() => setReassignOpen(false)}
+          requisitionId={requisitionId}
+          stageLabel={SIGNOFF_STAGE_LABELS[currentStage]}
+          onReassigned={reassign}
+        />
+      )}
     </div>
   );
 }
