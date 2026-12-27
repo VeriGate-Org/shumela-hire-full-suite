@@ -28,6 +28,17 @@ public class SignOffStateResponse {
 
     private PsychometricEvidence psychometricEvidence;
 
+    /** Who's actually assigned to a stage, resolved to a display name — register #125. Null means
+     *  nobody is specifically assigned, so the stage stays open to everyone holding its role. */
+    public record StageAssignee(String userId, String name) {
+    }
+
+    /** Always populated from the requisition's own fields, regardless of {@link #status} — so the
+     *  panel can show who will be asked before the chain even starts. */
+    private StageAssignee recommendedBy;
+    private StageAssignee supportedBy;
+    private StageAssignee approvedBy;
+
     public String getRequisitionId() { return requisitionId; }
     public void setRequisitionId(String requisitionId) { this.requisitionId = requisitionId; }
 
@@ -45,4 +56,13 @@ public class SignOffStateResponse {
 
     public PsychometricEvidence getPsychometricEvidence() { return psychometricEvidence; }
     public void setPsychometricEvidence(PsychometricEvidence psychometricEvidence) { this.psychometricEvidence = psychometricEvidence; }
+
+    public StageAssignee getRecommendedBy() { return recommendedBy; }
+    public void setRecommendedBy(StageAssignee recommendedBy) { this.recommendedBy = recommendedBy; }
+
+    public StageAssignee getSupportedBy() { return supportedBy; }
+    public void setSupportedBy(StageAssignee supportedBy) { this.supportedBy = supportedBy; }
+
+    public StageAssignee getApprovedBy() { return approvedBy; }
+    public void setApprovedBy(StageAssignee approvedBy) { this.approvedBy = approvedBy; }
 }

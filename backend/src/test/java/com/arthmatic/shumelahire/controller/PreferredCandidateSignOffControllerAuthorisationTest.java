@@ -62,4 +62,28 @@ class PreferredCandidateSignOffControllerAuthorisationTest {
         assertTrue(expression.contains("HR_MANAGER"));
         assertTrue(expression.contains("EXECUTIVE"));
     }
+
+    @Test
+    @DisplayName("reading eligible approvers admits the same broad read-role set as getSignOffState")
+    void eligibleApproversIsBroadlyAdmitted() {
+        String expression = expressionOf("eligibleApprovers");
+
+        assertTrue(expression.contains("ADMIN"));
+        assertTrue(expression.contains("HR_MANAGER"));
+        assertTrue(expression.contains("RECRUITER"));
+        assertTrue(expression.contains("HIRING_MANAGER"));
+        assertTrue(expression.contains("EXECUTIVE"));
+        assertTrue(expression.contains("HR_ADMINISTRATOR"));
+    }
+
+    @Test
+    @DisplayName("reassigning admits ADMIN plus every stage role, same as deciding — narrowed further inside the service")
+    void reassignAdmitsEveryStageRole() {
+        String expression = expressionOf("reassign");
+
+        assertTrue(expression.contains("ADMIN"));
+        assertTrue(expression.contains("HIRING_MANAGER"));
+        assertTrue(expression.contains("HR_MANAGER"));
+        assertTrue(expression.contains("EXECUTIVE"));
+    }
 }

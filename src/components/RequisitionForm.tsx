@@ -12,6 +12,7 @@ import { useTeamCandidates } from '@/hooks/useTeamCandidates';
 import TeamPicker from '@/components/requisitions/TeamPicker';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { useHrManagers } from '@/hooks/useHrManagers';
+import { useExecutives } from '@/hooks/useExecutives';
 import { departmentService } from '@/services/departmentService';
 import { requisitionService } from '@/services/requisitionService';
 import { jobProfileService } from '@/services/jobProfileService';
@@ -45,6 +46,9 @@ interface RequisitionFormData {
   hiringManagerId?: string;
   /** HR Manager who approves at the HR stage; defaults to the department's designated HR Manager. */
   hrApproverId?: string;
+  /** Executive who approves the preferred candidate's sign-off chain at its APPROVED_BY stage —
+   *  register #125. No department default; set manually or reassigned via the chain itself. */
+  executiveApproverId?: string;
   /** Named recruiter(s) responsible for this requisition — register #48. Additive metadata only. */
   assignedRecruiterIds?: string[];
   /** Everyone else working on this requisition. HR Administrators here are notified of work. */
@@ -112,6 +116,7 @@ const DEFAULT_REQUISITION_DATA: RequisitionFormData = {
   description: '',
   hiringManagerId: undefined,
   hrApproverId: undefined,
+  executiveApproverId: undefined,
   assignedRecruiterIds: undefined,
   teamMemberIds: undefined,
   justification: undefined,
@@ -142,6 +147,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
   const { recruiters, loading: recruitersLoading } = useRecruiters();
   const teamCandidates = useTeamCandidates();
   const { hrManagers } = useHrManagers();
+  const { executives } = useExecutives();
 
   // Each department's designated HR Manager, by department name (requisitions store the name).
   const [departmentHrManagers, setDepartmentHrManagers] = useState<Record<string, string>>({});
@@ -168,6 +174,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     description: initialData.description || '',
     hiringManagerId: initialData.hiringManagerId || '',
     hrApproverId: initialData.hrApproverId || '',
+    executiveApproverId: initialData.executiveApproverId || '',
     assignedRecruiterIds: initialData.assignedRecruiterIds || [],
     teamMemberIds: initialData.teamMemberIds || [],
     justification: initialData.justification || '',
@@ -718,6 +725,28 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
       </div>
 
       <div>
+        <label htmlFor="executiveApproverId" className={labelClass}>Executive Approver</label>
+        <select
+          id="executiveApproverId"
+          name="executiveApproverId"
+          value={formData.executiveApproverId}
+          onChange={handleInputChange}
+          className={inputClass}
+        >
+          <option value="">Any Executive</option>
+          {executives.map(exec => (
+            <option key={exec.id} value={exec.id}>{exec.name}</option>
+          ))}
+          {formData.executiveApproverId && !executives.some(exec => exec.id === formData.executiveApproverId) && (
+            <option value={formData.executiveApproverId}>{formData.executiveApproverId}</option>
+          )}
+        </select>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Who approves the preferred candidate&apos;s sign-off at its final stage. Can be reassigned from the sign-off chain itself later.
+        </p>
+      </div>
+
+      <div>
         {/* Register #48: metadata only — picking recruiters here does not change who can already
             see or act on this requisition. Every recruiter already can, via RequisitionAccess. */}
         <label htmlFor="assignedRecruiterIds" className={labelClass}>Assigned Recruiters</label>
@@ -1033,6 +1062,10 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
             <ReviewCard
               label="HR Approver"
               value={nameOf(hrManagers, formData.hrApproverId) ?? (formData.hrApproverId ? 'Selected' : 'Set from the department on submit')}
+            />
+            <ReviewCard
+              label="Executive Approver"
+              value={nameOf(executives, formData.executiveApproverId) ?? (formData.executiveApproverId ? 'Selected' : 'Any Executive')}
             />
             <ReviewCard
               label="Assigned Recruiters"

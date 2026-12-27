@@ -250,6 +250,7 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         entity.setPendingApproverId(RETIRED_PENDING_STATUSES.contains(item.getStatus())
                 ? null : item.getPendingApproverId());
         entity.setHrApproverId(item.getHrApproverId());
+        entity.setExecutiveApproverId(item.getExecutiveApproverId());
         entity.setJobProfileDocumentKey(item.getJobProfileDocumentKey());
         entity.setJobProfileDocumentFilename(item.getJobProfileDocumentFilename());
         entity.setJobProfileId(item.getJobProfileId());
@@ -391,6 +392,7 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         item.setTeamMemberIds(entity.getTeamMemberIds());
         item.setPendingApproverId(entity.getPendingApproverId());
         item.setHrApproverId(entity.getHrApproverId());
+        item.setExecutiveApproverId(entity.getExecutiveApproverId());
         item.setJobProfileDocumentKey(entity.getJobProfileDocumentKey());
         item.setJobProfileDocumentFilename(entity.getJobProfileDocumentFilename());
         item.setJobProfileId(entity.getJobProfileId());

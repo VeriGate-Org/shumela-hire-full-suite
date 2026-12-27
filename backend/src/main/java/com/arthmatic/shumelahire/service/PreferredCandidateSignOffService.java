@@ -88,7 +88,7 @@ public class PreferredCandidateSignOffService {
         if (action != SignOffAction.REJECT && action.stage() != stage) {
             throw new IllegalArgumentException(action + " is not valid at the " + stage + " stage");
         }
-        assertMayDecide(stage, actorUserId);
+        assertMayDecide(requisition, stage, actorUserId);
 
         requisition.recordSignOff(new SignOffHistoryEntry(stage, action, actorUserId, actorName, comment));
 
@@ -121,6 +121,60 @@ public class PreferredCandidateSignOffService {
         return saved;
     }
 
+    /**
+     * Reassign whichever stage is currently pending to a different named person — register #125,
+     * mirroring {@code RequisitionService.forwardApproval} exactly: only the current assignee (or
+     * ADMIN, or anyone holding the role when nobody's assigned yet) may do this, the new assignee
+     * must actually hold the stage's required role, and the assignment is written straight onto
+     * the requisition's own {@code hiringManagerId}/{@code hrApproverId}/{@code executiveApproverId}
+     * field — the same field {@link #assigneeFor} reads, so there's exactly one place this lives.
+     */
+    public Requisition reassignStage(String requisitionId, String newAssigneeId, String actorUserId,
+                                      String actorName, String comment) {
+        Requisition requisition = findRequisition(requisitionId);
+        SignOffStage stage = requisition.getSignOffStage();
+        if (requisition.getSignOffStatus() != SignOffStatus.PENDING || stage == null) {
+            throw new IllegalStateException(
+                    "Sign-off is not awaiting a decision (status: " + requisition.getSignOffStatus() + ")");
+        }
+        assertMayDecide(requisition, stage, actorUserId);
+
+        User newAssignee = userRepository.findById(newAssigneeId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + newAssigneeId));
+        if (newAssignee.getRole() != stage.requiredRole()) {
+            throw new IllegalArgumentException(
+                    newAssignee.getFirstName() + " " + newAssignee.getLastName()
+                            + " does not hold the " + stage.requiredRole().getDisplayName() + " role this stage requires");
+        }
+
+        setAssignee(requisition, stage, newAssigneeId);
+        requisition.recordSignOff(new SignOffHistoryEntry(stage, SignOffAction.REASSIGN, actorUserId, actorName, comment));
+        Requisition saved = requisitionRepository.save(requisition);
+
+        notificationService.sendInternalNotification(newAssigneeId,
+                "Sign-off needed: " + saved.getJobTitle(),
+                String.format("The preferred candidate for %s is awaiting your %s decision.",
+                        saved.getJobTitle(), stage.name()),
+                NotificationType.SIGNOFF_DECISION_NEEDED, NotificationPriority.HIGH,
+                "/requisitions/" + saved.getId() + "/compare", "Review sign-off");
+        auditLogService.saveLog(actorUserId, "REQUISITION_SIGNOFF_REASSIGNED", ENTITY_TYPE, requisitionId,
+                String.format("Sign-off at %s stage reassigned to %s by %s%s",
+                        stage, newAssigneeId, actorLabel(actorUserId, actorName), commentSuffix(comment)));
+        return saved;
+    }
+
+    /** Who the currently-pending stage's "Reassign" picker should offer — register #125, mirroring
+     *  {@code RequisitionService.eligibleApprovers} exactly, just scoped to the sign-off chain's
+     *  own current stage instead of the requisition's own approval chain. */
+    public java.util.List<User> eligibleApprovers(String requisitionId) {
+        Requisition requisition = findRequisition(requisitionId);
+        SignOffStage stage = requisition.getSignOffStage();
+        if (stage == null) {
+            return java.util.List.of();
+        }
+        return userRepository.findByRole(stage.requiredRole());
+    }
+
     public SignOffStateResponse getSignOffState(String requisitionId) {
         Requisition requisition = findRequisition(requisitionId);
 
@@ -129,6 +183,9 @@ public class PreferredCandidateSignOffService {
         response.setStatus(requisition.getSignOffStatus());
         response.setStage(requisition.getSignOffStage());
         response.setHistory(requisition.getSignOffHistory());
+        response.setRecommendedBy(resolveAssignee(requisition.getHiringManagerId()));
+        response.setSupportedBy(resolveAssignee(requisition.getHrApproverId()));
+        response.setApprovedBy(resolveAssignee(requisition.getExecutiveApproverId()));
 
         if (requisition.getPreferredApplicationId() != null) {
             PsychometricAssessment evidence = psychometricAssessmentService
@@ -144,9 +201,42 @@ public class PreferredCandidateSignOffService {
         return response;
     }
 
-    /** Only the role the current stage requires may decide it; ADMIN overrides, the same
-     *  universal authority ADMIN already has over the requisition's own approval chain. */
-    private void assertMayDecide(SignOffStage stage, String actorUserId) {
+    /** The requisition's own {@code hiringManagerId}/{@code hrApproverId}/{@code
+     *  executiveApproverId} field for whichever stage this is — register #125. One source of
+     *  truth per role, shared with the requisition's own approval chain rather than a parallel
+     *  sign-off-only assignment. Null means nobody is specifically assigned yet. */
+    private String assigneeFor(Requisition requisition, SignOffStage stage) {
+        return switch (stage) {
+            case RECOMMENDED_BY -> requisition.getHiringManagerId();
+            case SUPPORTED_BY -> requisition.getHrApproverId();
+            case APPROVED_BY -> requisition.getExecutiveApproverId();
+        };
+    }
+
+    private void setAssignee(Requisition requisition, SignOffStage stage, String userId) {
+        switch (stage) {
+            case RECOMMENDED_BY -> requisition.setHiringManagerId(userId);
+            case SUPPORTED_BY -> requisition.setHrApproverId(userId);
+            case APPROVED_BY -> requisition.setExecutiveApproverId(userId);
+        }
+    }
+
+    private SignOffStateResponse.StageAssignee resolveAssignee(String userId) {
+        if (userId == null) {
+            return null;
+        }
+        return userRepository.findById(userId)
+                .map(u -> new SignOffStateResponse.StageAssignee(u.getId(),
+                        (u.getFirstName() + " " + u.getLastName()).trim()))
+                .orElse(null);
+    }
+
+    /** The role the current stage requires may always decide it, same as before — but when the
+     *  requisition names a specific person for this stage ({@link #assigneeFor}), only they (or
+     *  ADMIN) may act, mirroring {@code RequisitionService.assertMayDecideHrStage} exactly. Nobody
+     *  assigned yet still means the whole role may act, the same graceful fallback the requisition's
+     *  own HR stage already has. */
+    private void assertMayDecide(Requisition requisition, SignOffStage stage, String actorUserId) {
         if (actorUserId == null) {
             return;
         }
@@ -161,17 +251,32 @@ public class PreferredCandidateSignOffService {
             throw new AccessDeniedException(
                     "Only a " + stage.requiredRole().getDisplayName() + " may act at the " + stage + " stage");
         }
+        String assignedId = assigneeFor(requisition, stage);
+        if (assignedId != null && !assignedId.equals(actorUserId)) {
+            throw new AccessDeniedException(
+                    "This stage is assigned to another " + stage.requiredRole().getDisplayName()
+                            + ". Ask them, or have it reassigned to you.");
+        }
     }
 
-    /** Role-broadcast, the same shape {@code RequisitionService.notifyPendingStage} already uses
-     *  for its own role-based (non-named-assignee) case — no named-assignee concept exists here. */
+    /** Notifies the requisition's named assignee for this stage directly when one is set,
+     *  otherwise falls back to a role-wide broadcast — the same two-tier precedence {@code
+     *  RequisitionService.notifyPendingStage} already uses for its own HR stage. */
     private void notifyStage(Requisition requisition, SignOffStage stage) {
         String url = "/requisitions/" + requisition.getId() + "/compare";
+        String title = "Sign-off needed: " + requisition.getJobTitle();
+        String message = String.format("The preferred candidate for %s is awaiting your %s decision.",
+                requisition.getJobTitle(), stage.name());
+
+        String assignedId = assigneeFor(requisition, stage);
+        if (assignedId != null) {
+            userRepository.findById(assignedId).filter(User::isEnabled).ifPresent(u ->
+                    notificationService.sendInternalNotification(u.getId(), title, message,
+                            NotificationType.SIGNOFF_DECISION_NEEDED, NotificationPriority.HIGH, url, "Review sign-off"));
+            return;
+        }
         for (User holder : userRepository.findByRole(stage.requiredRole())) {
-            notificationService.sendInternalNotification(holder.getId(),
-                    "Sign-off needed: " + requisition.getJobTitle(),
-                    String.format("The preferred candidate for %s is awaiting your %s decision.",
-                            requisition.getJobTitle(), stage.name()),
+            notificationService.sendInternalNotification(holder.getId(), title, message,
                     NotificationType.SIGNOFF_DECISION_NEEDED, NotificationPriority.HIGH, url, "Review sign-off");
         }
     }

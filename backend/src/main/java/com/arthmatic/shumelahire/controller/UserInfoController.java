@@ -154,7 +154,8 @@ public class UserInfoController {
                     return role == User.Role.INTERVIEWER
                             || role == User.Role.HR_MANAGER
                             || role == User.Role.RECRUITER
-                            || role == User.Role.HIRING_MANAGER;
+                            || role == User.Role.HIRING_MANAGER
+                            || role == User.Role.EXECUTIVE;
                 })
                 .toList();
 

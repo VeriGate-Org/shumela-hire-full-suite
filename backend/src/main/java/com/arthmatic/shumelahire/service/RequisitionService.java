@@ -198,6 +198,7 @@ public class RequisitionService {
         addChange(changes, "description", existing.getDescription(), sanitizedDescription);
         addChange(changes, "justification", existing.getJustification(), sanitizedJustification);
         addChange(changes, "hiring manager", existing.getHiringManagerId(), updated.getHiringManagerId());
+        addChange(changes, "executive approver", existing.getExecutiveApproverId(), updated.getExecutiveApproverId());
         List<String> normalisedRecruiterIds = validateAndNormaliseRecruiterIds(updated.getAssignedRecruiterIds());
         addChange(changes, "assigned recruiters", existing.getAssignedRecruiterIds(), normalisedRecruiterIds);
         List<String> team = validateTeam(existing.getTeamMemberIds(), updated.getTeamMemberIds());
@@ -226,6 +227,7 @@ public class RequisitionService {
         existing.setDescription(sanitizedDescription);
         existing.setJustification(sanitizedJustification);
         existing.setHiringManagerId(updated.getHiringManagerId());
+        existing.setExecutiveApproverId(updated.getExecutiveApproverId());
         existing.setAssignedRecruiterIds(normalisedRecruiterIds);
         existing.setTeamMemberIds(team);
         // #46: picking a job profile in edit mode previously had no effect past DRAFT — the

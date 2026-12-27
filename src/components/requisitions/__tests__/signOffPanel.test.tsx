@@ -46,13 +46,15 @@ const PENDING_RECOMMENDED = {
   psychometricEvidence: null,
 };
 
-function stubGet(state: unknown) {
+function stubGet(state: unknown, eligibleApprovers: unknown[] = []) {
   mockApiFetch.mockImplementation((url: string, init?: RequestInit) => {
     if (url === '/api/requisitions/req-1/sign-off' && (!init || init.method === undefined)) {
       return ok(state);
     }
+    if (url === '/api/requisitions/req-1/sign-off/eligible-approvers') return ok(eligibleApprovers);
     if (url === '/api/requisitions/req-1/sign-off/start') return ok({});
     if (url === '/api/requisitions/req-1/sign-off/decide') return ok({});
+    if (url === '/api/requisitions/req-1/sign-off/reassign') return ok({});
     return ok({});
   });
 }
@@ -163,5 +165,58 @@ describe('SignOffPanel', () => {
     expect(screen.getByText(/Recommend at Recommended by/)).toBeInTheDocument();
     expect(screen.getByText(/Thabo HM/)).toBeInTheDocument();
     expect(screen.getByText('Strong fit')).toBeInTheDocument();
+  });
+
+  it('shows each stage\'s named assignee, and "Any <role>" when nobody is assigned', async () => {
+    stubGet({
+      ...PENDING_RECOMMENDED,
+      recommendedBy: { userId: 'hm-1', name: 'Thabo HM' },
+      supportedBy: null,
+      approvedBy: null,
+    });
+    currentUser = { id: 'admin-1', role: 'ADMIN' };
+    render(<SignOffPanel requisitionId="req-1" hasPreferredCandidate={true} />);
+
+    await screen.findByText(/Awaiting Recommended by/);
+    expect(screen.getByText('Thabo HM')).toBeInTheDocument();
+    expect(screen.getByText('Any HR Manager')).toBeInTheDocument();
+    expect(screen.getByText('Any Executive')).toBeInTheDocument();
+  });
+
+  it('denies action buttons to a same-role person who is not the named assignee', async () => {
+    currentUser = { id: 'hm-2', role: 'HIRING_MANAGER' };
+    stubGet({ ...PENDING_RECOMMENDED, recommendedBy: { userId: 'hm-1', name: 'Thabo HM' } });
+    render(<SignOffPanel requisitionId="req-1" hasPreferredCandidate={true} />);
+
+    await screen.findByText(/Awaiting Recommended by/);
+    expect(screen.queryByText('Recommend')).not.toBeInTheDocument();
+  });
+
+  it('allows the named assignee to act even though they hold the stage role', async () => {
+    currentUser = { id: 'hm-1', role: 'HIRING_MANAGER' };
+    stubGet({ ...PENDING_RECOMMENDED, recommendedBy: { userId: 'hm-1', name: 'Thabo HM' } });
+    render(<SignOffPanel requisitionId="req-1" hasPreferredCandidate={true} />);
+
+    await screen.findByText(/Awaiting Recommended by/);
+    expect(screen.getByText('Recommend')).toBeInTheDocument();
+  });
+
+  it('opens the reassign modal, fetches eligible approvers, and posts the reassignment', async () => {
+    currentUser = { id: 'hm-1', role: 'HIRING_MANAGER' };
+    stubGet(PENDING_RECOMMENDED, [{ id: 'hm-2', name: 'Other HM', role: 'Hiring Manager' }]);
+    render(<SignOffPanel requisitionId="req-1" hasPreferredCandidate={true} />);
+
+    await screen.findByText('Reassign…');
+    fireEvent.click(screen.getByText('Reassign…'));
+
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledWith('/api/requisitions/req-1/sign-off/eligible-approvers'));
+    const option = await screen.findByText('Other HM');
+    fireEvent.click(option);
+    fireEvent.click(screen.getByText('Reassign', { selector: 'button' }));
+
+    await waitFor(() => expect(mockApiFetch).toHaveBeenCalledWith(
+      '/api/requisitions/req-1/sign-off/reassign',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ newAssigneeId: 'hm-2', comment: null }) }),
+    ));
   });
 });

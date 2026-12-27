@@ -54,6 +54,7 @@ public class RequisitionItem {
     private List<String> teamMemberIds;
     private String pendingApproverId;
     private String hrApproverId;
+    private String executiveApproverId;
     private String jobProfileDocumentKey;
     private String jobProfileDocumentFilename;
     private String jobProfileId;
@@ -185,6 +186,9 @@ public class RequisitionItem {
     public void setPendingApproverId(String pendingApproverId) { this.pendingApproverId = pendingApproverId; }
     public String getHrApproverId() { return hrApproverId; }
     public void setHrApproverId(String hrApproverId) { this.hrApproverId = hrApproverId; }
+
+    public String getExecutiveApproverId() { return executiveApproverId; }
+    public void setExecutiveApproverId(String executiveApproverId) { this.executiveApproverId = executiveApproverId; }
 
     public String getJobProfileDocumentKey() { return jobProfileDocumentKey; }
     public void setJobProfileDocumentKey(String jobProfileDocumentKey) { this.jobProfileDocumentKey = jobProfileDocumentKey; }
