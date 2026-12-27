@@ -6,6 +6,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { apiFetch } from '@/lib/api-fetch';
 import { formatEnumValue } from '@/utils/enumLabels';
 import StatusPill from '@/components/StatusPill';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import InterviewScoreCapture from '@/components/InterviewScoreCapture';
 import { interviewScoringService, SectionAverage } from '@/services/interviewScoringService';
 import type { InterviewQuestionCategory } from '@/services/interviewQuestionBankService';
@@ -27,6 +28,7 @@ import {
   ChatBubbleBottomCenterTextIcon,
   ChevronDownIcon,
   DocumentArrowDownIcon,
+  NoSymbolIcon,
 } from '@heroicons/react/24/outline';
 import { StarIcon as StarIconSolid } from '@heroicons/react/24/solid';
 
@@ -76,6 +78,12 @@ interface InterviewData {
    * looser status-only check, so it never offers an action the backend is about to refuse.
    */
   canBeStarted?: boolean;
+  /**
+   * Register #131: the backend's own gate — still awaiting attendance, and the slot has at least
+   * been due to start. Read rather than recomputed, so the button cannot offer something the API
+   * will refuse.
+   */
+  canBeMarkedNoShow?: boolean;
 }
 
 interface FeedbackData {
@@ -182,6 +190,10 @@ export default function InterviewSummaryPanel({
   const { toast } = useToast();
   // Books and moves interviews; the panel runs and scores them.
   const conducts = !isHrAdministrator(user?.role);
+  // Register #131: who may end a candidacy, as opposed to merely recording what happened at the
+  // interview. Mirrors the roles PipelineController admits for a rejection — interviewers report,
+  // coordinators decide, and an HR Administrator decides nothing about a candidate.
+  const mayEndCandidacy = ['ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER'].includes(user?.role ?? '');
   const [interviews, setInterviews] = useState<InterviewData[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -192,6 +204,10 @@ export default function InterviewSummaryPanel({
   const [rescheduleId, setRescheduleId] = useState<number | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState('');
   const [rescheduleReason, setRescheduleReason] = useState('');
+  // Register #131: the id awaiting a no-show confirmation. See the dialog at the foot of this file.
+  const [noShowId, setNoShowId] = useState<number | null>(null);
+  // Register #131: ending the candidacy is the *second* decision, taken separately. See below.
+  const [endingCandidacy, setEndingCandidacy] = useState(false);
   const [cancelId, setCancelId] = useState<number | null>(null);
   const [cancelReason, setCancelReason] = useState('');
 
@@ -515,6 +531,7 @@ export default function InterviewSummaryPanel({
             const isInProgress = interview.status === 'IN_PROGRESS';
             const isCompleted = interview.status === 'COMPLETED';
             const isCancelled = interview.status === 'CANCELLED';
+            const isNoShow = interview.status === 'NO_SHOW';
             const feedbacks = interview.feedbacks || [];
 
             return (
@@ -563,6 +580,40 @@ export default function InterviewSummaryPanel({
                       >
                         <PlayIcon className="w-3 h-3" />
                         Start
+                      </button>
+                    )}
+                    {/*
+                      Register #131: not gated on `conducts`. HR_ADMINISTRATOR does not conduct
+                      interviews but does schedule them, and the backend admits it here for the same
+                      reason it admits it on cancel and reschedule — chasing attendance on a booking
+                      it made is the same job.
+                    */}
+                    {interview.canBeMarkedNoShow && (
+                      <button
+                        onClick={() => setNoShowId(interview.id)}
+                        disabled={actionLoading !== null}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 disabled:opacity-50"
+                        title="Record that the candidate did not attend"
+                      >
+                        <NoSymbolIcon className="w-3 h-3" />
+                        Didn&apos;t attend
+                      </button>
+                    )}
+                    {/*
+                      Register #131: the second decision, and deliberately a second button. A missed
+                      interview is not an automatic rejection — a candidate may be given another
+                      date — so ending the candidacy is never a side effect of recording the
+                      absence. Coordinators only: an interviewer reports, they do not decide.
+                    */}
+                    {isNoShow && mayEndCandidacy && (
+                      <button
+                        onClick={() => setEndingCandidacy(true)}
+                        disabled={actionLoading !== null}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded bg-red-600 text-white border border-red-600 hover:bg-red-700 disabled:opacity-50"
+                        title="End this candidacy because the candidate did not attend"
+                      >
+                        <XCircleIcon className="w-3 h-3" />
+                        End candidacy
                       </button>
                     )}
                     {conducts && isInProgress && (
@@ -837,6 +888,61 @@ export default function InterviewSummaryPanel({
           })
         )}
       </div>
+
+      {/*
+        Register #131 — the first confirmation in the suite with no reason field.
+        `ConfirmDialog` already supported this by omitting `reasonLabel`; every destructive action
+        register #126 touched happened to need a required reason, so the shape had never been used.
+        Arthur's call, and the right one: this records an observation of fact, so there is nothing
+        to explain. Ending the candidacy because of it is a rejection, taken separately, and that
+        has required a reason since #126.
+      */}
+      <ConfirmDialog
+        open={noShowId !== null}
+        title="Record that the candidate did not attend"
+        message="This marks the interview as a no-show and tells whoever booked it. The candidate is not emailed, and their application stays exactly where it is — ending it is a separate decision."
+        confirmLabel={actionLoading === `no-show-${noShowId}` ? 'Recording…' : 'They did not attend'}
+        cancelLabel="Keep"
+        variant="danger"
+        onConfirm={() => {
+          const id = noShowId;
+          setNoShowId(null);
+          if (id !== null) {
+            void doAction(`no-show-${id}`, `/api/interviews/${id}/no-show`, {
+              markedBy: user?.id ?? '',
+            });
+          }
+        }}
+        onCancel={() => setNoShowId(null)}
+      />
+
+      {/*
+        Register #131 — the other half, and the contrast is the point. This one *does* require a
+        reason, because it is a rejection, and every rejection has carried one since register #126.
+        It routes through `POST /api/pipeline/applications/{id}/reject` with
+        `rejectionStage=NO_SHOW`, an endpoint that has existed and been properly gated since the
+        pipeline was built and had never had a single caller — which is why it still asked the
+        client to assert who was rejecting. That is fixed in the same change.
+      */}
+      <ConfirmDialog
+        open={endingCandidacy}
+        title="End this candidacy"
+        message={`${candidateName} will be rejected at the "No Show" stage, which is how the board distinguishes a candidate who never came from one who was turned down. This cannot be undone.`}
+        confirmLabel="End candidacy"
+        variant="danger"
+        reasonLabel="Reason"
+        reasonRequired
+        reasonPlaceholder="e.g. Did not attend and did not respond to two follow-ups"
+        onConfirm={(reason) => {
+          setEndingCandidacy(false);
+          if (!reason) return;
+          void doAction('end-candidacy', `/api/pipeline/applications/${applicationId}/reject`, {
+            rejectionStage: 'NO_SHOW',
+            reason,
+          });
+        }}
+        onCancel={() => setEndingCandidacy(false)}
+      />
     </div>
   );
 }

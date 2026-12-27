@@ -17,6 +17,9 @@ public enum NotificationType {
     INTERVIEW_FEEDBACK_REQUESTED("Feedback Requested", "Interview feedback requested", "💭", "INTERVIEW", "bg-purple-100 text-purple-800"),
     INTERVIEW_FEEDBACK_OVERDUE("Interview Feedback Overdue", "Interviews have been waiting too long for a write-up", "📣", "INTERVIEW", "bg-red-100 text-red-800"),
     INTERVIEW_POSTPONED("Interview Postponed", "Interview has been postponed", "⏸️", "INTERVIEW", "bg-yellow-100 text-yellow-800"),
+    // Register #131: goes to whoever booked the interview, never to the candidate — see
+    // NotificationService.notifyInterviewNoShow for why.
+    INTERVIEW_NO_SHOW("Candidate Did Not Attend", "A candidate did not attend their interview", "🚫", "INTERVIEW", "bg-red-100 text-red-800"),
     INTERVIEW_RESCHEDULE_REQUESTED("Reschedule Requested", "An interviewer has asked for an interview to be moved", "🗓️", "INTERVIEW", "bg-orange-100 text-orange-800"),
     INTERVIEW_RESCHEDULE_DECIDED("Reschedule Request Decided", "A reschedule request was accepted or declined", "✔️", "INTERVIEW", "bg-blue-100 text-blue-800"),
 
