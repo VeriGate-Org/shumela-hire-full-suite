@@ -434,7 +434,7 @@ export default function InternalApplicationPage() {
 
     return (
       <PageWrapper>
-        <div className="max-w-[1020px] mx-auto w-full">
+        <div className="w-full">
           <div className="mb-3.5">{backLink}</div>
           <div className="bg-card border border-border rounded-card shadow-sm p-7 md:p-8">
             <div
@@ -546,7 +546,7 @@ export default function InternalApplicationPage() {
           />
         </div>
       </IdentityBand>
-      <div className="max-w-[1020px] mx-auto w-full">
+      <div className="w-full">
 
         {/* 2. The facts of the role, off the requisition and the advert. */}
         {factsStrip}
