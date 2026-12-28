@@ -1,5 +1,6 @@
 package com.arthmatic.shumelahire.controller;
 
+import com.arthmatic.shumelahire.security.ClientIp;
 import com.arthmatic.shumelahire.dto.ErrorResponse;
 import com.arthmatic.shumelahire.dto.JobPostingResponse;
 import com.arthmatic.shumelahire.entity.EmploymentType;
@@ -136,10 +137,6 @@ public class PublicJobPostingController {
      * The first entry in {@code X-Forwarded-For} is the client.
      */
     private String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
+        return ClientIp.of(request);
     }
 }

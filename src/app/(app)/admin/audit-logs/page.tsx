@@ -26,6 +26,7 @@ import { AuditLogEntry } from '@/types/workflow';
 import { auditLogService } from '@/services/auditLogService';
 import { auditSeverityConfig, getStatusConfig } from '@/utils/statusIcons';
 import { useToast } from '@/components/Toast';
+import { useAuth } from '@/contexts/AuthContext';
 import { getEnumLabel } from '@/utils/enumLabels';
 import { displayActor } from '@/utils/identity';
 
@@ -85,6 +86,15 @@ export default function AuditLogsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [realTimeMode, setRealTimeMode] = useState(false);
   const { toast } = useToast();
+  const { user } = useAuth();
+  /*
+   * Register #136, on IDC's decision: the full-trail export is ADMIN only. Hidden rather than
+   * disabled — an HR Manager who can still see the button and gets a 403 is the dead-control
+   * problem this codebase has fixed repeatedly, and a disabled button with no explanation is the
+   * same dead end with extra steps. They keep the screen itself; only taking the whole trail away
+   * is restricted.
+   */
+  const mayExport = user?.role === 'ADMIN';
 
   useEffect(() => {
     loadAuditLogs();
@@ -367,13 +377,15 @@ export default function AuditLogsPage() {
           <span className="absolute top-0.5 left-0.5 w-5 h-5 bg-card rounded-full shadow-sm transition-transform peer-checked:translate-x-5" />
         </label>
       </div>
-      <button
-        onClick={handleExportLogs}
-        className="btn-primary inline-flex items-center gap-2 px-6 py-2.5 text-[0.8125rem] font-semibold uppercase tracking-wider border border-border bg-card text-foreground rounded-button hover:bg-surface-navy hover:border-primary hover:text-primary transition-all"
-      >
-        <ArrowDownTrayIcon className="w-4 h-4" />
-        Export CSV
-      </button>
+      {mayExport && (
+        <button
+          onClick={handleExportLogs}
+          className="btn-primary inline-flex items-center gap-2 px-6 py-2.5 text-[0.8125rem] font-semibold uppercase tracking-wider border border-border bg-card text-foreground rounded-button hover:bg-surface-navy hover:border-primary hover:text-primary transition-all"
+        >
+          <ArrowDownTrayIcon className="w-4 h-4" />
+          Export CSV
+        </button>
+      )}
     </div>
   );
 

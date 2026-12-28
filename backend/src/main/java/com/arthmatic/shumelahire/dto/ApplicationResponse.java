@@ -25,6 +25,15 @@ public class ApplicationResponse {
      */
     private String requisitionId;
     private ApplicationStatus status;
+
+    /**
+     * The application this one duplicates, when it has been closed as a duplicate.
+     *
+     * <p>Register #136. Needed on the wire so the record page can tell a duplicate from an ordinary
+     * rejection — they share a status, and only the pipeline stage and this link distinguish them.
+     * Null for everything else, which is the signal the "Undo" affordance keys on.
+     */
+    private String duplicateOfApplicationId;
     private String statusDisplayName;
     private String statusCssClass;
     private String coverLetter;
@@ -102,6 +111,7 @@ public class ApplicationResponse {
         this.jobTitle = application.getJobTitle();
         this.department = application.getDepartment();
         this.status = application.getStatus();
+        this.duplicateOfApplicationId = application.getDuplicateOfApplicationId();
         this.statusDisplayName = application.getStatusDisplayName();
         this.statusCssClass = application.getStatus().getCssClass();
         this.coverLetter = application.getCoverLetter();
@@ -209,6 +219,14 @@ public class ApplicationResponse {
         this.requisitionId = requisitionId;
     }
     
+    public String getDuplicateOfApplicationId() {
+        return duplicateOfApplicationId;
+    }
+
+    public void setDuplicateOfApplicationId(String duplicateOfApplicationId) {
+        this.duplicateOfApplicationId = duplicateOfApplicationId;
+    }
+
     public ApplicationStatus getStatus() {
         return status;
     }

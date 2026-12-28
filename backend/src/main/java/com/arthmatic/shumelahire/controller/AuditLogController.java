@@ -181,7 +181,11 @@ public class AuditLogController {
     // client is left to guess, which mangles the em-dashes and diacritics South African names and
     // free-text reasons are full of. The BOM below helps Excel; this helps everything else.
     @GetMapping(value = "/audit/export", produces = "text/csv; charset=UTF-8")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
+    // Register #136: ADMIN only, on IDC's decision. Narrowing by annotation works where widening
+    // would not — the URL rule for /api/audit/** already requires ADMIN or HR_MANAGER, and a method
+    // rule can only cut further. The list endpoint above keeps HR_MANAGER: paging through the screen
+    // and taking the whole trail away are different acts.
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<String> exportAuditLogs(@RequestParam(required = false) String search) {
         // Unpaged: the point of this endpoint is that it is not a page.
         List<AuditLog> logs = auditLogService.searchLogs(
@@ -192,7 +196,7 @@ public class AuditLogController {
         // Byte-order mark, so Excel opens the UTF-8 correctly — the same thing the client-side
         // export did, kept because South African names depend on it.
         csv.append('\ufeff');
-        csv.append("Timestamp,Entity Type,Entity ID,Action,User ID,User Name,User Role,Details\n");
+        csv.append("Timestamp,Entity Type,Entity ID,Action,User ID,User Name,User Role,IP Address,Details\n");
         for (AuditLog log : logs) {
             csv.append(String.join(",",
                     csvField(log.getTimestamp() == null ? null : log.getTimestamp().toString()),
@@ -202,6 +206,7 @@ public class AuditLogController {
                     csvField(log.getUserId()),
                     csvField(log.getUserName()),
                     csvField(log.getUserRole()),
+                    csvField(log.getIpAddress()),
                     csvField(log.getDetails()))).append('\n');
         }
 

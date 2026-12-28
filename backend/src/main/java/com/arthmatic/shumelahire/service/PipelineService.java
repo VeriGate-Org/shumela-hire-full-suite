@@ -206,6 +206,74 @@ public class PipelineService {
     }
 
     /**
+     * Undo a duplicate marking, putting the application back where it was.
+     *
+     * <p>Register #136, on IDC's decision that a duplicate should be reversible. It is the only
+     * ending that is: an ordinary rejection stays terminal, which is the whole point of register
+     * #126. The difference is that closing a duplicate follows an administrative judgement rather
+     * than an assessment one, so a mis-click ends a candidacy over a clerical error.
+     *
+     * <p><b>What it restores, and how it knows.</b> No "previous status" field was added. The
+     * history already holds the answer: {@code moveApplicationToStage} wrote a
+     * {@link PipelineTransition} carrying the stage the application came <em>from</em>, so the
+     * reversal reads the most recent move into {@code DUPLICATE} and restores that. Status is
+     * derived from {@link StatusStageAlignment} rather than guessed. Keeping a parallel copy of
+     * something the history already records is how the two drift apart.
+     *
+     * <p>The candidate hears nothing — they were never told it closed, so there is nothing to
+     * correct.
+     */
+    public PipelineTransition reverseDuplicate(String applicationId, String reason, String reversedBy) {
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("A reason is required to undo a duplicate marking.");
+        }
+
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("Application not found"));
+
+        if (application.getPipelineStage() != PipelineStage.DUPLICATE) {
+            // Deliberately not a general un-reject: only this ending is reversible.
+            throw new IllegalStateException(
+                    "Only an application marked as a duplicate can be restored. This one is at "
+                    + (application.getPipelineStage() == null
+                            ? "an unset stage" : application.getPipelineStage().getDisplayName()) + ".");
+        }
+
+        PipelineStage restoreTo = pipelineTransitionRepository
+                .findByApplicationIdOrderByCreatedAtDesc(applicationId).stream()
+                .filter(t -> t.getToStage() == PipelineStage.DUPLICATE && t.getFromStage() != null)
+                .map(PipelineTransition::getFromStage)
+                .findFirst()
+                // A duplicate recorded before this history existed, or with the transition lost:
+                // put it back at the start rather than refuse, since leaving it closed on a
+                // technicality is the worse outcome for the candidate.
+                .orElse(PipelineStage.APPLICATION_RECEIVED);
+
+        application.setPipelineStage(restoreTo);
+        application.setPipelineStageEnteredAt(LocalDateTime.now());
+        // Null, not the current status: statusAfterMove short-circuits and returns what it was
+        // given when that status is terminal — and this one is REJECTED, so passing it would move
+        // the stage while leaving the application rejected. A record that looks restored on the
+        // board and is still ended underneath is worse than one that refuses.
+        application.setStatus(StatusStageAlignment.statusAfterMove(null, restoreTo));
+        // The relationship has been withdrawn; leaving the link would keep asserting it.
+        application.setDuplicateOfApplicationId(null);
+        application.setRejectionReason(null);
+
+        PipelineTransition transition = new PipelineTransition(
+                application, PipelineStage.DUPLICATE, restoreTo, TransitionType.PROGRESSION, reversedBy);
+        transition.setReason(reason);
+        PipelineTransition saved = pipelineTransitionRepository.save(transition);
+        applicationRepository.save(application);
+
+        auditLogService.logUserAction(reversedBy, "DUPLICATE_REVERSED", "APPLICATION", applicationId,
+                String.format("Duplicate marking undone; restored to %s — %s",
+                        restoreTo.getDisplayName(), reason));
+
+        return saved;
+    }
+
+    /**
      * Checks that the named original is a real, different application belonging to the same person.
      *
      * <p>A duplicate of somebody else's application is a data-entry mistake, not a duplicate — and

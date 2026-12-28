@@ -162,4 +162,40 @@ class AuditLogExportAndAttributionTest {
         verify(auditLogService, org.mockito.Mockito.never()).saveLog(
                 anyString(), anyString(), anyString(), anyString(), anyString(), anyString());
     }
+
+    /**
+     * Register #136, on IDC's decision: the full-trail export is ADMIN only.
+     *
+     * <p>Read from the source rather than exercised, because {@code standaloneSetup} does not apply
+     * method security — the same technique {@code InterviewAuthorisationTest} uses. Narrowing by
+     * annotation works where widening would not: the URL rule for {@code /api/audit/**} already
+     * requires ADMIN or HR_MANAGER, and a method rule can only cut further.
+     */
+    @Test
+    @DisplayName("The export is ADMIN only, while listing still admits HR_MANAGER")
+    void exportIsAdminOnly() throws Exception {
+        assertEquals("hasRole('ADMIN')", ruleFor("exportAuditLogs"),
+                "taking the whole trail away is a different act from paging through it");
+        assertTrue(ruleFor("getAllAuditLogs").contains("HR_MANAGER"),
+                "the narrowing must not have leaked sideways onto the list");
+    }
+
+    /**
+     * The @PreAuthorize expression immediately above a method.
+     *
+     * <p>Read from source because {@code standaloneSetup} does not apply method security — the same
+     * technique {@code InterviewAuthorisationTest} uses. Only the annotation line itself is
+     * inspected: an earlier version scanned the whole block above the method and matched the word
+     * HR_MANAGER inside the comment explaining why HR_MANAGER was removed.
+     */
+    private static String ruleFor(String methodName) throws Exception {
+        String source = java.nio.file.Files.readString(java.nio.file.Path.of(
+                "src/main/java/com/arthmatic/shumelahire/controller/AuditLogController.java"));
+        int method = source.indexOf(" " + methodName + "(");
+        assertTrue(method > 0, methodName + " not found");
+        int annotation = source.lastIndexOf("@PreAuthorize(\"", method);
+        assertTrue(annotation > 0, "no @PreAuthorize above " + methodName);
+        int open = annotation + "@PreAuthorize(\"".length();
+        return source.substring(open, source.indexOf('"', open));
+    }
 }
