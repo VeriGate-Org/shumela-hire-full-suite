@@ -297,20 +297,49 @@ public class NotificationService {
      * already knows; notifying them about their own action is noise.
      */
     public void notifyInterviewNoShow(Interview interview, String markedBy) {
-        String coordinator = interview.getCreatedBy();
-        if (coordinator == null || coordinator.equals(markedBy)) {
-            return;
-        }
         Application app = interview.getApplication();
-        String message = String.format(
-            "%s did not attend their interview for '%s'%s.\n\nNothing has been decided about the "
-            + "application — it is still at the interview stage. Rebook it, or end the candidacy "
-            + "with a reason.",
-            candidateNameOf(app),
-            app == null ? "the position" : app.getJobTitle(),
-            interview.getScheduledAt() == null ? "" : " on " + interview.getScheduledAt().toLocalDate());
-        sendNotificationDirect(coordinator, "Candidate did not attend", message,
-            NotificationType.INTERVIEW_NO_SHOW, NotificationPriority.HIGH);
+        String role = app == null || app.getJobTitle() == null ? "the position" : app.getJobTitle();
+        String when = interview.getScheduledAt() == null
+                ? "" : " on " + interview.getScheduledAt().toLocalDate();
+
+        // The coordinator, because they are the one who has to decide what happens next. Skipped
+        // when they marked it themselves — notifying somebody about their own action is noise.
+        String coordinator = interview.getCreatedBy();
+        if (coordinator != null && !coordinator.equals(markedBy)) {
+            String message = String.format(
+                "%s did not attend their interview for '%s'%s.\n\nNothing has been decided about the "
+                + "application — it is still at the interview stage. Rebook it, or end the candidacy "
+                + "with a reason.",
+                candidateNameOf(app), role, when);
+            // sendInternalNotification, not sendNotificationDirect. The latter resolves its
+            // recipient through applicantRepository and throws — caught and logged — when the id is
+            // not an applicant. A coordinator is a User, so register #131 shipped this notification
+            // straight into that swallowed path and it never reached anybody. Same mistake is not
+            // possible for the candidate below, who genuinely is an applicant.
+            sendInternalNotification(coordinator, "Candidate did not attend", message,
+                NotificationType.INTERVIEW_NO_SHOW, NotificationPriority.HIGH);
+        }
+
+        // The candidate. Arthur's decision, 28 Dec, reversing the default this was built with.
+        //
+        // The concern that led to withholding it was real — an automated "you did not attend" to
+        // somebody who phoned in sick, to a number nobody logged, is a message that ends up in front
+        // of a review panel. That is answered in the wording rather than by staying silent: it
+        // reports what the record says instead of asserting what they did, states plainly that no
+        // decision has been taken (true — marking the interview and ending the candidacy are
+        // separate acts), and gives them a route to correct it. A candidate who was genuinely
+        // unable to attend is better served by being told than by finding out later.
+        if (app != null && app.getApplicant() != null && app.getApplicant().getId() != null) {
+            String message = String.format(
+                "Dear %s,\n\nOur records show that you did not attend your interview for the position "
+                + "'%s'%s.\n\nNo decision has been made about your application. If you were unable to "
+                + "attend, or if you think this has been recorded in error, please reply to this "
+                + "message or contact the recruitment team so we can update your record.\n\n"
+                + "Best regards,\nHR Team",
+                candidateNameOf(app), role, when);
+            sendNotificationDirect(app.getApplicant().getId(), "Your interview attendance", message,
+                NotificationType.INTERVIEW_NO_SHOW, NotificationPriority.HIGH);
+        }
     }
 
     public void notifyInterviewPostponed(Interview interview, String reason) {

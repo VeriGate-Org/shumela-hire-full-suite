@@ -138,13 +138,15 @@ class InterviewNoShowTest {
     }
 
     @Test
-    @DisplayName("The booking coordinator is told; the candidate is not")
-    void theCoordinatorIsNotified() {
+    @DisplayName("The no-show notification is sent, and no cancellation or postponement is faked")
+    void theNoShowIsNotified() {
         service.markNoShow("interview-1", "panelist-1");
 
         verify(notificationService).notifyInterviewNoShow(interview, "panelist-1");
-        // Nothing reaches the candidate — a no-show is an assertion about conduct, not a logistics
-        // change, and this is the one notification in the interview lifecycle that withholds it.
+        // Who it reaches is NotificationService's decision and is pinned in
+        // InterviewNoShowNotificationTest. What matters here is that the no-show path is used and
+        // the candidate is not told their interview was cancelled or postponed instead — those
+        // would be false statements about what happened.
         verify(notificationService, never()).notifyInterviewCancelled(any(Interview.class));
         verify(notificationService, never()).notifyInterviewPostponed(any(Interview.class), anyString());
     }
