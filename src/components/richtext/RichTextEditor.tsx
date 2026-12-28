@@ -42,7 +42,7 @@ const EXTENSIONS = [
 
 const toolbarButtonClass = (active: boolean) =>
   `p-1.5 rounded-[2px] transition-colors ${
-    active ? 'bg-primary/10 text-primary' : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800'
+    active ? 'bg-primary/10 text-primary' : 'text-gray-500 hover:bg-gray-100'
   }`;
 
 export default function RichTextEditor({
@@ -63,7 +63,7 @@ export default function RichTextEditor({
     editorProps: {
       attributes: {
         id: id || '',
-        class: 'prose prose-sm max-w-none min-h-[8rem] px-3 py-2 text-sm focus:outline-none',
+        class: 'prose prose-sm dark:prose-invert max-w-none min-h-[8rem] px-3 py-2 text-sm focus:outline-none',
         ...(placeholder ? { 'data-placeholder': placeholder } : {}),
         ...(ariaRequired ? { 'aria-required': 'true' } : {}),
         ...(ariaInvalid ? { 'aria-invalid': 'true' } : {}),
@@ -95,10 +95,10 @@ export default function RichTextEditor({
       className={`border rounded-[2px] bg-white dark:bg-charcoal ${
         hasError
           ? 'border-red-300 dark:border-red-500'
-          : 'border-gray-200 dark:border-gray-700 focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary'
+          : 'border-gray-200 focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary'
       }`}
     >
-      <div className="flex items-center gap-1 px-2 py-1.5 border-b border-gray-200 dark:border-gray-700">
+      <div className="flex items-center gap-1 px-2 py-1.5 border-b border-gray-200">
         <button
           type="button"
           aria-label="Bold"
@@ -119,7 +119,7 @@ export default function RichTextEditor({
         >
           <ItalicIcon className="w-3.5 h-3.5" />
         </button>
-        <span className="w-px h-4 bg-gray-200 dark:bg-gray-700 mx-1" />
+        <span className="w-px h-4 bg-gray-200 mx-1" />
         <button
           type="button"
           aria-label="Bullet list"
@@ -140,7 +140,7 @@ export default function RichTextEditor({
         >
           <ListOrdered className="w-3.5 h-3.5" />
         </button>
-        <span className="w-px h-4 bg-gray-200 dark:bg-gray-700 mx-1" />
+        <span className="w-px h-4 bg-gray-200 mx-1" />
         <button
           type="button"
           aria-label="Undo"
