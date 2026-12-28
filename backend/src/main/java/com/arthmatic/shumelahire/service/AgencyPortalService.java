@@ -10,10 +10,12 @@ import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
 import com.arthmatic.shumelahire.repository.UserDataRepository;
 import com.arthmatic.shumelahire.dto.AgencyResponse;
 import com.arthmatic.shumelahire.dto.AgencySummaryResponse;
+import com.arthmatic.shumelahire.service.email.EmailBrandKit;
 import com.arthmatic.shumelahire.service.integration.EmailService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,6 +58,9 @@ public class AgencyPortalService {
 
     @Autowired(required = false)
     private CognitoAdminService cognitoAdminService;
+
+    @Value("${APP_URL:}")
+    private String appUrl;
 
     public AgencyProfile registerAgency(AgencyProfile agency) {
         agency.setStatus(AgencyStatus.PENDING_APPROVAL);
@@ -389,15 +394,17 @@ public class AgencyPortalService {
     private void notifyAgencyOfSourcingRequest(AgencyProfile agency, JobPosting jobPosting, String message) {
         try {
             String subject = "Sourcing request: " + jobPosting.getTitle();
-            String body = String.format(
-                "Dear %s,%n%nWe would like to ask %s to source candidates for the following role:%n%n" +
-                "Position: %s%nDepartment: %s%n%n%s%n%nPlease send any suitable candidates' details " +
-                "to your usual contact at our HR team.%n%nBest regards,%nHR Team",
+            String plainMessage = String.format(
+                "Dear %s,\n\nWe would like to ask %s to source candidates for the following role:\n\n" +
+                "Position: %s\nDepartment: %s\n\n%s\n\nPlease send any suitable candidates' details " +
+                "to your usual contact at our HR team.",
                 agency.getContactPerson(), agency.getAgencyName(), jobPosting.getTitle(),
                 jobPosting.getDepartment(),
                 message != null && !message.isBlank() ? message : "No further details provided."
             );
-            emailService.sendEmail(agency.getContactEmail(), subject, body);
+            String emailHtml = new EmailBrandKit(appUrl).render(null, subject,
+                    EmailBrandKit.fromPlainText(plainMessage) + EmailBrandKit.signOff());
+            emailService.sendEmail(agency.getContactEmail(), subject, emailHtml);
         } catch (Exception e) {
             logger.error("Could not notify agency {} of sourcing request for job posting {}",
                     agency.getId(), jobPosting.getId(), e);
