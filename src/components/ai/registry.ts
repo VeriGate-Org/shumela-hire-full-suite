@@ -89,17 +89,6 @@ export const AI_FEATURES: AiFeature[] = [
     launchable: false,
   },
   {
-    id: 'duplicate-detection',
-    component: 'AiDuplicateDetectionPanel',
-    flag: 'AI_DUPLICATE_DETECTION',
-    label: 'Duplicate detection',
-    description:
-      'Decides that two applicant records are probably the same person, which can merge their history.',
-    level: 'high-risk',
-    runsIn: ['Applicant profile'],
-    launchable: false,
-  },
-  {
     id: 'offer-prediction',
     component: 'AiOfferPrediction',
     flag: 'AI_OFFER_PREDICTION',

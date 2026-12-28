@@ -16,7 +16,6 @@ import {
 import { apiFetch } from '@/lib/api-fetch';
 import { useToast } from '@/components/Toast';
 import AiAssistPanel from '@/components/ai/AiAssistPanel';
-import AiDuplicateDetectionPanel from '@/components/ai/AiDuplicateDetectionPanel';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { getEnumLabel } from '@/utils/enumLabels';
 
@@ -606,16 +605,14 @@ export default function ApplicantProfile({ applicantId, onSave, onBack }: Applic
           </div>
         </div>
         
-        {/* AI Duplicate Detection */}
-        <AiAssistPanel title="Duplicate Detection" feature="AI_DUPLICATE_DETECTION" description="Check for existing candidates with matching name, email, or ID number">
-          <AiDuplicateDetectionPanel
-            fullName={`${formData.name} ${formData.surname}`.trim()}
-            email={formData.email}
-            phone={formData.phone || undefined}
-            idNumber={formData.idPassportNumber || undefined}
-            autoCheck={false}
-          />
-        </AiAssistPanel>
+        {/*
+          Register #133: the Duplicate Detection panel stood here, offering to "check for existing
+          candidates with matching name, email, or ID number". It could not do that — the service
+          behind it had no repository and could not read the talent pool at all — and it answered
+          "No duplicate candidates detected." regardless. It was live for IDC in production. Deleted
+          rather than disabled; a duplicate a person has actually spotted is now recorded against
+          the application instead, which is a fact rather than a guess.
+        */}
 
         {/* Education Section */}
         <div>

@@ -629,6 +629,7 @@ public class DynamoApplicationRepository extends DynamoRepository<ApplicationIte
             app.setWithdrawnAt(TimestampUtils.parseTimestamp(item.getWithdrawnAt()));
         }
         app.setWithdrawalReason(item.getWithdrawalReason());
+        app.setDuplicateOfApplicationId(item.getDuplicateOfApplicationId());
         app.setScreeningNotes(item.getScreeningNotes());
         app.setInterviewFeedback(item.getInterviewFeedback());
         if (item.getRating() != null) {
@@ -750,6 +751,7 @@ public class DynamoApplicationRepository extends DynamoRepository<ApplicationIte
             item.setWithdrawnAt(entity.getWithdrawnAt().format(ISO_FMT));
         }
         item.setWithdrawalReason(entity.getWithdrawalReason());
+        item.setDuplicateOfApplicationId(entity.getDuplicateOfApplicationId());
         item.setScreeningNotes(entity.getScreeningNotes());
         item.setInterviewFeedback(entity.getInterviewFeedback());
         if (entity.getRating() != null) {

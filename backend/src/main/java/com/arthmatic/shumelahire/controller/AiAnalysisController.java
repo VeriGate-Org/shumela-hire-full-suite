@@ -6,11 +6,9 @@ import com.arthmatic.shumelahire.entity.Application;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.DocumentDataRepository;
-import com.arthmatic.shumelahire.dto.ai.DuplicateDetectionDto;
 import com.arthmatic.shumelahire.service.ai.AiService;
 import com.arthmatic.shumelahire.service.ai.features.CandidateSummaryAiService;
 import com.arthmatic.shumelahire.service.ai.features.CvScreeningAiService;
-import com.arthmatic.shumelahire.service.ai.features.DuplicateDetectionService;
 import com.arthmatic.shumelahire.service.ai.features.SmartSearchAiService;
 import com.arthmatic.shumelahire.dto.ai.SmartSearchDto;
 import org.springframework.http.ResponseEntity;
@@ -28,7 +26,6 @@ public class AiAnalysisController {
     private final AiService aiService;
     private final CvScreeningAiService cvScreeningAiService;
     private final CandidateSummaryAiService candidateSummaryAiService;
-    private final DuplicateDetectionService duplicateDetectionService;
     private final SmartSearchAiService smartSearchAiService;
 
     private final ApplicationDataRepository applicationRepository;
@@ -39,7 +36,6 @@ public class AiAnalysisController {
             AiService aiService,
             CvScreeningAiService cvScreeningAiService,
             CandidateSummaryAiService candidateSummaryAiService,
-            DuplicateDetectionService duplicateDetectionService,
             SmartSearchAiService smartSearchAiService,
             ApplicationDataRepository applicationRepository,
             ApplicantDataRepository applicantRepository,
@@ -47,7 +43,6 @@ public class AiAnalysisController {
         this.aiService = aiService;
         this.cvScreeningAiService = cvScreeningAiService;
         this.candidateSummaryAiService = candidateSummaryAiService;
-        this.duplicateDetectionService = duplicateDetectionService;
         this.smartSearchAiService = smartSearchAiService;
         this.applicationRepository = applicationRepository;
         this.applicantRepository = applicantRepository;
@@ -161,13 +156,14 @@ public class AiAnalysisController {
                 userId, applicationId, dossier.name(), dossier.profileText()));
     }
 
-    @PostMapping("/duplicate-detection/check")
-    public ResponseEntity<?> checkDuplicates(
-            @RequestBody DuplicateDetectionDto.DuplicateCheckRequest request,
-            Authentication authentication) {
-        String userId = authentication.getName();
-        return ResponseEntity.ok(duplicateDetectionService.findDuplicates(userId, request));
-    }
+    // Register #133: the duplicate-detection endpoint was deleted here, not disabled. It could
+    // never work — no repository was injected, so it could not read the talent pool it claimed to
+    // search, and the AI prompt asked the model to return applicantIds while passing it only the
+    // subject candidate's own details. With AI off it answered "No duplicate candidates detected.";
+    // with AI on it could invent ids. It was live for IDC in production (feature row active, AI
+    // module entitled), presented as "Detects duplicate candidate records across the talent pool".
+    // A control that answers confidently and wrongly is worse than an absent one. Marking a
+    // duplicate a human has spotted replaces it; see PipelineStage.DUPLICATE.
 
     // Smart Search endpoint (Batch 4 — included here as planned)
     @PostMapping("/smart-search")

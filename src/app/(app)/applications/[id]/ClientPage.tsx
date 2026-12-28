@@ -10,6 +10,7 @@ import { apiFetch, refusalMessage } from '@/lib/api-fetch';
 import PageWrapper from '@/components/PageWrapper';
 import EmptyState from '@/components/EmptyState';
 import ConfirmDialog from '@/components/ConfirmDialog';
+import MarkDuplicateDialog from '@/components/applications/MarkDuplicateDialog';
 import VerificationReportDownload from '@/components/VerificationReportDownload';
 import ShortlistButton from '@/components/ShortlistButton';
 import ScreeningNotesPanel from '@/components/ScreeningNotesPanel';
@@ -115,6 +116,8 @@ export default function ApplicationDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [showAudit, setShowAudit] = useState(false);
   const [pendingAction, setPendingAction] = useState<RecordAction | null>(null);
+  // Register #133: marking a duplicate is its own dialog — it needs the original chosen, not typed.
+  const [markingDuplicate, setMarkingDuplicate] = useState(false);
   const [working, setWorking] = useState(false);
   const [offer, setOffer] = useState<unknown>(null);
   /*
@@ -403,6 +406,18 @@ export default function ApplicationDetailPage() {
               </SecondaryAction>
             );
           })}
+          {/*
+            Register #133: a duplicate is not one of `allowedTransitions` — those are status moves,
+            and this is a status move *plus* a stage and a link to another record. It sits here
+            rather than in that list because it is still an ending the user takes from this bar.
+            Offered only while the candidacy is live; a duplicate of an already-ended application
+            is not worth recording.
+          */}
+          {!ended && !supportsOnly && (
+            <SecondaryAction onClick={() => setMarkingDuplicate(true)} disabled={working}>
+              Mark as duplicate
+            </SecondaryAction>
+          )}
         </DecisionBar>
 
         <StageRail
@@ -710,6 +725,19 @@ export default function ApplicationDetailPage() {
         reasonPlaceholder="Recorded against the application and shown in the audit trail"
         onConfirm={(reason) => pendingAction && runAction(pendingAction, reason)}
         onCancel={() => setPendingAction(null)}
+      />
+
+      <MarkDuplicateDialog
+        open={markingDuplicate}
+        applicationId={application.id}
+        applicantId={application.applicantId}
+        candidateName={application.applicantName}
+        onCancel={() => setMarkingDuplicate(false)}
+        onDone={() => {
+          setMarkingDuplicate(false);
+          toast('Recorded as a duplicate', 'success');
+          fetchApplication();
+        }}
       />
     </PageWrapper>
   );

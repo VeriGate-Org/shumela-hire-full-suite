@@ -93,11 +93,16 @@ public class PipelineController {
             @RequestParam String reason,
             @RequestParam(required = false) String notes,
             @RequestParam(required = false) String rejectedBy,
+            // Register #133: required when the stage is DUPLICATE, refused otherwise. Validated in
+            // the service against the applicant, so a mis-typed id cannot end an unrelated
+            // candidacy.
+            @RequestParam(required = false) String duplicateOfApplicationId,
             Authentication authentication) {
 
         try {
             PipelineTransition transition = pipelineService.rejectApplication(
-                applicationId, rejectionStage, reason, notes, actor(authentication, rejectedBy));
+                applicationId, rejectionStage, reason, notes, actor(authentication, rejectedBy),
+                duplicateOfApplicationId);
             return ResponseEntity.ok(transition);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
