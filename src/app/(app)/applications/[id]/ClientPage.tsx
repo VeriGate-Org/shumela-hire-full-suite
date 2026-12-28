@@ -68,6 +68,8 @@ interface ApplicationDetail extends ApplicationRecord {
   withdrawnAt?: string;
   applicationDocuments?: DocumentInfo[];
   canBeWithdrawn?: boolean;
+  /** Register #136: set only when this application was closed as a duplicate of another. */
+  duplicateOfApplicationId?: string;
   /** Register #53 — undefined means nobody on staff has opened this record yet. */
   lastViewedAt?: string;
   lastViewedByName?: string;
@@ -118,6 +120,8 @@ export default function ApplicationDetailPage() {
   const [pendingAction, setPendingAction] = useState<RecordAction | null>(null);
   // Register #133: marking a duplicate is its own dialog — it needs the original chosen, not typed.
   const [markingDuplicate, setMarkingDuplicate] = useState(false);
+  // Register #136: IDC decided a duplicate marking should be reversible. See the dialog below.
+  const [undoingDuplicate, setUndoingDuplicate] = useState(false);
   const [working, setWorking] = useState(false);
   const [offer, setOffer] = useState<unknown>(null);
   /*
@@ -250,6 +254,24 @@ export default function ApplicationDetailPage() {
     } catch (err) {
       // The API's own words. A refusal here is a rule the user needs to read, not a generic failure.
       toast(err instanceof Error ? err.message : 'Could not update this application', 'error');
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  const undoDuplicate = async (reason: string) => {
+    if (!application) return;
+    setWorking(true);
+    try {
+      const response = await apiFetch(
+        `/api/pipeline/applications/${application.id}/reverse-duplicate?reason=${encodeURIComponent(reason)}`,
+        { method: 'POST' },
+      );
+      if (!response.ok) throw new Error(await refusalMessage(response));
+      toast('Duplicate marking undone', 'success');
+      fetchApplication();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not undo the duplicate marking', 'error');
     } finally {
       setWorking(false);
     }
@@ -416,6 +438,17 @@ export default function ApplicationDetailPage() {
           {!ended && !supportsOnly && (
             <SecondaryAction onClick={() => setMarkingDuplicate(true)} disabled={working}>
               Mark as duplicate
+            </SecondaryAction>
+          )}
+          {/*
+            Register #136: the only reversible ending, on IDC's decision. Closing a duplicate
+            follows an administrative judgement rather than an assessment one, so a mis-click ends a
+            candidacy over a clerical error. ADMIN only, matching the endpoint — an ordinary
+            rejection stays terminal.
+          */}
+          {application.duplicateOfApplicationId && user?.role === 'ADMIN' && (
+            <SecondaryAction onClick={() => setUndoingDuplicate(true)} disabled={working}>
+              Undo duplicate
             </SecondaryAction>
           )}
         </DecisionBar>
@@ -725,6 +758,23 @@ export default function ApplicationDetailPage() {
         reasonPlaceholder="Recorded against the application and shown in the audit trail"
         onConfirm={(reason) => pendingAction && runAction(pendingAction, reason)}
         onCancel={() => setPendingAction(null)}
+      />
+
+      <ConfirmDialog
+        open={undoingDuplicate}
+        title="Undo the duplicate marking"
+        message={`This reopens ${application.applicantName || 'this candidacy'} and puts it back at the stage it was at before it was closed. The candidate is not emailed — they were never told it closed.`}
+        confirmLabel={working ? 'Restoring…' : 'Undo duplicate'}
+        variant="danger"
+        reasonLabel="Reason"
+        reasonRequired
+        reasonPlaceholder="e.g. Marked in error — a different candidate with the same surname"
+        onConfirm={(reason) => {
+          setUndoingDuplicate(false);
+          if (!reason) return;
+          void undoDuplicate(reason);
+        }}
+        onCancel={() => setUndoingDuplicate(false)}
       />
 
       <MarkDuplicateDialog

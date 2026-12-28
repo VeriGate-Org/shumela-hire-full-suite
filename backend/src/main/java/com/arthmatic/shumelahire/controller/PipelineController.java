@@ -111,6 +111,30 @@ public class PipelineController {
         }
     }
 
+    /**
+     * Undo a duplicate marking.
+     *
+     * <p>Register #136. <b>ADMIN only</b>, and narrower than the class rule deliberately: this is an
+     * exceptional correction that un-ends a candidacy, not routine pipeline work. It is also the
+     * only reversible ending — an ordinary rejection stays terminal, which is the point of #126.
+     */
+    @PostMapping("/applications/{applicationId}/reverse-duplicate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> reverseDuplicate(
+            @PathVariable String applicationId,
+            @RequestParam String reason,
+            Authentication authentication) {
+
+        try {
+            return ResponseEntity.ok(pipelineService.reverseDuplicate(
+                    applicationId, reason, actor(authentication, null)));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(new ErrorResponse(e.getMessage()));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(new ErrorResponse(e.getMessage()));
+        }
+    }
+
     @PostMapping("/applications/{applicationId}/withdraw")
     public ResponseEntity<?> withdrawApplication(
             @PathVariable String applicationId,

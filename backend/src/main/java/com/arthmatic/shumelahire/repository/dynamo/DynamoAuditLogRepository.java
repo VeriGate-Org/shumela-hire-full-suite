@@ -193,6 +193,7 @@ public class DynamoAuditLogRepository extends DynamoRepository<AuditLogItem, Aud
         entity.setEntityId(item.getEntityId());
         entity.setDetails(item.getDetails());
         entity.setUserRole(item.getUserRole());
+        entity.setIpAddress(item.getIpAddress());
         return entity;
     }
 
@@ -226,6 +227,7 @@ public class DynamoAuditLogRepository extends DynamoRepository<AuditLogItem, Aud
         item.setEntityId(entity.getEntityId());
         item.setDetails(entity.getDetails());
         item.setUserRole(entity.getUserRole());
+        item.setIpAddress(entity.getIpAddress());
 
         return item;
     }

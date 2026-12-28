@@ -50,6 +50,7 @@ public class AuditLogService {
             AuditLog auditLog = new AuditLog(userId, action, entityType, entityId, details);
             auditLog.setUserName(resolveCurrentUserName());
             auditLog.setUserRole(resolveCurrentUserRole());
+            auditLog.setIpAddress(resolveClientIp());
             AuditLog savedLog = auditLogRepository.save(auditLog);
 
             logger.info("Audit log saved: User {} performed {} on {} with ID {}",
@@ -269,6 +270,7 @@ public class AuditLogService {
             AuditLog auditLog = new AuditLog(userId, action, entityType, entityId, details,
                     userRole != null && !userRole.isBlank() ? userRole : resolveCurrentUserRole());
             auditLog.setUserName(resolveCurrentUserName());
+            auditLog.setIpAddress(resolveClientIp());
             AuditLog savedLog = auditLogRepository.save(auditLog);
 
             logger.info("Audit log saved: User {} ({}) performed {} on {} with ID {}",
@@ -302,6 +304,29 @@ public class AuditLogService {
      * Resolve the display name of the currently authenticated user from the security context.
      * Falls back to null if no auth context or no name claims are available.
      */
+    /**
+     * The caller's network address, for the entries IDC asked to have it on.
+     *
+     * <p>Register #136. Resolved here rather than threaded through ~300 call sites, in the same
+     * shape as the name and the role — read off the current request instead of the security
+     * context. Null, not "unknown", when there is no request: a scheduled sweep genuinely has no
+     * address and recording a placeholder would make the column lie rather than be empty.
+     *
+     * <p>See {@code ClientIp} for what the value is worth: corroboration, not proof.
+     */
+    private String resolveClientIp() {
+        try {
+            var attributes = org.springframework.web.context.request.RequestContextHolder
+                    .getRequestAttributes();
+            if (attributes instanceof org.springframework.web.context.request.ServletRequestAttributes servlet) {
+                return com.arthmatic.shumelahire.security.ClientIp.of(servlet.getRequest());
+            }
+        } catch (Exception e) {
+            logger.debug("Could not resolve client IP for audit log", e);
+        }
+        return null;
+    }
+
     /**
      * The role the actor held when they took the action.
      *

@@ -139,4 +139,36 @@ class AuditLogRoleAndExportTest {
 
         assertEquals("ADMIN", saved().getUserRole());
     }
+
+    @Test
+    @DisplayName("The caller's address is recorded on the entry")
+    void ipIsRecorded() {
+        signedInAs("recruiter@idc.co.za", "RECRUITER");
+        org.springframework.mock.web.MockHttpServletRequest request =
+                new org.springframework.mock.web.MockHttpServletRequest();
+        request.addHeader("X-Forwarded-For", "41.13.8.2, 130.176.1.5");
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(request));
+        try {
+            service.logUserAction("user-1", "STATUS_UPDATED", "APPLICATION", "app-1", "Rejected");
+
+            // Register #136, on IDC's decision. The edge address would collapse every caller into
+            // one, so it is the first X-Forwarded-For entry — see ClientIp for what that is worth.
+            assertEquals("41.13.8.2", saved().getIpAddress());
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    @Test
+    @DisplayName("A background job has no address, and records none rather than a placeholder")
+    void noRequestMeansNoAddress() {
+        org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+
+        service.logUserAction("system", "RETENTION_SWEEP", "APPLICATION", "app-1", "Automated");
+
+        // Null rather than "unknown": a scheduled sweep genuinely has no address, and a placeholder
+        // would make the column lie instead of be empty.
+        assertNull(saved().getIpAddress());
+    }
 }

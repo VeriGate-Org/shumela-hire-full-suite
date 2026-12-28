@@ -66,12 +66,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
                path.startsWith("/api/public/applications");
     }
 
+    // Register #136: was a local copy of what ClientIp now owns, identical to the one in
+    // PublicJobPostingController. Kept as a thin call so the rate limiter's own call sites read
+    // unchanged.
     private String getClientIp(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            return xForwardedFor.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
+        return ClientIp.of(request);
     }
 
     private static class RateWindow {

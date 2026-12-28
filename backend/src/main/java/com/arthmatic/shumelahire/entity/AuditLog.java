@@ -26,6 +26,15 @@ public class AuditLog extends TenantAwareEntity {
 
     private String userRole;
 
+    /**
+     * The caller's network address at the time of the action.
+     *
+     * <p>Register #136, on IDC's decision to record it. Corroboration rather than proof: the value
+     * comes from the first {@code X-Forwarded-For} entry, which is client-claimed — see
+     * {@code ClientIp}. Null on anything without a request, such as a scheduled sweep.
+     */
+    private String ipAddress;
+
     private String userName;
 
     // Constructors
@@ -110,6 +119,14 @@ public class AuditLog extends TenantAwareEntity {
 
     public void setUserRole(String userRole) {
         this.userRole = userRole;
+    }
+
+    public String getIpAddress() {
+        return ipAddress;
+    }
+
+    public void setIpAddress(String ipAddress) {
+        this.ipAddress = ipAddress;
     }
 
     public String getUserName() {
