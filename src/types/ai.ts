@@ -137,21 +137,6 @@ export interface CandidateSummaryResult {
 
 // --- Duplicate Detection ---
 
-export interface DuplicateCheckRequest {
-  fullName: string;
-  email: string;
-  phone: string;
-  idNumber: string;
-}
-
-export interface DuplicateCandidate {
-  applicantId: string;
-  fullName: string;
-  email: string;
-  confidenceScore: number;
-  matchReason: string;
-}
-
 // --- Salary Benchmark ---
 
 export interface SalaryBenchmarkRequest {

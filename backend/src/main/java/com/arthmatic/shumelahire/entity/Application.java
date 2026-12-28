@@ -60,6 +60,19 @@ public class Application extends TenantAwareEntity {
 
     private String withdrawalReason;
 
+    /**
+     * The application this one duplicates.
+     *
+     * <p>Register #133. A no-show is a fact about one record; a duplicate is a claim about the
+     * relationship between two, and there was nowhere to record the other half of it. Without this,
+     * "Duplicate Application" is an unfalsifiable label — nobody can check it and nobody can undo
+     * it, because nothing says what it was supposedly a duplicate <em>of</em>.
+     *
+     * <p>Set only when the candidacy is ended at {@code PipelineStage.DUPLICATE}, and validated to
+     * point at a different application belonging to the same applicant.
+     */
+    private String duplicateOfApplicationId;
+
     private String screeningNotes;
 
     private String interviewFeedback;
@@ -185,6 +198,9 @@ public class Application extends TenantAwareEntity {
 
     public LocalDateTime getWithdrawnAt() { return withdrawnAt; }
     public void setWithdrawnAt(LocalDateTime withdrawnAt) { this.withdrawnAt = withdrawnAt; }
+
+    public String getDuplicateOfApplicationId() { return duplicateOfApplicationId; }
+    public void setDuplicateOfApplicationId(String duplicateOfApplicationId) { this.duplicateOfApplicationId = duplicateOfApplicationId; }
 
     public String getWithdrawalReason() { return withdrawalReason; }
     public void setWithdrawalReason(String withdrawalReason) { this.withdrawalReason = withdrawalReason; }

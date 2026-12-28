@@ -117,8 +117,16 @@ public class PipelineService {
                 targetStage.getDisplayName())
         );
 
-        // Send notifications based on transition type
-        if (transitionType == TransitionType.REJECTION) {
+        // Send notifications based on transition type.
+        //
+        // Register #133: a move to DUPLICATE tells the candidate nothing. The stage maps to
+        // ApplicationStatus.REJECTED — correctly, the duplicate candidacy has ended — and this
+        // branch would therefore have emailed them a rejection. They have not been rejected: their
+        // other application is live and proceeding, and the only thing that happened is that we
+        // tidied up two of our own rows. The team is still told below, via candidateMoved.
+        if (targetStage == PipelineStage.DUPLICATE) {
+            // nothing to the candidate
+        } else if (transitionType == TransitionType.REJECTION) {
             notificationService.notifyApplicationRejected(application);
         } else {
             notificationService.notifyPipelineStageChanged(application,
@@ -169,11 +177,67 @@ public class PipelineService {
 
     public PipelineTransition rejectApplication(String applicationId, PipelineStage rejectionStage, 
                                               String reason, String notes, String rejectedBy) {
+        return rejectApplication(applicationId, rejectionStage, reason, notes, rejectedBy, null);
+    }
+
+    /**
+     * End a candidacy at a named terminal stage, optionally naming the application it duplicates.
+     *
+     * <p>Register #133. {@code duplicateOfApplicationId} is required when — and permitted only
+     * when — the stage is {@code DUPLICATE}: a duplicate is a claim about two records, and the
+     * stage without the link is an unfalsifiable label nobody can check or undo.
+     */
+    public PipelineTransition rejectApplication(String applicationId, PipelineStage rejectionStage,
+                                              String reason, String notes, String rejectedBy,
+                                              String duplicateOfApplicationId) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("Application not found"));
 
+        if (rejectionStage == PipelineStage.DUPLICATE) {
+            application.setDuplicateOfApplicationId(
+                    resolveDuplicateOf(application, duplicateOfApplicationId));
+        } else if (duplicateOfApplicationId != null && !duplicateOfApplicationId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "An original application can only be named when marking a duplicate.");
+        }
+
         return moveApplicationToStage(application, rejectionStage, TransitionType.REJECTION, 
                                     reason, notes, rejectedBy, false, null);
+    }
+
+    /**
+     * Checks that the named original is a real, different application belonging to the same person.
+     *
+     * <p>A duplicate of somebody else's application is a data-entry mistake, not a duplicate — and
+     * recording one would quietly end a live candidacy against an unrelated person's record. An
+     * application cannot duplicate itself, which is the other way a mis-click ends a candidacy for
+     * no reason.
+     */
+    private String resolveDuplicateOf(Application duplicate, String originalId) {
+        if (originalId == null || originalId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Marking a duplicate requires the application it duplicates.");
+        }
+        if (originalId.equals(duplicate.getId())) {
+            throw new IllegalArgumentException("An application cannot be a duplicate of itself.");
+        }
+
+        Application original = applicationRepository.findById(originalId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "The application named as the original does not exist: " + originalId));
+
+        String duplicateApplicant = applicantIdOf(duplicate);
+        String originalApplicant = applicantIdOf(original);
+        if (duplicateApplicant == null || !duplicateApplicant.equals(originalApplicant)) {
+            throw new IllegalArgumentException(
+                    "An application can only be marked as a duplicate of another application by the "
+                    + "same candidate.");
+        }
+        return originalId;
+    }
+
+    private static String applicantIdOf(Application application) {
+        return application.getApplicant() == null ? null : application.getApplicant().getId();
     }
 
     public PipelineTransition withdrawApplication(String applicationId, String reason, 

@@ -92,14 +92,16 @@ class PipelineRefusalMessageTest {
         // Stubbed in this test only: the class is strictly stubbed, and the other two cases never
         // reach the reject route.
         when(actorResolver.userId(any())).thenReturn(java.util.Optional.empty());
-        when(pipelineService.rejectApplication(anyString(), any(PipelineStage.class), anyString(), any(), anyString()))
+        when(pipelineService.rejectApplication(anyString(), any(PipelineStage.class), anyString(), any(), anyString(), any()))
                 .thenThrow(new IllegalStateException("Cannot move application from HIRED to REJECTED"));
 
         // Register #131: the endpoint now resolves the actor from the principal rather than
         // trusting a client-supplied id, so it takes an Authentication. Null here — this test is
         // about the refusal being a 400 rather than a 500, and carries no principal.
+        // Register #133 added duplicateOfApplicationId (null here — this is an ordinary rejection,
+        // and naming an original on one is refused).
         ResponseEntity<?> response = pipelineController.rejectApplication(
-                "app-1", PipelineStage.REJECTED, "not proceeding", null, "1", null);
+                "app-1", PipelineStage.REJECTED, "not proceeding", null, "1", null, null);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         ErrorResponse body = assertInstanceOf(ErrorResponse.class, response.getBody());

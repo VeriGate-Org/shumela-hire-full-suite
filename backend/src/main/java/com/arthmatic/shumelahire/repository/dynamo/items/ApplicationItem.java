@@ -64,6 +64,7 @@ public class ApplicationItem {
     private String submittedAt;
     private String withdrawnAt;
     private String withdrawalReason;
+    private String duplicateOfApplicationId;
     private String screeningNotes;
     private String interviewFeedback;
     private String rating;
@@ -206,6 +207,8 @@ public class ApplicationItem {
 
     public String getWithdrawalReason() { return withdrawalReason; }
     public void setWithdrawalReason(String withdrawalReason) { this.withdrawalReason = withdrawalReason; }
+    public String getDuplicateOfApplicationId() { return duplicateOfApplicationId; }
+    public void setDuplicateOfApplicationId(String duplicateOfApplicationId) { this.duplicateOfApplicationId = duplicateOfApplicationId; }
 
     public String getScreeningNotes() { return screeningNotes; }
     public void setScreeningNotes(String screeningNotes) { this.screeningNotes = screeningNotes; }
