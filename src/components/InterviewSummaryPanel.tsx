@@ -896,11 +896,15 @@ export default function InterviewSummaryPanel({
         Arthur's call, and the right one: this records an observation of fact, so there is nothing
         to explain. Ending the candidacy because of it is a rejection, taken separately, and that
         has required a reason since #126.
+
+        The dialog says the candidate is emailed because they are — Arthur's decision of 28 Dec,
+        reversing the default #131 shipped with. Worth stating here rather than leaving the reader
+        to find out: the person clicking this is the one who has to live with the message landing.
       */}
       <ConfirmDialog
         open={noShowId !== null}
         title="Record that the candidate did not attend"
-        message="This marks the interview as a no-show and tells whoever booked it. The candidate is not emailed, and their application stays exactly where it is — ending it is a separate decision."
+        message="This marks the interview as a no-show. The candidate is emailed and whoever booked it is notified. Their application stays exactly where it is — ending it is a separate decision."
         confirmLabel={actionLoading === `no-show-${noShowId}` ? 'Recording…' : 'They did not attend'}
         cancelLabel="Keep"
         variant="danger"
