@@ -119,7 +119,7 @@ class ApplicationManagementServiceTest {
 
         // When
         Map<String, Object> result = applicationManagementService.bulkUpdateStatus(
-            applicationIds, ApplicationStatus.SCREENING, "Moving to next stage");
+            applicationIds, ApplicationStatus.SCREENING, "Moving to next stage", "test-actor");
 
         // Then
         assertNotNull(result);
@@ -143,7 +143,7 @@ class ApplicationManagementServiceTest {
 
         // When
         Map<String, Object> result = applicationManagementService.bulkAssignPipelineStage(
-            applicationIds, PipelineStage.INITIAL_SCREENING);
+            applicationIds, PipelineStage.INITIAL_SCREENING, "test-actor");
 
         // Then
         assertNotNull(result);
@@ -163,14 +163,14 @@ class ApplicationManagementServiceTest {
         mockApplication.setStatus(ApplicationStatus.SUBMITTED);
         mockApplication.setPipelineStage(PipelineStage.APPLICATION_RECEIVED);
 
-        applicationManagementService.bulkAssignPipelineStage(ids, PipelineStage.INITIAL_SCREENING);
+        applicationManagementService.bulkAssignPipelineStage(ids, PipelineStage.INITIAL_SCREENING, "test-actor");
         assertEquals(ApplicationStatus.SCREENING, mockApplication.getStatus());
 
         // A forward bulk status change skips the stage rules, so it must not carry the stage along.
-        applicationManagementService.bulkUpdateStatus(ids, ApplicationStatus.OFFERED, null);
+        applicationManagementService.bulkUpdateStatus(ids, ApplicationStatus.OFFERED, null, "test-actor");
         assertEquals(PipelineStage.INITIAL_SCREENING, mockApplication.getPipelineStage());
 
-        applicationManagementService.bulkUpdateStatus(ids, ApplicationStatus.REJECTED, "Not suitable");
+        applicationManagementService.bulkUpdateStatus(ids, ApplicationStatus.REJECTED, "Not suitable", "test-actor");
         assertEquals(PipelineStage.REJECTED, mockApplication.getPipelineStage());
     }
 
@@ -183,7 +183,7 @@ class ApplicationManagementServiceTest {
         when(applicationRepository.save(any(Application.class))).thenReturn(mockApplication);
 
         // When
-        Map<String, Object> result = applicationManagementService.bulkRateApplications(ratings);
+        Map<String, Object> result = applicationManagementService.bulkRateApplications(ratings, "test-actor");
 
         // Then
         assertNotNull(result);
@@ -203,7 +203,7 @@ class ApplicationManagementServiceTest {
         ratings.put("1", 6); // Invalid rating
 
         // When
-        Map<String, Object> result = applicationManagementService.bulkRateApplications(ratings);
+        Map<String, Object> result = applicationManagementService.bulkRateApplications(ratings, "test-actor");
 
         // Then
         assertNotNull(result);
@@ -225,7 +225,7 @@ class ApplicationManagementServiceTest {
 
         // When
         Map<String, Object> result = applicationManagementService.bulkAddScreeningNotes(
-            applicationIds, "Candidate shows strong potential");
+            applicationIds, "Candidate shows strong potential", "test-actor");
 
         // Then
         assertNotNull(result);
@@ -357,7 +357,7 @@ class ApplicationManagementServiceTest {
 
         // When
         Map<String, Object> result = applicationManagementService.bulkAssignPipelineStage(
-            applicationIds, PipelineStage.OFFER_EXTENDED);
+            applicationIds, PipelineStage.OFFER_EXTENDED, "test-actor");
 
         // Then — nothing moved, and the reason names the person and both stages
         assertEquals(0, result.get("updatedCount"));
@@ -401,7 +401,7 @@ class ApplicationManagementServiceTest {
 
         // When
         Map<String, Object> result = applicationManagementService.bulkAssignPipelineStage(
-            applicationIds, PipelineStage.TECHNICAL_ASSESSMENT);
+            applicationIds, PipelineStage.TECHNICAL_ASSESSMENT, "test-actor");
 
         // Then
         assertEquals(1, result.get("updatedCount"));
@@ -553,13 +553,13 @@ class ApplicationManagementServiceTest {
                 .thenReturn(java.util.List.of(app));
 
         applicationManagementService.bulkUpdateStatus(java.util.List.of("bulk-1"),
-                com.arthmatic.shumelahire.entity.ApplicationStatus.INTERVIEW_SCHEDULED, null);
+                com.arthmatic.shumelahire.entity.ApplicationStatus.INTERVIEW_SCHEDULED, null, "test-actor");
         org.mockito.Mockito.verify(teamNotifier).candidateStatusChanged(app,
                 com.arthmatic.shumelahire.entity.PipelineStage.PHONE_SCREENING,
                 com.arthmatic.shumelahire.entity.ApplicationStatus.INTERVIEW_SCHEDULED);
 
         applicationManagementService.bulkAssignPipelineStage(java.util.List.of("bulk-1"),
-                com.arthmatic.shumelahire.entity.PipelineStage.FIRST_INTERVIEW);
+                com.arthmatic.shumelahire.entity.PipelineStage.FIRST_INTERVIEW, "test-actor");
         org.mockito.Mockito.verify(teamNotifier).candidateMoved(app,
                 com.arthmatic.shumelahire.entity.PipelineStage.PHONE_SCREENING,
                 com.arthmatic.shumelahire.entity.PipelineStage.FIRST_INTERVIEW);

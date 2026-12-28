@@ -10,6 +10,8 @@ import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -37,6 +39,8 @@ import java.util.stream.Collectors;
 @Transactional
 public class ApplicationManagementService {
 
+    private static final Logger logger = LoggerFactory.getLogger(ApplicationManagementService.class);
+
     private final ApplicationDataRepository applicationRepository;
     private final ApplicantDataRepository applicantRepository;
     private final NotificationService notificationService;
@@ -52,6 +56,15 @@ public class ApplicationManagementService {
     @Autowired
     private OwnWork ownWork;
 
+    /**
+     * Register #135: the four bulk operations wrote no audit entry at all. Bulk reject ends N
+     * candidacies at once and left no trace of who did it or when — the single most consequential
+     * action on the pipeline board, and the one register #126 had just given a required reason.
+     * The reason was stored per application; the event was not recorded anywhere.
+     */
+    @Autowired
+    private AuditLogService auditLogService;
+
     public ApplicationManagementService(ApplicationDataRepository applicationRepository,
                                        ApplicantDataRepository applicantRepository,
                                        NotificationService notificationService,
@@ -62,6 +75,29 @@ public class ApplicationManagementService {
         this.notificationService = notificationService;
         this.requisitionRepository = requisitionRepository;
         this.jobPostingRepository = jobPostingRepository;
+    }
+
+    /**
+     * Record a bulk action against one application.
+     *
+     * <p>Register #135. <b>One entry per application, not one per batch.</b> The record-level viewer
+     * reads {@code GET /api/audit/entity/APPLICATION/{id}}, and a candidate's own history is what a
+     * PAIA request or a disputed decision actually asks for — a batch-level entry would leave each
+     * candidate's record silent about the thing that ended it, which is the same mistake the
+     * "entityId was null" fix already had to undo once.
+     *
+     * <p>The batch is named in the details, so both readings are available from the one entry
+     * without inventing a batch entity.
+     */
+    private void auditBulk(String actor, String action, String applicationId, int batchSize, String what) {
+        try {
+            auditLogService.logUserAction(actor, action, "APPLICATION", applicationId,
+                    String.format("%s — as one of %d in a bulk action", what, batchSize));
+        } catch (Exception e) {
+            // A failed audit write must not roll back work the user has already been told
+            // succeeded; the service logs the cause itself.
+            logger.warn("Could not audit bulk {} for application {}", action, applicationId, e);
+        }
     }
 
     /**
@@ -210,7 +246,8 @@ public class ApplicationManagementService {
     public Map<String, Object> bulkUpdateStatus(
             List<String> applicationIds,
             ApplicationStatus newStatus,
-            String reason) {
+            String reason,
+            String actor) {
 
         // Register #126: the same rule the single-application path enforces. Ending N candidacies
         // at once is the most consequential action on the board, and it was the one that recorded
@@ -258,6 +295,10 @@ public class ApplicationManagementService {
                     teamNotifier.candidateStatusChanged(application, application.getPipelineStage(), newStatus);
                 }
 
+                auditBulk(actor, "STATUS_UPDATED", application.getId(), applications.size(),
+                        String.format("Status set to %s%s", newStatus.getDisplayName(),
+                                reason == null || reason.isBlank() ? "" : " — " + reason));
+
                 updatedIds.add(application.getId());
 
             } catch (Exception e) {
@@ -290,7 +331,8 @@ public class ApplicationManagementService {
     @Transactional
     public Map<String, Object> bulkAssignPipelineStage(
             List<String> applicationIds,
-            PipelineStage pipelineStage) {
+            PipelineStage pipelineStage,
+            String actor) {
 
         List<Application> applications = applicationRepository.findAllByIds(applicationIds);
         List<String> updatedIds = new ArrayList<>();
@@ -325,6 +367,12 @@ public class ApplicationManagementService {
 
                 applicationRepository.save(application);
                 teamNotifier.candidateMoved(application, previousStage, pipelineStage);
+
+                auditBulk(actor, "PIPELINE_STAGE_CHANGED", application.getId(), applications.size(),
+                        String.format("Moved from %s to %s",
+                                previousStage != null ? previousStage.getDisplayName() : "an unset stage",
+                                pipelineStage.getDisplayName()));
+
                 updatedIds.add(application.getId());
 
             } catch (IllegalStateException e) {
@@ -365,7 +413,7 @@ public class ApplicationManagementService {
      * Rate multiple applications
      */
     @Transactional
-    public Map<String, Object> bulkRateApplications(Map<String, Integer> applicationRatings) {
+    public Map<String, Object> bulkRateApplications(Map<String, Integer> applicationRatings, String actor) {
         List<String> updatedIds = new ArrayList<>();
         List<String> errors = new ArrayList<>();
 
@@ -386,6 +434,10 @@ public class ApplicationManagementService {
                 application.setUpdatedAt(LocalDateTime.now());
 
                 applicationRepository.save(application);
+
+                auditBulk(actor, "APPLICATION_RATED", applicationId, applicationRatings.size(),
+                        String.format("Rated %d stars", rating));
+
                 updatedIds.add(applicationId);
 
             } catch (Exception e) {
@@ -406,7 +458,7 @@ public class ApplicationManagementService {
      * Add screening notes to multiple applications
      */
     @Transactional
-    public Map<String, Object> bulkAddScreeningNotes(List<String> applicationIds, String notes) {
+    public Map<String, Object> bulkAddScreeningNotes(List<String> applicationIds, String notes, String actor) {
         List<Application> applications = applicationRepository.findAllByIds(applicationIds);
         List<String> updatedIds = new ArrayList<>();
         List<String> errors = new ArrayList<>();
@@ -426,6 +478,10 @@ public class ApplicationManagementService {
                 application.setUpdatedAt(LocalDateTime.now());
 
                 applicationRepository.save(application);
+
+                auditBulk(actor, "SCREENING_NOTES_ADDED", application.getId(), applications.size(),
+                        "Screening notes appended");
+
                 updatedIds.add(application.getId());
 
             } catch (Exception e) {

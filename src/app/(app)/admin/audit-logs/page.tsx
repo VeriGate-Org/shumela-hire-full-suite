@@ -311,40 +311,32 @@ export default function AuditLogsPage() {
     return 'info';
   };
 
-  const csvEscapeField = (value: string): string => {
-    if (value.includes(',') || value.includes('"') || value.includes('\n') || value.includes('\r')) {
-      return '"' + value.replace(/"/g, '""') + '"';
+  /**
+   * Download the whole filtered trail.
+   *
+   * Register #135: this used to build the CSV from `filteredLogs` — the fifty rows on screen — and
+   * then toast "Exported N audit log entries". The table beside it says "on this page" and the
+   * download did not inherit that, so an export taken for a PAIA request or a disputed
+   * shortlisting was silently truncated and read as complete. The server now applies the same
+   * filter and returns everything.
+   */
+  const handleExportLogs = async () => {
+    try {
+      const blob = await auditLogService.exportAuditLogs(searchTerm);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `audit-logs-${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('Audit log exported', 'success');
+    } catch {
+      // Never a silent failure: somebody exporting for a compliance request needs to know they
+      // have nothing rather than assume they have everything.
+      toast('Could not export the audit log', 'error');
     }
-    return value;
   };
 
-  const handleExportLogs = () => {
-    const header = ['Timestamp', 'Entity Type', 'Entity ID', 'Action', 'User ID', 'User Name', 'User Role', 'Details'].map(csvEscapeField).join(',');
-    const rows = filteredLogs.map(log => [
-      log.timestamp.toISOString(),
-      log.entityType,
-      log.entityId,
-      log.action,
-      log.userId,
-      log.userName || '',
-      log.userRole,
-      JSON.stringify(log.details),
-    ].map(csvEscapeField).join(','));
-
-    const csvContent = '\ufeff' + [header, ...rows].join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `audit-logs-${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast(`Exported ${filteredLogs.length} audit log entries`, 'success');
-  };
-
-  // Any narrowing beyond the defaults means the visible set is a subset of the
-  // loaded page, which is what the pagination caveat below the toolbar warns about.
   const isFilterActive =
     filters.dateRange !== 'quarter' ||
     filters.entityType !== 'all' ||
