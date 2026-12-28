@@ -33,12 +33,14 @@ const idcTeal = {
 
 const config: Config = {
   darkMode: 'class',
-  content: [
-    "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/stories/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
+  // The full src tree, not just pages/components/app/stories — utils/enumColors.ts (and
+  // services/config/types) build Tailwind class strings dynamically, and a class string that
+  // appears ONLY inside one of those never-scanned files simply never gets its CSS generated.
+  // "SCHEDULED" (interviewStatus: gold) rendered light-on-light in dark mode because
+  // dark:bg-gold-900/dark:border-gold-700 appeared nowhere else in the old, narrower glob list —
+  // only dark:text-gold-300 happened to also be written verbatim inside a scanned component, so
+  // it alone generated, leaving the background stuck on its light-mode class.
+  content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
     // Top-level colors: spread defaults then override purple-ish scales
     colors: {
