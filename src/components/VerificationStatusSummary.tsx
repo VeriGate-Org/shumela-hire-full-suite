@@ -54,10 +54,19 @@ const ROW_STATE_LABEL: Record<CheckTypeStatus, string> = {
 const CANCELLABLE_STATUSES = ['INITIATED', 'PENDING_CONSENT', 'IN_PROGRESS'];
 const DOWNLOADABLE_STATUSES = ['COMPLETED', 'PARTIAL_RESULTS'];
 
+/*
+ * At rest these sit on the page, not on gold — so the ink is --cta-on-surface (navy in light mode,
+ * gold in dark), not --cta-foreground, which is the ink for sitting ON the gold and only becomes
+ * correct once :hover paints the fill. Using the on-gold token at rest made them invisible in dark
+ * mode: navy text on a navy card, reading as an empty outline. `.btn-primary` in globals.css has
+ * carried a comment saying precisely this the whole time; these hand-rolled copies did not follow
+ * it. The ghost variant below is the same mistake one step further on — its hover changes only the
+ * border, so there is never a fill and the on-gold ink was wrong in both states.
+ */
 const PRIMARY_ACTION_CLASS =
-  'w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-foreground transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50';
+  'w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-on-surface transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50';
 const GHOST_ACTION_CLASS =
-  'block w-full rounded-full border-2 border-dashed border-muted-foreground bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:border-cta hover:text-cta-foreground disabled:opacity-50';
+  'block w-full rounded-full border-2 border-dashed border-muted-foreground bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:border-cta hover:text-cta-on-surface disabled:opacity-50';
 const DOWNLOAD_ACTION_CLASS =
   'w-full rounded-full border border-border bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50';
 const DANGER_ACTION_CLASS =

@@ -142,6 +142,12 @@ export default function PsychometricAssessmentCard({ applicationId, readOnly = f
     },
   ];
 
+  /*
+   * Every outline button below takes its resting ink from --cta-on-surface, not --cta-foreground.
+   * The latter is the ink for sitting ON the gold fill and stays navy in dark mode, so at rest
+   * these were navy on a navy card and read as empty outlines — Arthur hit this on "Request
+   * Assessment", but all four states of this flow had it. See globals.css:93 and `.btn-primary`.
+   */
   let action: React.ReactNode = null;
   if (!readOnly && !loading) {
     if (!latestAssessment) {
@@ -149,7 +155,7 @@ export default function PsychometricAssessmentCard({ applicationId, readOnly = f
         <button
           onClick={handleRequest}
           disabled={actionLoading}
-          className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-foreground transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
+          className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-on-surface transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
         >
           Request Assessment
         </button>
@@ -158,7 +164,7 @@ export default function PsychometricAssessmentCard({ applicationId, readOnly = f
       action = (
         <Link
           href={`/applications/${applicationId}`}
-          className="block w-full rounded-full border-2 border-dashed border-muted-foreground bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:border-cta hover:text-cta-foreground"
+          className="block w-full rounded-full border-2 border-dashed border-muted-foreground bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:border-cta hover:text-cta-on-surface"
         >
           Manage Consent to Proceed
         </Link>
@@ -177,7 +183,7 @@ export default function PsychometricAssessmentCard({ applicationId, readOnly = f
               <button
                 onClick={handleSchedule}
                 disabled={actionLoading || !scheduledAt}
-                className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-foreground transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
+                className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-on-surface transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
               >
                 Schedule
               </button>
@@ -187,7 +193,7 @@ export default function PsychometricAssessmentCard({ applicationId, readOnly = f
             <button
               onClick={handleStart}
               disabled={actionLoading}
-              className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-foreground transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
+              className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-on-surface transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
             >
               Start Assessment
             </button>
@@ -219,7 +225,7 @@ export default function PsychometricAssessmentCard({ applicationId, readOnly = f
           <button
             onClick={handleComplete}
             disabled={actionLoading || !reportFile || !recommendation.trim()}
-            className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-foreground transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
+            className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-on-surface transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
           >
             Complete Assessment
           </button>
