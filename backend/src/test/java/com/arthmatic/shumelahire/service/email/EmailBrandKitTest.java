@@ -181,6 +181,36 @@ class EmailBrandKitTest {
     }
 
     @Test
+    @DisplayName("fromPlainText() turns a blank line into a new paragraph and a single newline into a <br>")
+    void fromPlainTextConvertsParagraphsAndBreaks() {
+        String plain = "Dear Thandiwe,\n\nPosition: Investment Analyst\nDepartment: Corporate Finance\n\nBest regards,\nThe Team";
+
+        String html = EmailBrandKit.fromPlainText(plain);
+
+        assertThat(html).isEqualTo(
+                "<p style=\"font-size:15px; line-height:1.65; color:#1E293B; margin:0 0 16px;\">Dear Thandiwe,</p>"
+                        + "<p style=\"font-size:15px; line-height:1.65; color:#1E293B; margin:0 0 16px;\">Position: Investment Analyst<br />Department: Corporate Finance</p>"
+                        + "<p style=\"font-size:15px; line-height:1.65; color:#1E293B; margin:0 0 16px;\">Best regards,<br />The Team</p>"
+        );
+    }
+
+    @Test
+    @DisplayName("fromPlainText() escapes untrusted content the same way every other helper does")
+    void fromPlainTextEscapesUntrustedContent() {
+        String html = EmailBrandKit.fromPlainText("Dear <script>alert(1)</script>,");
+
+        assertThat(html).doesNotContain("<script>");
+        assertThat(html).contains("&lt;script&gt;");
+    }
+
+    @Test
+    @DisplayName("fromPlainText() of blank/null input is an empty string, not a stray paragraph")
+    void fromPlainTextOfBlankInput() {
+        assertThat(EmailBrandKit.fromPlainText(null)).isEmpty();
+        assertThat(EmailBrandKit.fromPlainText("   ")).isEmpty();
+    }
+
+    @Test
     @DisplayName("toPlainText() of a full rendered email reads as real prose, not markup soup")
     void toPlainTextOfFullRenderIsReadable() {
         EmailBrandKit kit = new EmailBrandKit("https://dev.shumelahire.co.za");
