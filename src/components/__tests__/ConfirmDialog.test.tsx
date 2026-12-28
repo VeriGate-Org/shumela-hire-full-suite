@@ -107,4 +107,18 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('textbox')).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
   });
+
+  it('cards itself with theme-aware tokens, not bg-white/dark:bg-gray-800', () => {
+    // The card rendered light-on-light in dark mode: this codebase's gray scale is inverted for
+    // dark mode (gray-800 is a near-white, not a near-black), so `dark:bg-gray-800` — the
+    // conventional Tailwind pattern everywhere else — put the card background light while the
+    // title/message text (correctly theme-aware via `text-foreground`) went light too. `bg-card`
+    // is the same token `Modal.tsx`/`SlideOverDrawer.tsx` already use for exactly this.
+    render(<ConfirmDialog {...base} onConfirm={jest.fn()} />);
+
+    const card = screen.getByRole('dialog');
+    expect(card.className).toContain('bg-card');
+    expect(card.className).not.toMatch(/\bbg-white\b/);
+    expect(card.className).not.toMatch(/dark:bg-gray-\d+/);
+  });
 });
