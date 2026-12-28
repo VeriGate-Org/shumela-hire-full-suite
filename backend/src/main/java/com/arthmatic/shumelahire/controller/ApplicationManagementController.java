@@ -113,9 +113,20 @@ public class ApplicationManagementController {
      * Bulk update application status
      * PUT /api/applications/manage/bulk/status
      */
+    /**
+     * Register #135: the actor for a bulk action, from the principal rather than the body.
+     *
+     * <p>These four endpoints read a bare {@code Map} and had no {@code Authentication} at all, so
+     * there was nobody to attribute an audit entry to — which is part of why they wrote none.
+     */
+    private String actor(Authentication authentication) {
+        return actorResolver.userId(authentication).orElse(null);
+    }
+
     @PutMapping("/bulk/status")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
-    public ResponseEntity<?> bulkUpdateStatus(@RequestBody Map<String, Object> request) {
+    public ResponseEntity<?> bulkUpdateStatus(@RequestBody Map<String, Object> request,
+                                              Authentication authentication) {
         try {
             @SuppressWarnings("unchecked")
             List<String> applicationIds = ((List<?>) request.get("applicationIds")).stream()
@@ -125,7 +136,8 @@ public class ApplicationManagementController {
 
             ApplicationStatus status = ApplicationStatus.valueOf(statusName);
 
-            var result = applicationManagementService.bulkUpdateStatus(applicationIds, status, reason);
+            var result = applicationManagementService.bulkUpdateStatus(applicationIds, status, reason,
+                    actor(authentication));
             return ResponseEntity.ok(result);
 
         } catch (IllegalArgumentException e) {
@@ -143,7 +155,8 @@ public class ApplicationManagementController {
      */
     @PutMapping("/bulk/pipeline-stage")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
-    public ResponseEntity<?> bulkAssignPipelineStage(@RequestBody Map<String, Object> request) {
+    public ResponseEntity<?> bulkAssignPipelineStage(@RequestBody Map<String, Object> request,
+                                                     Authentication authentication) {
         try {
             @SuppressWarnings("unchecked")
             List<String> applicationIds = ((List<?>) request.get("applicationIds")).stream()
@@ -152,7 +165,8 @@ public class ApplicationManagementController {
 
             PipelineStage stage = PipelineStage.valueOf(stageName);
 
-            var result = applicationManagementService.bulkAssignPipelineStage(applicationIds, stage);
+            var result = applicationManagementService.bulkAssignPipelineStage(applicationIds, stage,
+                    actor(authentication));
             return ResponseEntity.ok(result);
 
         } catch (IllegalArgumentException e) {
@@ -170,12 +184,13 @@ public class ApplicationManagementController {
      */
     @PutMapping("/bulk/rating")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
-    public ResponseEntity<?> bulkRateApplications(@RequestBody Map<String, Object> request) {
+    public ResponseEntity<?> bulkRateApplications(@RequestBody Map<String, Object> request,
+                                                  Authentication authentication) {
         try {
             @SuppressWarnings("unchecked")
             Map<String, Integer> ratings = (Map<String, Integer>) request.get("ratings");
 
-            var result = applicationManagementService.bulkRateApplications(ratings);
+            var result = applicationManagementService.bulkRateApplications(ratings, actor(authentication));
             return ResponseEntity.ok(result);
 
         } catch (Exception e) {
@@ -190,7 +205,8 @@ public class ApplicationManagementController {
      */
     @PutMapping("/bulk/screening-notes")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER')")
-    public ResponseEntity<?> bulkAddScreeningNotes(@RequestBody Map<String, Object> request) {
+    public ResponseEntity<?> bulkAddScreeningNotes(@RequestBody Map<String, Object> request,
+                                                    Authentication authentication) {
         try {
             @SuppressWarnings("unchecked")
             List<String> applicationIds = ((List<?>) request.get("applicationIds")).stream()
@@ -207,7 +223,8 @@ public class ApplicationManagementController {
                     .body(new ErrorResponse("Screening notes must not exceed 2000 characters"));
             }
 
-            var result = applicationManagementService.bulkAddScreeningNotes(applicationIds, notes);
+            var result = applicationManagementService.bulkAddScreeningNotes(applicationIds, notes,
+                    actor(authentication));
             return ResponseEntity.ok(result);
 
         } catch (Exception e) {

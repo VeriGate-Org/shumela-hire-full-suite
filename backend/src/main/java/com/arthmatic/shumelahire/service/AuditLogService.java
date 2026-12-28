@@ -10,6 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -48,6 +49,7 @@ public class AuditLogService {
             entityType = normaliseEntityType(entityType);
             AuditLog auditLog = new AuditLog(userId, action, entityType, entityId, details);
             auditLog.setUserName(resolveCurrentUserName());
+            auditLog.setUserRole(resolveCurrentUserRole());
             AuditLog savedLog = auditLogRepository.save(auditLog);
 
             logger.info("Audit log saved: User {} performed {} on {} with ID {}",
@@ -260,7 +262,12 @@ public class AuditLogService {
      */
     public AuditLog saveLog(String userId, String action, String entityType, String entityId, String details, String userRole) {
         try {
-            AuditLog auditLog = new AuditLog(userId, action, entityType, entityId, details, userRole);
+            // Register #135: this path used to skip normaliseEntityType entirely, so a manually
+            // created entry could reintroduce the exact "Offer" vs "OFFER" split that was centrally
+            // fixed — and then be invisible to a lookup for the other spelling.
+            entityType = normaliseEntityType(entityType);
+            AuditLog auditLog = new AuditLog(userId, action, entityType, entityId, details,
+                    userRole != null && !userRole.isBlank() ? userRole : resolveCurrentUserRole());
             auditLog.setUserName(resolveCurrentUserName());
             AuditLog savedLog = auditLogRepository.save(auditLog);
 
@@ -295,6 +302,43 @@ public class AuditLogService {
      * Resolve the display name of the currently authenticated user from the security context.
      * Falls back to null if no auth context or no name claims are available.
      */
+    /**
+     * The role the actor held when they took the action.
+     *
+     * <p>Register #135. {@code userRole} has been on {@link AuditLog} since it was written and was
+     * populated by exactly one path — the admin {@code POST /api/audit} — so every one of the ~300
+     * genuine audit call sites left it null and the CSV export's "User Role" column was
+     * structurally blank. A reviewer reading that export could not tell whether an action was taken
+     * by a recruiter or an administrator, which is usually the first thing they want to know.
+     *
+     * <p>Read from the granted authorities rather than the {@code cognito:groups} claim directly, so
+     * it works under {@code SecurityConfig} (dev/test) as well as {@code CognitoSecurityConfig} —
+     * both populate authorities, only one has the claim.
+     *
+     * <p>Recorded <b>as at the time of the action</b>, which is the audit-correct answer: a user who
+     * later changes role must not retrospectively change what the trail says they were. It does mean
+     * historic entries can disagree with a user's current record, and that is the point.
+     */
+    private String resolveCurrentUserRole() {
+        try {
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            if (auth == null || !auth.isAuthenticated()) return null;
+
+            // Joined rather than first-wins: a user with two roles acted as both, and silently
+            // dropping one would make the trail quietly wrong rather than visibly unusual.
+            String roles = auth.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .filter(a -> a != null && a.startsWith("ROLE_"))
+                    .map(a -> a.substring("ROLE_".length()))
+                    .sorted()
+                    .collect(java.util.stream.Collectors.joining(","));
+            return roles.isBlank() ? null : roles;
+        } catch (Exception e) {
+            logger.debug("Could not resolve user role for audit log", e);
+            return null;
+        }
+    }
+
     private String resolveCurrentUserName() {
         try {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();

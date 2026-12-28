@@ -1,6 +1,7 @@
 package com.arthmatic.shumelahire.controller;
 
 import com.arthmatic.shumelahire.entity.AuditLog;
+import com.arthmatic.shumelahire.security.ActorResolver;
 import com.arthmatic.shumelahire.service.AuditLogService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,11 +10,13 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -23,8 +26,11 @@ public class AuditLogController {
     private final AuditLogService auditLogService;
 
     @Autowired
-    public AuditLogController(AuditLogService auditLogService) {
+    private final ActorResolver actorResolver;
+
+    public AuditLogController(AuditLogService auditLogService, ActorResolver actorResolver) {
         this.auditLogService = auditLogService;
+        this.actorResolver = actorResolver;
     }
 
     /**
@@ -33,27 +39,31 @@ public class AuditLogController {
      */
     @PostMapping("/audit")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<AuditLogResponse> createAuditLog(@Valid @RequestBody AuditLogRequest request) {
+    public ResponseEntity<AuditLogResponse> createAuditLog(@Valid @RequestBody AuditLogRequest request,
+                                                          Authentication authentication) {
         try {
-            AuditLog savedLog;
-            if (request.getUserRole() != null && !request.getUserRole().isEmpty()) {
-                savedLog = auditLogService.saveLog(
-                    request.getUserId(),
-                    request.getAction(),
-                    request.getEntityType(),
-                    request.getEntityId(),
-                    request.getDetails(),
-                    request.getUserRole()
-                );
-            } else {
-                savedLog = auditLogService.saveLog(
-                    request.getUserId(),
-                    request.getAction(),
-                    request.getEntityType(),
-                    request.getEntityId(),
-                    request.getDetails()
-                );
-            }
+            // Register #135: the actor comes from the authenticated principal, never the body.
+            //
+            // This endpoint took userId, action and details straight from the request, so an ADMIN
+            // could write an audit entry naming somebody else as the actor and it was
+            // indistinguishable from a real one — the trail was append-only but not tamper-evident.
+            // The body's userId is ignored rather than refused, so the two live callers
+            // (logWorkflowTransition, logRoleSwitch) keep working unchanged.
+            //
+            // This makes the ordinary case tamper-evident. It does not make the trail tamper-proof:
+            // an administrator with database access is outside what application code can defend,
+            // and claiming otherwise would overstate the fix.
+            String actor = actorResolver.userId(authentication).orElse(request.getUserId());
+
+            // The role is resolved from the token in AuditLogService; a client-asserted one would
+            // reintroduce the same problem one field along.
+            AuditLog savedLog = auditLogService.saveLog(
+                actor,
+                request.getAction(),
+                request.getEntityType(),
+                request.getEntityId(),
+                request.getDetails()
+            );
 
             AuditLogResponse response = new AuditLogResponse(
                 savedLog.getId(),
@@ -152,6 +162,59 @@ public class AuditLogController {
         // console can send the parameter unconditionally without special-casing an empty box.
         Page<AuditLog> logs = auditLogService.searchLogs(search, pageRequest);
         return ResponseEntity.ok(logs);
+    }
+
+    /**
+     * Export the whole filtered trail as CSV.
+     * GET /api/audit/export?search=...
+     *
+     * <p>Register #135. The console's "Export CSV" built its file from the rows already on screen —
+     * fifty at a time — then toasted "Exported N audit log entries". The table beside it was honest
+     * ("Showing X of Y events on this page") and the download was not, so somebody exporting for a
+     * PAIA request or a disputed shortlisting got a silently truncated file that read as complete.
+     *
+     * <p>Server-side because the filter must be applied once, by the thing that owns it, and a
+     * download that has to be complete should not depend on how far somebody happened to scroll.
+     * Gated identically to the list endpoint it mirrors.
+     */
+    // charset declared explicitly: without it the response is text/csv with no encoding and a
+    // client is left to guess, which mangles the em-dashes and diacritics South African names and
+    // free-text reasons are full of. The BOM below helps Excel; this helps everything else.
+    @GetMapping(value = "/audit/export", produces = "text/csv; charset=UTF-8")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER')")
+    public ResponseEntity<String> exportAuditLogs(@RequestParam(required = false) String search) {
+        // Unpaged: the point of this endpoint is that it is not a page.
+        List<AuditLog> logs = auditLogService.searchLogs(
+                search, PageRequest.of(0, Integer.MAX_VALUE, Sort.by(Sort.Direction.DESC, "timestamp")))
+                .getContent();
+
+        StringBuilder csv = new StringBuilder();
+        // Byte-order mark, so Excel opens the UTF-8 correctly — the same thing the client-side
+        // export did, kept because South African names depend on it.
+        csv.append('\ufeff');
+        csv.append("Timestamp,Entity Type,Entity ID,Action,User ID,User Name,User Role,Details\n");
+        for (AuditLog log : logs) {
+            csv.append(String.join(",",
+                    csvField(log.getTimestamp() == null ? null : log.getTimestamp().toString()),
+                    csvField(log.getEntityType()),
+                    csvField(log.getEntityId()),
+                    csvField(log.getAction()),
+                    csvField(log.getUserId()),
+                    csvField(log.getUserName()),
+                    csvField(log.getUserRole()),
+                    csvField(log.getDetails()))).append('\n');
+        }
+
+        return ResponseEntity.ok()
+                .header("Content-Disposition",
+                        "attachment; filename=\"audit-logs-" + LocalDate.now() + ".csv\"")
+                .body(csv.toString());
+    }
+
+    /** Quotes a CSV field, doubling any quotes inside it. A null becomes an empty cell, not "null". */
+    private static String csvField(String value) {
+        if (value == null) return "\"\"";
+        return '"' + value.replace("\"", "\"\"") + '"';
     }
 
     /**

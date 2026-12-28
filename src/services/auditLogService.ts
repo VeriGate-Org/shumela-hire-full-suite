@@ -65,75 +65,6 @@ export class AuditLogService {
     return parseAuditLog(await response.json());
   }
 
-  async logRequisitionCreated(
-    requisitionId: string,
-    userId: string,
-    userRole: string,
-    requisitionData: Record<string, unknown> | Date
-  ): Promise<AuditLogEntry> {
-    const data = requisitionData instanceof Date ? {} : requisitionData;
-    const response = await apiFetch('/api/audit', {
-      method: 'POST',
-      body: JSON.stringify({
-        entityType: 'Requisition',
-        entityId: requisitionId,
-        action: 'created',
-        userId,
-        userRole,
-        details: {
-          jobTitle: data.jobTitle,
-          department: data.department,
-          location: data.location,
-          employmentType: data.employmentType,
-        },
-      }),
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return parseAuditLog(await response.json());
-  }
-
-  async logRequisitionUpdated(
-    requisitionId: string,
-    userId: string,
-    userRole: string,
-    changes: Record<string, unknown>
-  ): Promise<AuditLogEntry> {
-    const response = await apiFetch('/api/audit', {
-      method: 'POST',
-      body: JSON.stringify({
-        entityType: 'Requisition',
-        entityId: requisitionId,
-        action: 'updated',
-        userId,
-        userRole,
-        details: { changes },
-      }),
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return parseAuditLog(await response.json());
-  }
-
-  async logUserAuthentication(
-    userId: string,
-    userRole: string,
-    action: 'login' | 'logout',
-    ipAddress?: string
-  ): Promise<AuditLogEntry> {
-    const response = await apiFetch('/api/audit', {
-      method: 'POST',
-      body: JSON.stringify({
-        entityType: 'User',
-        entityId: userId,
-        action: `auth_${action}`,
-        userId,
-        userRole,
-        details: { action, ipAddress, timestamp: new Date().toISOString() },
-      }),
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return parseAuditLog(await response.json());
-  }
-
   async logRoleSwitch(
     userId: string,
     fromRole: string,
@@ -152,6 +83,31 @@ export class AuditLogService {
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return parseAuditLog(await response.json());
+  }
+
+  /*
+   * Register #135: logRequisitionCreated, logRequisitionUpdated and logUserAuthentication were
+   * deleted here. None had a single caller, all three duplicated events the backend already writes
+   * (SignInAuditRecorder covers sign-in), and each took a userId from the browser — which the
+   * endpoint now ignores in favour of the authenticated principal. A writer nobody calls is a
+   * liability rather than an option.
+   *
+   * logWorkflowTransition and logRoleSwitch stay: both are live, and a role switch is genuinely a
+   * client-side fact the backend cannot observe.
+   */
+
+  /**
+   * Download the whole filtered trail as CSV.
+   *
+   * <p>Register #135. The console used to build this file from the rows already on screen — fifty
+   * at a time — and then report "Exported N audit log entries". The server applies the filter once
+   * and returns everything, so the download no longer depends on how far somebody scrolled.
+   */
+  async exportAuditLogs(search?: string): Promise<Blob> {
+    const query = search && search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
+    const response = await apiFetch(`/api/audit/export${query}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.blob();
   }
 
   async getRequisitionAuditLogs(requisitionId: string): Promise<AuditLogEntry[]> {
