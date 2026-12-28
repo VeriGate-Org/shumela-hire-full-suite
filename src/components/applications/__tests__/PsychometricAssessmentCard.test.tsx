@@ -40,6 +40,20 @@ describe('PsychometricAssessmentCard', () => {
     expect(screen.getAllByText('Not requested')).toHaveLength(2);
   });
 
+  it('inks its outline action buttons for sitting on the transparent surface, not the gold fill', async () => {
+    // "Request Assessment" was unreadable: the button has bg-transparent at rest, but used
+    // text-cta-foreground — the ink for sitting ON the gold fill, correct only once hover:bg-cta
+    // actually applies it. text-cta-on-surface is the token for the un-filled state.
+    mockApi([], []);
+
+    render(<PsychometricAssessmentCard applicationId="app-1" />);
+
+    const button = await screen.findByRole('button', { name: /request assessment/i });
+
+    expect(button.className).toContain('text-cta-on-surface');
+    expect(button.className).not.toMatch(/(?<!hover:)text-cta-foreground/);
+  });
+
   it('requesting an assessment links it to the latest psychometric consent request, if any', async () => {
     mockApi(
       [{ id: 'consent-1', consentType: 'PSYCHOMETRIC_ASSESSMENT', status: 'SENT' }],

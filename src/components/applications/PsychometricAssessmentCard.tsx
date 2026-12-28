@@ -149,7 +149,7 @@ export default function PsychometricAssessmentCard({ applicationId, readOnly = f
         <button
           onClick={handleRequest}
           disabled={actionLoading}
-          className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-foreground transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
+          className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-on-surface transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
         >
           Request Assessment
         </button>
@@ -177,7 +177,7 @@ export default function PsychometricAssessmentCard({ applicationId, readOnly = f
               <button
                 onClick={handleSchedule}
                 disabled={actionLoading || !scheduledAt}
-                className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-foreground transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
+                className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-on-surface transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
               >
                 Schedule
               </button>
@@ -187,7 +187,7 @@ export default function PsychometricAssessmentCard({ applicationId, readOnly = f
             <button
               onClick={handleStart}
               disabled={actionLoading}
-              className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-foreground transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
+              className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-on-surface transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
             >
               Start Assessment
             </button>
@@ -219,7 +219,7 @@ export default function PsychometricAssessmentCard({ applicationId, readOnly = f
           <button
             onClick={handleComplete}
             disabled={actionLoading || !reportFile || !recommendation.trim()}
-            className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-foreground transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
+            className="w-full rounded-full border-2 border-cta bg-transparent py-2 text-center text-xs font-semibold uppercase tracking-wider text-cta-on-surface transition-colors hover:bg-cta hover:text-cta-foreground disabled:opacity-50"
           >
             Complete Assessment
           </button>
