@@ -1,0 +1,674 @@
+{
+  "generated_at": "2026-12-28T18:27:48Z",
+  "generated_by": "scripts/extract-idc-reference-data.py (register #137)",
+  "sources": {
+    "requisitions": {
+      "file": "IDC_Sample_Requisitions_202612180904.xlsx",
+      "rows": 495
+    },
+    "candidates": {
+      "file": "IDC_Sample_Candidates_202612180806.xlsx",
+      "rows": 30470
+    },
+    "qualifications_framework": {
+      "file": "IDC Qualifications Framework_.xlsx",
+      "rows": 7
+    }
+  },
+  "organisation": {
+    "divisions": {
+      "source": {
+        "file": "IDC_Sample_Requisitions_202612180904.xlsx",
+        "column": "Organisation Name Level 2"
+      },
+      "populated": 495,
+      "total_rows": 495,
+      "distinct": 17,
+      "values": [
+        {
+          "value": "Legal and Compliance",
+          "count": 87
+        },
+        {
+          "value": "Group Finance",
+          "count": 72
+        },
+        {
+          "value": "Strategy and Corporate Affairs",
+          "count": 62
+        },
+        {
+          "value": "Human Capital",
+          "count": 43
+        },
+        {
+          "value": "Group Risk",
+          "count": 33
+        },
+        {
+          "value": "Mining, Metals, Infrastructure and Energy",
+          "count": 29
+        },
+        {
+          "value": "Small Business Finance and Regions",
+          "count": 29
+        },
+        {
+          "value": "Industry Planning",
+          "count": 28
+        },
+        {
+          "value": "Industry and Project Development",
+          "count": 27
+        },
+        {
+          "value": "Client Support and Growth",
+          "count": 20
+        },
+        {
+          "value": "Partnership Programme",
+          "count": 18
+        },
+        {
+          "value": "Internal Audit",
+          "count": 12
+        },
+        {
+          "value": "COO Office",
+          "count": 10
+        },
+        {
+          "value": "ISA/PICC",
+          "count": 9
+        },
+        {
+          "value": "Agro-Industries, Services Sector",
+          "count": 6
+        },
+        {
+          "value": "Manufacturing",
+          "count": 5
+        },
+        {
+          "value": "Technical Services",
+          "count": 5
+        }
+      ]
+    },
+    "sub_units": {
+      "source": {
+        "file": "IDC_Sample_Requisitions_202612180904.xlsx",
+        "column": "Organisation Name Level 3"
+      },
+      "populated": 151,
+      "total_rows": 495,
+      "distinct": 14,
+      "values": [
+        {
+          "value": "Corporate Strategy and Innovation",
+          "count": 21
+        },
+        {
+          "value": "Records",
+          "count": 19
+        },
+        {
+          "value": "Infrastructure",
+          "count": 15
+        },
+        {
+          "value": "Portfolio Insights & Client Support Services",
+          "count": 14
+        },
+        {
+          "value": "Risk Governance & Portfolio Management",
+          "count": 14
+        },
+        {
+          "value": "Corporate Affairs",
+          "count": 13
+        },
+        {
+          "value": "Partnership Programmes",
+          "count": 11
+        },
+        {
+          "value": "Industrial Zones Programme",
+          "count": 8
+        },
+        {
+          "value": "Information Technology",
+          "count": 7
+        },
+        {
+          "value": "Research and Information",
+          "count": 7
+        },
+        {
+          "value": "CRO Office",
+          "count": 6
+        },
+        {
+          "value": "Development Debt",
+          "count": 6
+        },
+        {
+          "value": "Enterprise Risk Management",
+          "count": 6
+        },
+        {
+          "value": "Continental Strategic Business Unit",
+          "count": 4
+        }
+      ]
+    }
+  },
+  "grading": {
+    "job_grades": {
+      "source": {
+        "file": "IDC_Sample_Requisitions_202612180904.xlsx",
+        "column": "IDC Job Grade"
+      },
+      "populated": 495,
+      "total_rows": 495,
+      "distinct": 5,
+      "values": [
+        {
+          "value": "P-Band",
+          "count": 252
+        },
+        {
+          "value": "M Band",
+          "count": 160
+        },
+        {
+          "value": "A Band",
+          "count": 59
+        },
+        {
+          "value": "S Band",
+          "count": 20
+        },
+        {
+          "value": "M1 Band",
+          "count": 4
+        }
+      ]
+    },
+    "qualifications_framework": {
+      "source": {
+        "file": "IDC Qualifications Framework_.xlsx",
+        "column": "Role / IDC Job Band / Minimum Qualifications / Years of Experience"
+      },
+      "rows": [
+        {
+          "role": "COO/CEO",
+          "band": "E",
+          "minimum_qualification": "Post Graduate",
+          "years_of_experience": "15 years and above"
+        },
+        {
+          "role": "Divisional Executives",
+          "band": "E",
+          "minimum_qualification": "Post Graduate",
+          "years_of_experience": "12 to 15 years"
+        },
+        {
+          "role": "SBU/Dept Heads",
+          "band": "M2/M1",
+          "minimum_qualification": "Post Graduate",
+          "years_of_experience": "10 to 12 years"
+        },
+        {
+          "role": "Functional Champions",
+          "band": "M1",
+          "minimum_qualification": "Post Graduate",
+          "years_of_experience": "10 to 12 years"
+        },
+        {
+          "role": "Management",
+          "band": "M",
+          "minimum_qualification": "Degree",
+          "years_of_experience": "8 to 10 years"
+        },
+        {
+          "role": "Professional",
+          "band": "P",
+          "minimum_qualification": "Degree",
+          "years_of_experience": "5 to 8 years"
+        },
+        {
+          "role": "Administrative",
+          "band": "A",
+          "minimum_qualification": "Diploma",
+          "years_of_experience": "2 to 5 years"
+        }
+      ]
+    },
+    "band_discrepancy": {
+      "in_requisitions_only": [
+        "S"
+      ],
+      "in_framework_only": [
+        "E",
+        "M2"
+      ],
+      "in_both": [
+        "A",
+        "M",
+        "M1",
+        "P"
+      ],
+      "note": "Requisitions are live recruiting data; the framework is the published policy. Neither is automatically authoritative — IDC needs to say which governs before these are seeded as a controlled list."
+    },
+    "salary_bands": {
+      "source": {
+        "file": "IDC_Sample_Requisitions_202612180904.xlsx",
+        "column": "Salary - Min / Salary - Max"
+      },
+      "populated": 0,
+      "total_rows": 495,
+      "distinct": 0,
+      "values": [],
+      "note": "Both columns exist and are empty on every row. TalentLink gives the grade structure with no rand values attached. The two 'IDC Salary Template' PDFs are candidate disclosure forms — what a candidate currently earns — not IDC's band table. Salary band figures have to come from IDC."
+    }
+  },
+  "employment": {
+    "contract_types": {
+      "source": {
+        "file": "IDC_Sample_Requisitions_202612180904.xlsx",
+        "column": "Contract Type"
+      },
+      "populated": 495,
+      "total_rows": 495,
+      "distinct": 9,
+      "values": [
+        {
+          "value": "Permanent",
+          "count": 344
+        },
+        {
+          "value": "Fixed Term Contract (24 months)",
+          "count": 65
+        },
+        {
+          "value": "Fixed Term Contract (36 months)",
+          "count": 40
+        },
+        {
+          "value": "Fixed Term Contract (12 months)",
+          "count": 18
+        },
+        {
+          "value": "Fixed Term Contractor",
+          "count": 11
+        },
+        {
+          "value": "Fixed Term Contract (18 months)",
+          "count": 6
+        },
+        {
+          "value": "Graduate",
+          "count": 6
+        },
+        {
+          "value": "Fixed Term Contract (60 months)",
+          "count": 4
+        },
+        {
+          "value": "Fixed Term Contract (40 months)",
+          "count": 1
+        }
+      ]
+    },
+    "occupational_levels_eea": {
+      "source": {
+        "file": "IDC_Sample_Requisitions_202612180904.xlsx",
+        "column": "Occupational Level (EEA)"
+      },
+      "populated": 491,
+      "total_rows": 495,
+      "distinct": 4,
+      "values": [
+        {
+          "value": "Skilled Technical",
+          "count": 252
+        },
+        {
+          "value": "Professionally Qualified",
+          "count": 160
+        },
+        {
+          "value": "Semi-Skilled",
+          "count": 59
+        },
+        {
+          "value": "Unskilled",
+          "count": 20
+        }
+      ]
+    }
+  },
+  "geography": {
+    "countries": {
+      "source": {
+        "file": "IDC_Sample_Requisitions_202612180904.xlsx",
+        "column": "Country"
+      },
+      "populated": 453,
+      "total_rows": 495,
+      "distinct": 1,
+      "values": [
+        {
+          "value": "South Africa",
+          "count": 453
+        }
+      ]
+    },
+    "regions": {
+      "source": {
+        "file": "IDC_Sample_Requisitions_202612180904.xlsx",
+        "column": "Region"
+      },
+      "populated": 453,
+      "total_rows": 495,
+      "distinct": 4,
+      "values": [
+        {
+          "value": "Gauteng",
+          "count": 436
+        },
+        {
+          "value": "Free State",
+          "count": 7
+        },
+        {
+          "value": "Eastern Cape",
+          "count": 6
+        },
+        {
+          "value": "KwaZulu/Natal",
+          "count": 4
+        }
+      ]
+    },
+    "locations": {
+      "source": {
+        "file": "IDC_Sample_Requisitions_202612180904.xlsx",
+        "column": "Location"
+      },
+      "populated": 453,
+      "total_rows": 495,
+      "distinct": 4,
+      "values": [
+        {
+          "value": "Sandton",
+          "count": 436
+        },
+        {
+          "value": "Bloemfontein",
+          "count": 7
+        },
+        {
+          "value": "Gqeberha",
+          "count": 6
+        },
+        {
+          "value": "Durban",
+          "count": 4
+        }
+      ]
+    },
+    "candidate_regions": {
+      "source": {
+        "file": "IDC_Sample_Candidates_202612180806.xlsx",
+        "column": "Region"
+      },
+      "populated": 262,
+      "total_rows": 30470,
+      "distinct": 9,
+      "values": [
+        {
+          "value": "Gauteng",
+          "count": 235
+        },
+        {
+          "value": "KwaZulu/Natal",
+          "count": 10
+        },
+        {
+          "value": "Eastern Cape",
+          "count": 3
+        },
+        {
+          "value": "Free State",
+          "count": 3
+        },
+        {
+          "value": "Limpopo",
+          "count": 3
+        },
+        {
+          "value": "Western Cape",
+          "count": 3
+        },
+        {
+          "value": "JP-13",
+          "count": 2
+        },
+        {
+          "value": "Mpumalanga",
+          "count": 2
+        },
+        {
+          "value": "Northern Cape",
+          "count": 1
+        }
+      ]
+    }
+  },
+  "workflow_vocabularies": {
+    "job_statuses": {
+      "source": {
+        "file": "IDC_Sample_Requisitions_202612180904.xlsx",
+        "column": "Job Status"
+      },
+      "populated": 495,
+      "total_rows": 495,
+      "distinct": 6,
+      "values": [
+        {
+          "value": "Open",
+          "count": 278
+        },
+        {
+          "value": "Closed / Filled",
+          "count": 112
+        },
+        {
+          "value": "Cancelled",
+          "count": 53
+        },
+        {
+          "value": "On Hold",
+          "count": 33
+        },
+        {
+          "value": "On Hold HM Delay",
+          "count": 13
+        },
+        {
+          "value": "Closed",
+          "count": 6
+        }
+      ]
+    },
+    "job_posting_statuses": {
+      "source": {
+        "file": "IDC_Sample_Requisitions_202612180904.xlsx",
+        "column": "Job Posting Status"
+      },
+      "populated": 492,
+      "total_rows": 495,
+      "distinct": 5,
+      "values": [
+        {
+          "value": "Expired",
+          "count": 265
+        },
+        {
+          "value": "Disabled",
+          "count": 118
+        },
+        {
+          "value": "Unposted",
+          "count": 68
+        },
+        {
+          "value": "Cancelled",
+          "count": 32
+        },
+        {
+          "value": "Published",
+          "count": 9
+        }
+      ]
+    },
+    "sourcing_channel_types": {
+      "source": {
+        "file": "IDC_Sample_Requisitions_202612180904.xlsx",
+        "column": "Sourcing Channel Type"
+      },
+      "populated": 492,
+      "total_rows": 495,
+      "distinct": 3,
+      "values": [
+        {
+          "value": "Job Board",
+          "count": 210
+        },
+        {
+          "value": "External site",
+          "count": 190
+        },
+        {
+          "value": "Internal site",
+          "count": 92
+        }
+      ]
+    },
+    "candidate_types": {
+      "source": {
+        "file": "IDC_Sample_Candidates_202612180806.xlsx",
+        "column": "Candidate Type"
+      },
+      "populated": 30470,
+      "total_rows": 30470,
+      "distinct": 2,
+      "values": [
+        {
+          "value": "External candidate",
+          "count": 30064
+        },
+        {
+          "value": "Employee",
+          "count": 406
+        }
+      ]
+    },
+    "candidate_statuses": {
+      "source": {
+        "file": "IDC_Sample_Candidates_202612180806.xlsx",
+        "column": "Candidate Status"
+      },
+      "populated": 30470,
+      "total_rows": 30470,
+      "distinct": 3,
+      "values": [
+        {
+          "value": "New",
+          "count": 23998
+        },
+        {
+          "value": "Active",
+          "count": 6149
+        },
+        {
+          "value": "Inactive",
+          "count": 323
+        }
+      ]
+    }
+  },
+  "employment_equity": {
+    "ethnicity": {
+      "source": {
+        "file": "IDC_Sample_Candidates_202612180806.xlsx",
+        "column": "IDC Interim PIF / Ethnicity"
+      },
+      "populated": 30224,
+      "total_rows": 30470,
+      "distinct": 5,
+      "values": [
+        {
+          "value": "African",
+          "count": 27160
+        },
+        {
+          "value": "Indian",
+          "count": 1161
+        },
+        {
+          "value": "Coloured",
+          "count": 1160
+        },
+        {
+          "value": "White",
+          "count": 664
+        },
+        {
+          "value": "Foreign National",
+          "count": 79
+        }
+      ]
+    },
+    "gender": {
+      "source": {
+        "file": "IDC_Sample_Candidates_202612180806.xlsx",
+        "column": "IDC Interim PIF / Gender"
+      },
+      "populated": 30224,
+      "total_rows": 30470,
+      "distinct": 2,
+      "values": [
+        {
+          "value": "Female",
+          "count": 19286
+        },
+        {
+          "value": "Male",
+          "count": 10938
+        }
+      ]
+    },
+    "disability": {
+      "source": {
+        "file": "IDC_Sample_Candidates_202612180806.xlsx",
+        "column": "IDC Interim PIF / Do you have a disability?"
+      },
+      "populated": 30224,
+      "total_rows": 30470,
+      "distinct": 2,
+      "values": [
+        {
+          "value": "No",
+          "count": 29527
+        },
+        {
+          "value": "Yes",
+          "count": 697
+        }
+      ]
+    }
+  }
+}
