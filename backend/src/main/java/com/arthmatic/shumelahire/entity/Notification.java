@@ -181,14 +181,6 @@ public class Notification extends TenantAwareEntity {
         return type != null ? type.getDisplayName() : null;
     }
 
-    public String getTypeIcon() {
-        return type != null ? type.getIcon() : null;
-    }
-
-    public String getTypeCssClass() {
-        return type != null ? type.getCssClass() : null;
-    }
-
     public String getPriorityDisplayName() {
         return priority != null ? priority.getDisplayName() : null;
     }
