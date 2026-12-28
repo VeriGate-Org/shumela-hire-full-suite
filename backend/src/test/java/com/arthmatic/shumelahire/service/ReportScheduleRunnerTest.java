@@ -209,6 +209,21 @@ class ReportScheduleRunnerTest {
     }
 
     @Test
+    @DisplayName("the report email is real branded HTML, not a hand-rolled fragment")
+    void bodyIsBrandedHtml() {
+        when(tenants.findByStatus("ACTIVE")).thenReturn(List.of(tenant("idc", "idc", "ACTIVE")));
+        dueByTenant.put("idc", List.of(due("s1", "hr@idc.co.za")));
+
+        runner.sweep();
+
+        var body = ArgumentCaptor.forClass(String.class);
+        verify(email).sendEmail(anyString(), anyString(), body.capture());
+        assertThat(body.getValue()).contains("<!doctype html>");
+        assertThat(body.getValue()).contains("Time to hire");
+        assertThat(body.getValue().toLowerCase()).doesNotContain("arthmatic");
+    }
+
+    @Test
     @DisplayName("the subject is plain ASCII, because a fancy dash sent it to the spam folder")
     void keepsTheSubjectAscii() {
         when(tenants.findByStatus("ACTIVE")).thenReturn(List.of(tenant("idc", "idc", "ACTIVE")));

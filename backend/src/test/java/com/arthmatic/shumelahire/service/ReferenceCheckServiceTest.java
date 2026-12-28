@@ -147,6 +147,24 @@ class ReferenceCheckServiceTest {
     }
 
     @Test
+    @DisplayName("the self-service request email is real branded HTML, not a hand-rolled <p> string")
+    void requestAndSend_sendsBrandedHtml() {
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.of(applicationWithId("app-1")));
+
+        service.requestAndSend("app-1", "Jane Referee", "jane@example.com",
+                null, "Former manager", "user-1");
+
+        ArgumentCaptor<String> htmlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(emailService).sendEmail(eq("jane@example.com"), anyString(), htmlCaptor.capture());
+        String html = htmlCaptor.getValue();
+        assertTrue(html.contains("<!doctype html>"));
+        assertTrue(html.contains("Jane Referee"));
+        assertTrue(html.contains("Test Role"));
+        assertTrue(html.contains("The ShumelaHire Team"));
+        assertFalse(html.contains("Kind regards"));
+    }
+
+    @Test
     @DisplayName("requestAndSend leaves the record at PENDING_SEND, not SENT, when the email genuinely fails")
     void requestAndSend_staysPendingOnEmailFailure() {
         when(applicationRepository.findById("app-1")).thenReturn(Optional.of(applicationWithId("app-1")));
@@ -313,10 +331,16 @@ class ReferenceCheckServiceTest {
 
         service.sendOverdueReminders();
 
-        verify(emailService).sendEmail(eq("jane@example.com"), contains("Reminder"), anyString());
+        ArgumentCaptor<String> htmlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(emailService).sendEmail(eq("jane@example.com"), contains("Reminder"), htmlCaptor.capture());
         assertNotNull(rc.getLastReminderSentAt());
         verify(notificationService).sendInternalNotification(eq("user-1"), anyString(), anyString(),
                 eq(NotificationType.REFERENCE_CHECK_NO_RESPONSE), eq(NotificationPriority.MEDIUM));
+
+        String html = htmlCaptor.getValue();
+        assertTrue(html.contains("<!doctype html>"));
+        assertTrue(html.contains("Jane Referee"));
+        assertTrue(html.contains("The ShumelaHire Team"));
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.arthmatic.shumelahire.service;
 
 import com.arthmatic.shumelahire.dto.ReportScheduleResponse;
 import com.arthmatic.shumelahire.entity.Tenant;
+import com.arthmatic.shumelahire.service.email.EmailBrandKit;
 import com.arthmatic.shumelahire.service.integration.EmailService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -165,17 +166,17 @@ public class ReportScheduleRunner {
      */
     private String body(ReportScheduleResponse schedule, Tenant tenant) {
         String url = reportsUrl(tenant);
-        StringBuilder html = new StringBuilder()
-                .append("<p>Your ").append(schedule.getFrequency() == null
-                        ? "scheduled" : schedule.getFrequency().toLowerCase())
-                .append(" report <strong>").append(schedule.getReportName())
-                .append("</strong> is ready.</p>");
+        String frequency = schedule.getFrequency() == null ? "scheduled" : schedule.getFrequency().toLowerCase();
+
+        StringBuilder html = new StringBuilder(EmailBrandKit.paragraphOf(
+                "Your " + frequency + " report ", EmailBrandKit.bold(schedule.getReportName()), " is ready."));
         if (url != null) {
-            html.append("<p><a href=\"").append(url).append("\">Open it in ShumelaHire</a></p>");
+            html.append(EmailBrandKit.cta("Open it in ShumelaHire", url));
         }
-        html.append("<p style=\"color:#617188;font-size:13px\">You are receiving this because you are a ")
-                .append("recipient of this schedule. Change or pause it on the Reports page.</p>");
-        return html.toString();
+        html.append(EmailBrandKit.paragraph("You are receiving this because you are a recipient of this "
+                + "schedule. Change or pause it on the Reports page."));
+
+        return new EmailBrandKit(appUrl).render("Scheduled report", schedule.getReportName(), html.toString());
     }
 
     /**
