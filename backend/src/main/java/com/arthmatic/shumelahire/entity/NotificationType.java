@@ -1,5 +1,15 @@
 package com.arthmatic.shumelahire.entity;
 
+/**
+ * Register #129: {@code description}, {@code icon} and {@code cssClass} below are not consumed by
+ * anything. The frontend's {@code BackendNotification} type (and {@code NotificationResponse},
+ * the DTO {@code NotificationController} now serializes) never declares them, and the actual
+ * tone/colour a notification renders with comes from {@code src/components/chrome/notifications.ts}'s
+ * own {@code toneFor()} — a second, independent, brand-correct classification that happens to be
+ * the one actually used. Kept on the enum for now rather than deleted outright, pending a
+ * full-codebase check that nothing else reads {@code getCssClass()}/{@code getIcon()}/
+ * {@code getDescription()}.
+ */
 public enum NotificationType {
     // Application notifications
     APPLICATION_SUBMITTED("Application Submitted", "New application received", "📝", "APPLICATION", "bg-blue-100 text-blue-800"),

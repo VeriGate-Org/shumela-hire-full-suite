@@ -1,5 +1,6 @@
 package com.arthmatic.shumelahire.controller;
 
+import com.arthmatic.shumelahire.dto.NotificationResponse;
 import com.arthmatic.shumelahire.entity.Notification;
 import com.arthmatic.shumelahire.entity.User;
 import com.arthmatic.shumelahire.repository.UserDataRepository;
@@ -51,7 +52,7 @@ public class NotificationController {
             PageRequest pageable = PageRequest.of(page, size, Sort.by(direction, sortParts[0]));
 
             Page<Notification> notifications = notificationService.getNotificationsForUser(userId, pageable);
-            return ResponseEntity.ok(notifications);
+            return ResponseEntity.ok(notifications.map(NotificationResponse::from));
         } catch (Exception e) {
             logger.error("Error fetching notifications", e);
             return ResponseEntity.internalServerError().body(Map.of("error", "Internal server error"));
