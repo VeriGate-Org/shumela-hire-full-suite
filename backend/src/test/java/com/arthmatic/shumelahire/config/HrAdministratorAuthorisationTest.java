@@ -153,6 +153,12 @@ class HrAdministratorAuthorisationTest {
 
         assertEquals(perConfig.get(0), perConfig.get(1));
         assertTrue(perConfig.get(0).contains("/api/offers/**"));
+        // Register #139: reading the tenant's reference lists. The role fills in the forms these
+        // lists feed — scheduling interviews, preparing postings and offer packs — so it needs the
+        // grades and locations. It cannot edit them: the write endpoints on
+        // ReferenceValueController narrow to ADMIN/HR_MANAGER, which keeps the role's rule intact
+        // that it configures nothing and decides nothing about a candidate.
+        assertTrue(perConfig.get(0).contains("/api/reference-lists/**"));
         assertFalse(perConfig.get(0).stream().anyMatch(p -> p.contains("approve") || p.contains("admin")));
     }
 
