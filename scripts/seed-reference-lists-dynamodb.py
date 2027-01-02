@@ -57,9 +57,18 @@ EXISTING_FIELDS = {
     "WORK_LOCATION": ("location", ("REQUISITION#", "JOB_POSTING#", "JOB_AD#")),
 }
 
-# Values that are not values. An unrendered template placeholder reached production data and was
-# offered as a work location on the first dry run; seeding it as permitted would make a templating
-# bug into a permanent part of the vocabulary.
+# Values that are not values.
+#
+# The {{...}} guard is belt-and-braces, not a response to a live defect. The first dry run of this
+# script offered "{{location}}" as a work location, and that was reported at the time as a
+# placeholder leaking into production data. Checking it properly disproved that: every {{...}} in
+# production — 30 of them, across location, intro, benefits, title, requirements and contactEmail —
+# sits in a JOB_AD_TEMPLATE record, and none appears in any other record type. A template holding a
+# placeholder is what a template is, and substitution is working.
+#
+# The real cause was the same bug as the boardrooms below: harvesting every record type. The entity
+# filter already excludes templates. This guard stays because a placeholder has no business in a
+# controlled list whatever put it there, but it is not defending against anything that is happening.
 def is_junk(value):
     v = value.strip()
     return (not v) or (v.startswith("{{") and v.endswith("}}")) or v.lower() in {
