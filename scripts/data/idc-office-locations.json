@@ -1,0 +1,32 @@
+{
+  "_source": "IDC's published regional-office footprint map, supplied by Arthur 2 January 2027.",
+  "_note": "Read off the map image rather than a machine-readable source, so the names and the province each sits in are transcribed. Sandton is marked as head office on the map; every other entry is a regional office. Worth confirming against IDC's own list before anyone relies on this for anything beyond a picker.",
+  "_authority": "This is the list IDC's work-location picker offers. It supersedes both the values harvested from production records and the four locations in the TalentLink export, which between them covered only part of the footprint and carried spelling variants.",
+  "_captured": "2027-01-02",
+  "locations": [
+    { "value": "Bloemfontein",   "province": "Free State" },
+    { "value": "Brits",          "province": "North West" },
+    { "value": "Cape Town",      "province": "Western Cape" },
+    { "value": "Durban",         "province": "KwaZulu-Natal" },
+    { "value": "East London",    "province": "Eastern Cape" },
+    { "value": "Emalahleni",     "province": "Mpumalanga" },
+    { "value": "George",         "province": "Western Cape" },
+    { "value": "Gqeberha",       "province": "Eastern Cape" },
+    { "value": "Kimberley",      "province": "Northern Cape" },
+    { "value": "Klerksdorp",     "province": "North West" },
+    { "value": "Mahikeng",       "province": "North West" },
+    { "value": "Mbombela",       "province": "Mpumalanga" },
+    { "value": "Mthatha",        "province": "Eastern Cape" },
+    { "value": "Phuthaditjhaba", "province": "Free State" },
+    { "value": "Polokwane",      "province": "Limpopo" },
+    { "value": "Richards Bay",   "province": "KwaZulu-Natal" },
+    { "value": "Rustenburg",     "province": "North West" },
+    { "value": "Sandton",        "province": "Gauteng", "headOffice": true },
+    { "value": "Secunda",        "province": "Mpumalanga" },
+    { "value": "Thohoyandou",    "province": "Limpopo" },
+    { "value": "Tzaneen",        "province": "Limpopo" },
+    { "value": "Upington",       "province": "Northern Cape" },
+    { "value": "Vryburg",        "province": "North West" },
+    { "value": "Welkom",         "province": "Free State" }
+  ]
+}
