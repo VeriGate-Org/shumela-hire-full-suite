@@ -164,7 +164,7 @@ public class CognitoSecurityConfig {
 
                 // Application management endpoints
                 .requestMatchers(new AntPathRequestMatcher("/api/applications/manage/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "HR_ADMINISTRATOR")
-                .requestMatchers(new AntPathRequestMatcher("/api/applications/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "INTERVIEWER", "APPLICANT", "EMPLOYEE", "HR_ADMINISTRATOR")
+                .requestMatchers(new AntPathRequestMatcher("/api/applications/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "INTERVIEWER", "EXECUTIVE", "APPLICANT", "EMPLOYEE", "HR_ADMINISTRATOR")
                 .requestMatchers(new AntPathRequestMatcher("/api/psychometric-consent/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER")
                 .requestMatchers(new AntPathRequestMatcher("/api/applicants/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "APPLICANT", "EMPLOYEE", "HR_ADMINISTRATOR")
 

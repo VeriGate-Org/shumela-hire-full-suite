@@ -10,16 +10,22 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * An interviewer may read a candidate record and change nothing.
+ * An interviewer may read a candidate record and change nothing — except their own application.
  *
  * <p>A hiring manager sends a panel member the candidate's link before an interview, and that link
  * used to answer 403 — which makes the record's whole reason for having an address useless. Reading
  * is now permitted; every write route still excludes the role, and that half matters more than the
  * first, so it is pinned here rather than left to review.
+ *
+ * <p>Register #140 added one deliberate, narrow exception: an interviewer is also a person who can
+ * apply for an internal vacancy, and submit/withdraw now admit them — but only for their own
+ * application, never anyone else's. {@link #writesStillExcludeInterviewerExceptOwnApplication}
+ * still asserts the absolute rule everywhere else; it only carves out those two routes, and only
+ * when withdraw's grant is scoped by {@code @applicantAccess.ownsApplication} rather than bare role.
  *
  * <p>Reads the source, because the risk is a divergence between three files: Spring evaluates the
  * URL rule before any {@code @PreAuthorize}, so where the two disagree the annotation is decoration.
@@ -62,20 +68,39 @@ class InterviewerRecordAccessTest {
     }
 
     @Test
-    @DisplayName("No write route admits the interviewer")
-    void writesStillExcludeInterviewer() throws IOException {
+    @DisplayName("No write route admits the interviewer, except their own application")
+    void writesStillExcludeInterviewerExceptOwnApplication() throws IOException {
         String source = read(CONTROLLER);
-        // Each mapping annotation, with whatever @PreAuthorize follows it before the method body.
-        Matcher m = Pattern.compile(
-                "@(Post|Put|Patch|Delete)Mapping\\([^)]*\\)\\s*(@[^\\n]*\\n\\s*)*?@PreAuthorize\\(\"([^\"]*)\"\\)")
-                .matcher(source);
+        // From each mapping annotation to the method it guards, whatever sits between — including
+        // a multi-line @PreAuthorize built from concatenated strings, which a paren-balanced regex
+        // cannot walk once one of those strings itself contains a call like ownsApplication(...).
+        Matcher mapping = Pattern.compile("@(Post|Put|Patch|Delete)Mapping(\\([^\\n]*\\))?\\n").matcher(source);
 
         int checked = 0;
-        while (m.find()) {
+        int interviewerWrites = 0;
+        while (mapping.find()) {
+            int methodAt = source.indexOf("public ResponseEntity", mapping.end());
+            assertTrue(methodAt > 0, "no method declaration after " + mapping.group(0));
+            String block = source.substring(mapping.start(), methodAt);
             checked++;
-            assertFalse(m.group(3).contains("INTERVIEWER"),
-                    "a write route admits INTERVIEWER: " + m.group(0).replaceAll("\\s+", " "));
+            if (!block.contains("INTERVIEWER")) {
+                continue;
+            }
+            interviewerWrites++;
+            String mappingArgs = mapping.group(2) == null ? "" : mapping.group(2);
+            if (mappingArgs.isEmpty()) {
+                // submitApplication: no existing id to scope by. ApplicationController
+                // .resolveApplicantForSubmission is what refuses an interviewer naming anyone but
+                // themselves — the same guard Applicant and Employee already had.
+                continue;
+            }
+            assertTrue(mappingArgs.contains("/{id}/withdraw") && block.contains("ownsApplication"),
+                    "a write route admits INTERVIEWER without scoping it to their own application: "
+                            + block.replaceAll("\\s+", " "));
         }
         assertTrue(checked >= 4, "expected to inspect several write routes, saw " + checked);
+        assertEquals(2, interviewerWrites,
+                "expected exactly submit and withdraw to admit INTERVIEWER — anything else is a "
+                        + "wider grant than register #140 decided");
     }
 }
