@@ -7,7 +7,7 @@ import ReferenceSelect from '../ReferenceSelect';
  * The control that turns a free-text field into a controlled one, when there is something to
  * control it with.
  *
- * <p>Register #140. The behaviour under test is the fallback: <b>an empty list renders a text
+ * <p>Register #144. The behaviour under test is the fallback: <b>an empty list renders a text
  * input, a populated list renders a select</b>. A `<select>` over an unseeded list is a dead
  * control — no options, nothing selectable, every requisition blocked on a field the tenant has
  * never configured. Getting this wrong is how a data-quality improvement becomes an outage.

@@ -33,7 +33,7 @@ interface ReferenceSelectProps {
 /**
  * A field whose permitted values are the tenant's, when the tenant has said what they are.
  *
- * <p>Register #140. <b>An empty list renders a text input; a populated list renders a select.</b>
+ * <p>Register #144. <b>An empty list renders a text input; a populated list renders a select.</b>
  * That is not a convenience — it is the UI half of the rule
  * {@code ReferenceValueService.permits()} enforces, that an empty list permits everything. A
  * {@code <select>} backed by an unseeded list is a dead control: no options, nothing selectable,
