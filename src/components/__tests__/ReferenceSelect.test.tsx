@@ -119,6 +119,31 @@ describe('a list that cannot be read', () => {
   });
 });
 
+describe('a response that is not a list at all', () => {
+  it('falls back to free text instead of taking the page down', async () => {
+    // Exactly what broke the requisition form in E2E: the catch-all route fulfils unmatched
+    // requests with {}, which is truthy, so it was handed back in place of an array. `.length`
+    // read as undefined, the empty check was skipped, and `.map` threw — costing the whole form
+    // its Cancel button. A field must never be able to do that to its page.
+    mockApiFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({}) });
+    renderField();
+
+    await waitFor(() => expect(screen.getByLabelText('Location')).not.toBeDisabled());
+    expect(screen.getByLabelText('Location').tagName).toBe('INPUT');
+  });
+
+  it('still reads a paged body', async () => {
+    mockApiFetch.mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ content: [value('rv-1', 'Sandton')] }),
+    });
+    renderField();
+
+    await waitFor(() => expect(screen.getByLabelText('Location').tagName).toBe('SELECT'));
+    expect(screen.getByRole('option', { name: 'Sandton' })).toBeInTheDocument();
+  });
+});
+
 describe('a populated list', () => {
   it('renders a select of the permitted values', async () => {
     serve([value('rv-1', 'Sandton'), value('rv-2', 'Durban')]);
