@@ -19,7 +19,12 @@ This script does not choose between them — it makes all of them visible and le
 
 Usage:
   AWS_PROFILE=alusa-dev DYNAMODB_TABLE_NAME=shumelahire-dev-data TENANT_ID=idc \\
-    python3 scripts/seed-reference-lists-dynamodb.py --from-existing --from-idc-export [--dry-run]
+    python3 scripts/seed-reference-lists-dynamodb.py \\
+      --from-existing --from-idc-export --list WORK_LOCATION [--dry-run]
+
+--list seeds one list and leaves the rest alone, which is the normal case. Work location is ready;
+job grade is not, because three different grade schemes are in play and seeding one as active would
+make "which scheme governs" look answered. Omit --list only when you intend every list at once.
 
 Nothing is ever overwritten: a conditional put leaves a value that is already there alone, so a
 re-run cannot undo an edit somebody has made in the admin screen.
@@ -127,9 +132,12 @@ def put(item):
     return "failed"
 
 
-def harvest_existing():
+def harvest_existing(selected):
     """What this tenant's own records already use, with how often, per record type."""
-    attributes = {a for a, _ in EXISTING_FIELDS.values()}
+    fields = {k: v for k, v in EXISTING_FIELDS.items() if k in selected}
+    if not fields:
+        return {}
+    attributes = {a for a, _ in fields.values()}
     names = {f"#{a.lower()}": a for a in attributes}
     expr = ",".join(["PK", "SK"] + list(names.keys()))
     result = aws(["dynamodb", "scan", "--table-name", TABLE_NAME,
@@ -139,13 +147,13 @@ def harvest_existing():
     if result.returncode != 0:
         sys.exit(f"Could not read existing values:\n{result.stderr.strip()}")
 
-    found = {k: Counter() for k in EXISTING_FIELDS}
+    found = {k: Counter() for k in fields}
     skipped = Counter()
     for row in json.loads(result.stdout).get("Items", []):
         if row.get("PK", {}).get("S") != f"TENANT#{TENANT_ID}":
             continue
         sk = row.get("SK", {}).get("S", "")
-        for list_type, (attribute, prefixes) in EXISTING_FIELDS.items():
+        for list_type, (attribute, prefixes) in fields.items():
             if not sk.startswith(prefixes):
                 continue
             v = row.get(attribute, {}).get("S")
@@ -195,13 +203,15 @@ def warn_near_duplicates(found):
             print()
 
 
-def from_export():
+def from_export(selected):
     if not os.path.exists(DATASET):
         sys.exit(f"{DATASET} not found — run scripts/extract-idc-reference-data.py first.")
     with open(DATASET) as fh:
         data = json.load(fh)
     out = {}
     for list_type, (group, key) in EXPORT_SOURCES.items():
+        if list_type not in selected:
+            continue
         entries = data.get(group, {}).get(key, {}).get("values", [])
         out[list_type] = [e["value"] for e in entries]
     return out
@@ -213,18 +223,37 @@ def main():
                         help="seed the values this tenant's records already hold, active")
     parser.add_argument("--from-idc-export", action="store_true",
                         help="seed IDC's TalentLink values alongside, retired")
+    parser.add_argument("--list", action="append", metavar="LIST_TYPE",
+                        help="seed only this list; repeatable. Default: every list")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
     if not args.from_existing and not args.from_idc_export:
         parser.error("choose at least one of --from-existing / --from-idc-export")
 
+    # Seeding one list at a time is the normal case, not the exception.
+    #
+    # Work location is ready to seed; job grade is not, because IDC's production records say
+    # 5/C4/D3/D4, their TalentLink export says A/M/M1/P/S Band and their published framework says
+    # E/M2/M1/M/P/A — and seeding the first as active would quietly make "which scheme governs"
+    # look answered. Department is a third case: a Department entity already owns that concept and
+    # carries the hrManagerId that routes requisition approvals, so a second source here would be
+    # worse than the free text this register set out to fix.
+    #
+    # Without this flag the only available run seeds all of them together.
+    known = set(EXISTING_FIELDS) | set(EXPORT_SOURCES)
+    selected = set(args.list) if args.list else set(known)
+    unknown = selected - known
+    if unknown:
+        parser.error(f"unknown list(s): {', '.join(sorted(unknown))}. "
+                     f"Known: {', '.join(sorted(known))}")
+
     print(f"tenant={TENANT_ID}  table={TABLE_NAME}  profile={PROFILE}  region={REGION}\n")
 
     planned = []  # (list_type, value, order, active, source)
 
     if args.from_existing:
-        existing = harvest_existing()
+        existing = harvest_existing(selected)
         warn_near_duplicates(existing)
         for list_type, counts in existing.items():
             # Most-used first: a recruiter's commonest grade should not be last in the dropdown.
@@ -236,7 +265,7 @@ def main():
         if TENANT_ID != "idc":
             print(f"  note: --from-idc-export on tenant '{TENANT_ID}', which is not idc.\n")
         already = {(lt, v) for lt, v, *_ in planned}
-        for list_type, values in from_export().items():
+        for list_type, values in from_export(selected).items():
             for order, value in enumerate(values, start=100):
                 if (list_type, value) in already:
                     continue
