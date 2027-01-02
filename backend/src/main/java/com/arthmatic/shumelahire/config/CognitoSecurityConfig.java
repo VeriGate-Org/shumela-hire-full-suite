@@ -125,6 +125,9 @@ public class CognitoSecurityConfig {
                 // Contract clause library maintenance — must match ContractTemplateController's
                 // own @PreAuthorize exactly, or this URL rule silently overrides it.
                 .requestMatchers(new AntPathRequestMatcher("/api/contract-templates/**")).hasRole("ADMIN")
+                // Email template library — must match EmailTemplateController's own @PreAuthorize
+                // exactly, or this URL rule silently overrides it.
+                .requestMatchers(new AntPathRequestMatcher("/api/email-templates/**")).hasAnyRole("ADMIN", "HR_MANAGER")
                 // The per-entity audit lookup backs the audit trail shown on a record (e.g. a
                 // requisition), so the roles that work the record must be able to read it. This must
                 // stay ahead of the broad rule below, which otherwise refuses them before the

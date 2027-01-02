@@ -56,6 +56,11 @@ public class EmailTemplateRenderer {
      *  .toPlainText(html)} gives that method its first real caller. */
     public record RenderedEmail(String subject, String html, String plainText) {}
 
+    /** One clause's fate for a given render context — the "clauses evaluated" panel the preview
+     *  screen shows an editor, so they can see *why* a clause did or didn't appear rather than
+     *  just the final merged output. */
+    public record ClauseEvaluation(String label, boolean matched, String reason) {}
+
     /** Resolves the tenant's active revision for {@code kind} (falling back to
      *  {@link EmailTemplate#defaultFor} if none exists yet) and renders it. */
     public RenderedEmail render(EmailTemplateKind kind, Map<String, String> fields, String conditionContext) {
@@ -83,9 +88,61 @@ public class EmailTemplateRenderer {
         return new RenderedEmail(subject, html, plainText);
     }
 
+    /**
+     * What the preview screen's "clauses evaluated" panel shows: every clause on the template,
+     * in render order, with whether it matched for {@code conditionContext} and why — the subject
+     * clauses first (exactly one of which is "matched"), then the body clauses (zero to many).
+     */
+    public List<ClauseEvaluation> evaluate(EmailTemplate template, String conditionContext) {
+        List<ClauseEvaluation> evaluations = new java.util.ArrayList<>();
+
+        List<EmailClause> subjectClauses = sortedSubjectClauses(template);
+        EmailClause chosenSubject = chooseSubjectClause(subjectClauses, conditionContext);
+        for (EmailClause clause : subjectClauses) {
+            boolean matched = clause == chosenSubject;
+            String reason;
+            if (!Boolean.TRUE.equals(clause.getConditional())) {
+                reason = matched ? "default subject" : "a conditional subject matched instead";
+            } else {
+                reason = matched
+                        ? "conditionKey '" + clause.getConditionKey() + "' matches"
+                        : "conditionKey '" + clause.getConditionKey() + "' does not match — skipped";
+            }
+            evaluations.add(new ClauseEvaluation(clauseLabel(clause), matched, reason));
+        }
+
+        for (EmailClause clause : bodyClauses(template)) {
+            boolean matched = clauseApplies(clause, conditionContext);
+            String reason;
+            if (!Boolean.TRUE.equals(clause.getConditional())) {
+                reason = "always sent";
+            } else {
+                reason = matched
+                        ? "conditionKey '" + clause.getConditionKey() + "' matches"
+                        : "conditionKey '" + clause.getConditionKey() + "' does not match — skipped";
+            }
+            evaluations.add(new ClauseEvaluation(clauseLabel(clause), matched, reason));
+        }
+        return evaluations;
+    }
+
+    private String clauseLabel(EmailClause clause) {
+        if (clause.getHeading() != null && !clause.getHeading().isBlank()) {
+            return clause.getClauseType() + " — " + clause.getHeading();
+        }
+        return clause.getClauseType().toString();
+    }
+
     private List<EmailClause> bodyClauses(EmailTemplate template) {
         return template.getClauses().stream()
                 .filter(c -> c.getClauseType() != EmailClauseType.SUBJECT)
+                .sorted(Comparator.comparing(EmailClause::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
+    private List<EmailClause> sortedSubjectClauses(EmailTemplate template) {
+        return template.getClauses().stream()
+                .filter(c -> c.getClauseType() == EmailClauseType.SUBJECT)
                 .sorted(Comparator.comparing(EmailClause::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
     }
@@ -100,23 +157,21 @@ public class EmailTemplateRenderer {
      * swallowed rather than failing the send — the same "disappear quietly" discipline
      * {@link #clauseApplies} follows for body clauses.
      */
-    private String resolveSubject(EmailTemplate template, Map<String, String> fields, String conditionContext) {
-        List<EmailClause> subjectClauses = template.getClauses().stream()
-                .filter(c -> c.getClauseType() == EmailClauseType.SUBJECT)
-                .sorted(Comparator.comparing(EmailClause::getSortOrder, Comparator.nullsLast(Comparator.naturalOrder())))
-                .toList();
-
+    private EmailClause chooseSubjectClause(List<EmailClause> subjectClauses, String conditionContext) {
         Optional<EmailClause> matched = subjectClauses.stream()
                 .filter(c -> Boolean.TRUE.equals(c.getConditional())
                         && c.getConditionKey() != null
                         && c.getConditionKey().equals(conditionContext))
                 .findFirst();
 
-        EmailClause chosen = matched.orElseGet(() -> subjectClauses.stream()
+        return matched.orElseGet(() -> subjectClauses.stream()
                 .filter(c -> !Boolean.TRUE.equals(c.getConditional()))
                 .findFirst()
                 .orElse(null));
+    }
 
+    private String resolveSubject(EmailTemplate template, Map<String, String> fields, String conditionContext) {
+        EmailClause chosen = chooseSubjectClause(sortedSubjectClauses(template), conditionContext);
         if (chosen == null) {
             logger.warn("No subject clause resolved for kind {} context {} — sending with an empty subject",
                     template.getKind(), conditionContext);

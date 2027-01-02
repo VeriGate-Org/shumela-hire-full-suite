@@ -6,6 +6,7 @@ import com.arthmatic.shumelahire.entity.EmailDetailRow;
 import com.arthmatic.shumelahire.entity.EmailTemplate;
 import com.arthmatic.shumelahire.entity.EmailTemplateKind;
 import com.arthmatic.shumelahire.repository.EmailTemplateDataRepository;
+import com.arthmatic.shumelahire.service.email.EmailTemplateRenderer.ClauseEvaluation;
 import com.arthmatic.shumelahire.service.email.EmailTemplateRenderer.RenderedEmail;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -210,6 +211,29 @@ class EmailTemplateRendererTest {
 
         assertFalse(result.plainText().contains("<"), "the plain-text alternative must carry no markup");
         assertTrue(result.plainText().contains("Thandiwe"));
+    }
+
+    @Test
+    @DisplayName("evaluate() reports exactly one matched subject and the reason every other clause was skipped")
+    void evaluateReportsSubjectResolution() {
+        EmailClause rejectedSubject = subject("Rejected", 1, true, "STATUS_REJECTED");
+        EmailTemplate t = template(
+                subject("Default", 0, false, null),
+                rejectedSubject,
+                paragraph("Always shown.", 2),
+                conditionalParagraph("Only for interview.", 3, "STATUS_INTERVIEW_SCHEDULED"));
+
+        List<ClauseEvaluation> evaluations = renderer.evaluate(t, "STATUS_REJECTED");
+
+        long matchedSubjects = evaluations.stream().filter(e -> e.label().startsWith("SUBJECT") && e.matched()).count();
+        assertEquals(1, matchedSubjects, "exactly one subject clause must be reported as matched");
+
+        ClauseEvaluation defaultSubjectEval = evaluations.get(0);
+        assertFalse(defaultSubjectEval.matched(), "the default subject did not win this render");
+
+        ClauseEvaluation conditionalParagraphEval = evaluations.get(evaluations.size() - 1);
+        assertFalse(conditionalParagraphEval.matched());
+        assertTrue(conditionalParagraphEval.reason().contains("does not match"));
     }
 
     @Test
