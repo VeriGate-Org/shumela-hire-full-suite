@@ -7,8 +7,10 @@ import com.arthmatic.shumelahire.entity.Notification;
 import com.arthmatic.shumelahire.entity.NotificationChannel;
 import com.arthmatic.shumelahire.entity.NotificationType;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
+import com.arthmatic.shumelahire.repository.EmailTemplateDataRepository;
 import com.arthmatic.shumelahire.repository.NotificationDataRepository;
 import com.arthmatic.shumelahire.repository.UserDataRepository;
+import com.arthmatic.shumelahire.service.email.EmailTemplateRenderer;
 import com.arthmatic.shumelahire.service.integration.EmailService;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -56,6 +58,7 @@ class InterviewNoShowNotificationTest {
     @Mock private ApplicantDataRepository applicantRepository;
     @Mock private UserDataRepository userRepository;
     @Mock private EmailService emailService;
+    @Mock private EmailTemplateDataRepository emailTemplateDataRepository;
 
     private NotificationService service;
 
@@ -72,6 +75,12 @@ class InterviewNoShowNotificationTest {
         ReflectionTestUtils.setField(service, "userRepository", userRepository);
         ReflectionTestUtils.setField(service, "emailService", emailService);
         ReflectionTestUtils.setField(service, "emailEnabled", true);
+        // A real renderer over the real classpath default (register #141's PR A3) — this test's
+        // whole point is pinning exact, non-accusatory wording, so mocking the renderer's output
+        // would make that assertion vacuous.
+        when(emailTemplateDataRepository.findActiveByKind(any())).thenReturn(Optional.empty());
+        ReflectionTestUtils.setField(service, "emailTemplateRenderer",
+                new EmailTemplateRenderer(emailTemplateDataRepository, "https://dev.shumelahire.co.za"));
         when(notificationRepository.save(any(Notification.class))).thenAnswer(i -> i.getArgument(0));
 
         Applicant applicant = new Applicant();

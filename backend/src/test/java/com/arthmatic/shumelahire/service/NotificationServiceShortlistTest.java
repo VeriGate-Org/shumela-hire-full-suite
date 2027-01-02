@@ -3,8 +3,10 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.entity.Notification;
 import com.arthmatic.shumelahire.entity.NotificationChannel;
 import com.arthmatic.shumelahire.entity.User;
+import com.arthmatic.shumelahire.repository.EmailTemplateDataRepository;
 import com.arthmatic.shumelahire.repository.UserDataRepository;
 import com.arthmatic.shumelahire.repository.NotificationDataRepository;
+import com.arthmatic.shumelahire.service.email.EmailTemplateRenderer;
 import com.arthmatic.shumelahire.service.integration.EmailService;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +39,7 @@ class NotificationServiceShortlistTest {
     @Mock private NotificationDataRepository notificationRepository;
     @Mock private UserDataRepository userRepository;
     @Mock private EmailService emailService;
+    @Mock private EmailTemplateDataRepository emailTemplateDataRepository;
 
     private NotificationService service;
 
@@ -47,6 +50,12 @@ class NotificationServiceShortlistTest {
         ReflectionTestUtils.setField(service, "userRepository", userRepository);
         ReflectionTestUtils.setField(service, "emailService", emailService);
         ReflectionTestUtils.setField(service, "emailEnabled", true);
+        // A real renderer over the real classpath default (register #141's PR A3) — these
+        // assertions check the actual candidate name/reason text made it into the email, so
+        // mocking the renderer's output would make that check vacuous.
+        when(emailTemplateDataRepository.findActiveByKind(any())).thenReturn(Optional.empty());
+        ReflectionTestUtils.setField(service, "emailTemplateRenderer",
+                new EmailTemplateRenderer(emailTemplateDataRepository, "https://dev.shumelahire.co.za"));
         when(notificationRepository.save(any(Notification.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
