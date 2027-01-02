@@ -1,0 +1,79 @@
+[
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Application Submitted Successfully",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 0,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Dear {{candidateName}},</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 1,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Your application for the position '{{jobTitle}}' has been submitted successfully.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 2,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "DETAILS_BOX",
+    "heading": "Application Details",
+    "bodyTemplate": null,
+    "linkTemplate": null,
+    "rows": [
+      {
+        "label": "Position",
+        "valueTemplate": "{{jobTitle}}"
+      },
+      {
+        "label": "Department",
+        "valueTemplate": "{{department}}"
+      },
+      {
+        "label": "Application ID",
+        "valueTemplate": "{{applicationId}}"
+      },
+      {
+        "label": "Submitted",
+        "valueTemplate": "{{submittedAt}}"
+      }
+    ],
+    "sortOrder": 3,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>We will review your application and contact you regarding the next steps.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 4,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Thank you for your interest in joining our organization.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 5,
+    "conditional": false,
+    "conditionKey": null
+  }
+]

@@ -1,0 +1,252 @@
+[
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Application Status Update",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 0,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Application Under Review",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 1,
+    "conditional": true,
+    "conditionKey": "STATUS_SCREENING"
+  },
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Interview Scheduled",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 2,
+    "conditional": true,
+    "conditionKey": "STATUS_INTERVIEW_SCHEDULED"
+  },
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Interview Completed",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 3,
+    "conditional": true,
+    "conditionKey": "STATUS_INTERVIEW_COMPLETED"
+  },
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Reference Check in Progress",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 4,
+    "conditional": true,
+    "conditionKey": "STATUS_REFERENCE_CHECK"
+  },
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Job Offer Extended",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 5,
+    "conditional": true,
+    "conditionKey": "STATUS_OFFER_PENDING_OR_OFFERED"
+  },
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Offer Accepted - Welcome Aboard!",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 6,
+    "conditional": true,
+    "conditionKey": "STATUS_OFFER_ACCEPTED"
+  },
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Offer Declined",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 7,
+    "conditional": true,
+    "conditionKey": "STATUS_OFFER_DECLINED"
+  },
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Welcome to the Team!",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 8,
+    "conditional": true,
+    "conditionKey": "STATUS_HIRED"
+  },
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Application Status Update",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 9,
+    "conditional": true,
+    "conditionKey": "STATUS_REJECTED"
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Dear {{candidateName}},</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 10,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Your application for '{{jobTitle}}' has been updated.<br>Current Status: {{statusDisplayName}}</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 11,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Your application for '{{jobTitle}}' is now under review by our hiring team.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 12,
+    "conditional": true,
+    "conditionKey": "STATUS_SCREENING"
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>We will contact you soon with the next steps.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 13,
+    "conditional": true,
+    "conditionKey": "STATUS_SCREENING"
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Great news! We would like to invite you for an interview for the position '{{jobTitle}}'.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 14,
+    "conditional": true,
+    "conditionKey": "STATUS_INTERVIEW_SCHEDULED"
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>We will send you the interview details separately.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 15,
+    "conditional": true,
+    "conditionKey": "STATUS_INTERVIEW_SCHEDULED"
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Thank you for taking the time to interview for the position '{{jobTitle}}'.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 16,
+    "conditional": true,
+    "conditionKey": "STATUS_INTERVIEW_COMPLETED"
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>We are currently reviewing all candidates and will be in touch soon.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 17,
+    "conditional": true,
+    "conditionKey": "STATUS_INTERVIEW_COMPLETED"
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Congratulations! We are pleased to extend an offer for the position '{{jobTitle}}'.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 18,
+    "conditional": true,
+    "conditionKey": "STATUS_OFFER_PENDING_OR_OFFERED"
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Please review the offer details and let us know your decision.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 19,
+    "conditional": true,
+    "conditionKey": "STATUS_OFFER_PENDING_OR_OFFERED"
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Welcome to the team! We are excited to have you join us in the role of '{{jobTitle}}'.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 20,
+    "conditional": true,
+    "conditionKey": "STATUS_HIRED"
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>We will send you onboarding information separately.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 21,
+    "conditional": true,
+    "conditionKey": "STATUS_HIRED"
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Thank you for your interest in the position '{{jobTitle}}'.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 22,
+    "conditional": true,
+    "conditionKey": "STATUS_REJECTED"
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>After careful consideration, we have decided to move forward with other candidates.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 23,
+    "conditional": true,
+    "conditionKey": "STATUS_REJECTED"
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>We encourage you to apply for other opportunities with us.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 24,
+    "conditional": true,
+    "conditionKey": "STATUS_REJECTED"
+  }
+]

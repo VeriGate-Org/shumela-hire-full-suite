@@ -241,11 +241,15 @@ class EmailTemplateRendererTest {
     void fallsBackToDefaultWhenNoActiveRevisionExists() {
         when(repository.findActiveByKind(EmailTemplateKind.APPLICATION_SUBMITTED)).thenReturn(Optional.empty());
 
-        // No classpath resource exists for this kind yet (that's PR A3) — defaultFor is expected
-        // to throw in that state, which is exactly what proves the fallback path was reached
-        // rather than silently rendering an empty template.
-        org.junit.jupiter.api.Assertions.assertThrows(java.io.UncheckedIOException.class,
-                () -> renderer.render(EmailTemplateKind.APPLICATION_SUBMITTED, Map.of(), null));
+        // PR A3 added the real classpath default for this kind, so the fallback now succeeds with
+        // real content rather than throwing — EmailTemplateDefaultsTest is what actually pins the
+        // content of all 22 defaults; this just confirms the renderer reaches that fallback path
+        // at all when the repository has nothing.
+        RenderedEmail result = renderer.render(EmailTemplateKind.APPLICATION_SUBMITTED,
+                Map.of("candidateName", "Thandiwe", "jobTitle", "Senior Data Analyst"), null);
+
+        assertEquals("Application Submitted Successfully", result.subject());
+        assertTrue(result.html().contains("Thandiwe"));
     }
 
     @Test

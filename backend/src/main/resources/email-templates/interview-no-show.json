@@ -1,0 +1,42 @@
+[
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Your interview attendance",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 0,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Dear {{candidateName}},</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 1,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Our records show that you did not attend your interview for the position '{{jobTitle}}'{{noShowWhen}}.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 2,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>No decision has been made about your application. If you were unable to attend, or if you think this has been recorded in error, please reply to this message or contact the recruitment team so we can update your record.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 3,
+    "conditional": false,
+    "conditionKey": null
+  }
+]
