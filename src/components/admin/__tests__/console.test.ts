@@ -112,9 +112,11 @@ describe('tile order', () => {
 
 describe('figures the console deliberately does not show', () => {
   it('records why each is absent', () => {
-    // The design drew all three. Each is omitted for a reason worth keeping, not dropped.
-    expect(Object.keys(OMITTED)).toHaveLength(3);
+    // The design drew the first three. Each is omitted for a reason worth keeping, not dropped —
+    // and the fourth arrived the same way, with register #140's reference lists.
+    expect(Object.keys(OMITTED)).toHaveLength(4);
     expect(OMITTED['role permissions — last changed']).toContain('2024-01-01');
+    expect(OMITTED['reference lists — lists populated']).toContain('one request per list type');
   });
 
   it('does not show a date the API hardcodes', () => {

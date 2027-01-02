@@ -14,7 +14,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'request_interview_reschedule', 'action_interview_reschedule', 'manage_offers', 'view_internal_jobs',
     'manage_applications', 'manage_workflow', 'view_salary_data',
     'view_analytics', 'view_recruiter_analytics', 'view_reports',
-    'manage_permissions', 'view_audit_logs', 'manage_departments',
+    'manage_permissions', 'view_audit_logs', 'manage_departments', 'manage_reference_lists',
     'view_training', 'manage_training', 'manage_integrations', 'view_requisitions', 'manage_requisitions',
     'manage_job_profiles',
     // HR module permissions
@@ -225,6 +225,7 @@ export const PERMISSION_CATALOGUE: PermissionDefinition[] = [
   { id: 'manage_permissions', name: 'Manage permissions', description: 'Change what each role may do — this page', category: 'admin', level: 'admin' },
   { id: 'view_audit_logs', name: 'View audit logs', description: 'Read the tenant audit trail', category: 'admin', level: 'read' },
   { id: 'manage_departments', name: 'Manage departments', description: 'Add and retire departments', category: 'admin', level: 'admin' },
+  { id: 'manage_reference_lists', name: 'Manage reference lists', description: 'Set the values job grade, work location and contract type may hold', category: 'admin', level: 'admin' },
   { id: 'manage_compliance', name: 'Manage compliance', description: 'Handle consents, DSARs and reminders', category: 'admin', level: 'admin' },
   { id: 'manage_integrations', name: 'Manage integrations', description: 'Connect and configure integrations', category: 'admin', level: 'admin' },
   { id: 'custom_fields:manage', name: 'Manage custom fields', description: 'Define custom fields on records', category: 'admin', level: 'admin' },
