@@ -25,7 +25,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     'view_company_documents', 'manage_company_documents',
     // New permissions
     'custom_fields:manage', 'reference_check_questions:manage', 'interview_questions:manage',
-    'interview_guides:manage', 'manage_onboarding',
+    'interview_guides:manage', 'manage_onboarding', 'email_templates:manage',
     'feed:view', 'feed:post', 'feed:moderate',
   ],
   EXECUTIVE: [
@@ -59,7 +59,7 @@ export const rolePermissions: Record<UserRole, string[]> = {
     // administrator. The backend still admits HR_MANAGER to those APIs; this is the console
     // narrowing only, so nothing that already works elsewhere breaks.
     'reference_check_questions:manage', 'interview_questions:manage',
-    'interview_guides:manage', 'manage_onboarding',
+    'interview_guides:manage', 'manage_onboarding', 'email_templates:manage',
     'feed:view', 'feed:post', 'feed:moderate',
   ],
   LINE_MANAGER: [
@@ -235,6 +235,7 @@ export const PERMISSION_CATALOGUE: PermissionDefinition[] = [
   { id: 'action_interview_reschedule', name: 'Action reschedule requests', description: 'Accept or decline a request to move an interview', category: 'interviews', level: 'write' },
   { id: 'chase_interview_feedback', name: 'Chase interview write-ups', description: 'Ask a panel for an outstanding interview write-up', category: 'interviews', level: 'write' },
   { id: 'interview_guides:manage', name: 'Manage interview guides', description: 'Upload and retire the reusable interview guide library', category: 'admin', level: 'admin' },
+  { id: 'email_templates:manage', name: 'Manage email templates', description: 'Edit the clause-based copy behind every candidate and staff email', category: 'admin', level: 'admin' },
   { id: 'platform_admin', name: 'Platform administration', description: 'Cross-tenant platform administration', category: 'admin', level: 'admin' },
   { id: 'manage_features', name: 'Manage features', description: 'Enable and disable product features', category: 'admin', level: 'admin' },
   { id: 'manage_tenants', name: 'Manage tenants', description: 'Create and configure tenants', category: 'admin', level: 'admin' },

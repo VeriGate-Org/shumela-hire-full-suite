@@ -168,6 +168,16 @@ export const ADMIN_AREAS: AdminArea[] = [
     feature: 'DOCUMENT_TEMPLATES',
   },
   {
+    id: 'email-templates',
+    label: 'Email templates',
+    href: '/admin/email-templates',
+    description: 'What candidates and staff receive for each notification',
+    // HR_MANAGER-reachable, unlike document-templates: the backend controller admits ADMIN and
+    // HR_MANAGER both (register #141's own scoping decision — email copy is HR's day-to-day work,
+    // not tenant configuration), so this needs its own permission rather than manage_permissions.
+    permission: 'email_templates:manage',
+  },
+  {
     id: 'audit-logs',
     label: 'Audit log',
     href: '/admin/audit-logs',
