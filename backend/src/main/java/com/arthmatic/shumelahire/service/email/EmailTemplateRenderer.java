@@ -82,6 +82,7 @@ public class EmailTemplateRenderer {
             }
             bodyHtml.append(renderClause(clause, fields, htmlEscapedFields));
         }
+        bodyHtml.append(EmailBrandKit.signOff());
 
         String html = new EmailBrandKit(appUrl).render(null, subject, bodyHtml.toString());
         String plainText = EmailBrandKit.toPlainText(html);
