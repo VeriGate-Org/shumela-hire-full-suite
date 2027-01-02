@@ -5,7 +5,9 @@ import com.arthmatic.shumelahire.entity.AgencyStatus;
 import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.repository.AgencyProfileDataRepository;
 import com.arthmatic.shumelahire.repository.AgencySourcingRequestDataRepository;
+import com.arthmatic.shumelahire.repository.EmailTemplateDataRepository;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
+import com.arthmatic.shumelahire.service.email.EmailTemplateRenderer;
 import com.arthmatic.shumelahire.service.integration.EmailService;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +43,7 @@ class AgencyPortalServiceEmailBrandingTest {
     @Mock private JobPostingDataRepository jobPostingRepository;
     @Mock private AgencySourcingRequestDataRepository agencySourcingRequestRepository;
     @Mock private EmailService emailService;
+    @Mock private EmailTemplateDataRepository emailTemplateDataRepository;
 
     private AgencyPortalService service;
 
@@ -51,7 +54,12 @@ class AgencyPortalServiceEmailBrandingTest {
         ReflectionTestUtils.setField(service, "jobPostingRepository", jobPostingRepository);
         ReflectionTestUtils.setField(service, "agencySourcingRequestRepository", agencySourcingRequestRepository);
         ReflectionTestUtils.setField(service, "emailService", emailService);
-        ReflectionTestUtils.setField(service, "appUrl", "https://dev.shumelahire.co.za");
+        // A real renderer over the real classpath default (register #141's PR A3) — this test
+        // asserts exact rendered content, so a mocked renderer would make that vacuous.
+        when(emailTemplateDataRepository.findActiveByKind(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(Optional.empty());
+        ReflectionTestUtils.setField(service, "emailTemplateRenderer",
+                new EmailTemplateRenderer(emailTemplateDataRepository, "https://dev.shumelahire.co.za"));
         when(agencySourcingRequestRepository.save(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(inv -> inv.getArgument(0));
     }

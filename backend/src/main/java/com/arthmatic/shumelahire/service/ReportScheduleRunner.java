@@ -1,8 +1,10 @@
 package com.arthmatic.shumelahire.service;
 
 import com.arthmatic.shumelahire.dto.ReportScheduleResponse;
+import com.arthmatic.shumelahire.entity.EmailTemplateKind;
 import com.arthmatic.shumelahire.entity.Tenant;
-import com.arthmatic.shumelahire.service.email.EmailBrandKit;
+import com.arthmatic.shumelahire.service.email.EmailTemplateRenderer;
+import com.arthmatic.shumelahire.service.email.EmailTemplateRenderer.RenderedEmail;
 import com.arthmatic.shumelahire.service.integration.EmailService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,7 +14,9 @@ import org.springframework.stereotype.Service;
 import java.net.URI;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Runs report schedules that have fallen due, and records what happened to each.
@@ -39,17 +43,20 @@ public class ReportScheduleRunner {
     private final ReportScheduleService schedules;
     private final ReportTemplateService templates;
     private final EmailService email;
+    private final EmailTemplateRenderer emailTemplateRenderer;
     private final String appUrl;
 
     public ReportScheduleRunner(TenantSweep sweep,
                                 ReportScheduleService schedules,
                                 ReportTemplateService templates,
                                 EmailService email,
+                                EmailTemplateRenderer emailTemplateRenderer,
                                 @Value("${APP_URL:}") String appUrl) {
         this.sweep = sweep;
         this.schedules = schedules;
         this.templates = templates;
         this.email = email;
+        this.emailTemplateRenderer = emailTemplateRenderer;
         this.appUrl = appUrl;
     }
 
@@ -137,17 +144,17 @@ public class ReportScheduleRunner {
                     "Not sent: this environment has no email channel configured (SES_ENABLED is false)");
         }
 
-        // Plain ASCII, deliberately. The em dash this line used to carry forced the Subject header
-        // to be UTF-8 encoded, and the recipient's SpamAssassin adds 2.5 points for exactly that
-        // (X_UTF8_ENC_H 0.5 + X_BAYES_UTF8 2.0). It scored 6.9 against a threshold of 5 and went
-        // to the spam folder with SPF, DKIM and DMARC all passing. The same message with an ASCII
-        // subject reached the inbox. Punctuation is not worth the delivery.
-        String subject = "Scheduled report: " + schedule.getReportName();
-        String body = body(schedule, tenant);
+        // The "Scheduled report: X" subject template is plain ASCII, deliberately — an em dash it
+        // used to carry forced the Subject header to be UTF-8 encoded, and the recipient's
+        // SpamAssassin adds 2.5 points for exactly that (X_UTF8_ENC_H 0.5 + X_BAYES_UTF8 2.0). It
+        // scored 6.9 against a threshold of 5 and went to the spam folder with SPF, DKIM and DMARC
+        // all passing. The same message with an ASCII subject reached the inbox. Punctuation is
+        // not worth the delivery — keep the default template's subject ASCII-only if it is edited.
+        RenderedEmail rendered = render(schedule, tenant);
 
         List<String> rejected = new ArrayList<>();
         for (String recipient : recipients) {
-            if (!email.sendEmail(recipient, subject, body)) {
+            if (!email.sendEmail(recipient, rendered.subject(), rendered.html())) {
                 rejected.add(recipient);
             }
         }
@@ -157,26 +164,31 @@ public class ReportScheduleRunner {
     }
 
     /**
-     * The message body.
+     * The rendered email.
      *
      * <p>It links to the report rather than attaching it. Rendering a saved template to a file is
      * not implemented — {@code ReportingService.generateCustomReport} works from a fixed
      * {@code reportType} vocabulary that saved templates do not carry — and an email that attaches
      * a plausible-looking wrong file is worse than one that points at the real thing.
+     *
+     * <p>The CTA button is conditional on {@code HAS_REPORT_LINK}: {@link #reportsUrl} returns
+     * {@code null} rather than a link that 404s when the tenant's subdomain can't be resolved, and
+     * the default template's CTA clause is gated on that context so the button simply does not
+     * render rather than linking nowhere — the same "disappear quietly" choice the original code
+     * made with its own {@code if (url != null)}.
      */
-    private String body(ReportScheduleResponse schedule, Tenant tenant) {
+    private RenderedEmail render(ReportScheduleResponse schedule, Tenant tenant) {
         String url = reportsUrl(tenant);
         String frequency = schedule.getFrequency() == null ? "scheduled" : schedule.getFrequency().toLowerCase();
 
-        StringBuilder html = new StringBuilder(EmailBrandKit.paragraphOf(
-                "Your " + frequency + " report ", EmailBrandKit.bold(schedule.getReportName()), " is ready."));
+        Map<String, String> fields = new HashMap<>();
+        fields.put("frequency", frequency);
+        fields.put("reportName", schedule.getReportName());
         if (url != null) {
-            html.append(EmailBrandKit.cta("Open it in ShumelaHire", url));
+            fields.put("reportLink", url);
         }
-        html.append(EmailBrandKit.paragraph("You are receiving this because you are a recipient of this "
-                + "schedule. Change or pause it on the Reports page."));
-
-        return new EmailBrandKit(appUrl).render("Scheduled report", schedule.getReportName(), html.toString());
+        return emailTemplateRenderer.render(EmailTemplateKind.SCHEDULED_REPORT_READY, fields,
+                url != null ? "HAS_REPORT_LINK" : null);
     }
 
     /**

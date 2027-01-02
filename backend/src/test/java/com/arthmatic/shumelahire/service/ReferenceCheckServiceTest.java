@@ -13,10 +13,12 @@ import com.arthmatic.shumelahire.entity.Requisition;
 import com.arthmatic.shumelahire.entity.Tenant;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
+import com.arthmatic.shumelahire.repository.EmailTemplateDataRepository;
 import com.arthmatic.shumelahire.repository.ReferenceCheckDataRepository;
 import com.arthmatic.shumelahire.repository.ReferenceCheckTemplateDataRepository;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
 import com.arthmatic.shumelahire.repository.TenantDataRepository;
+import com.arthmatic.shumelahire.service.email.EmailTemplateRenderer;
 import com.arthmatic.shumelahire.service.integration.EmailService;
 
 import com.arthmatic.shumelahire.config.tenant.TenantContext;
@@ -59,6 +61,7 @@ class ReferenceCheckServiceTest {
     @Mock private AuditLogService auditLogService;
     @Mock private TenantDataRepository tenantRepository;
     @Mock private NotificationService notificationService;
+    @Mock private EmailTemplateDataRepository emailTemplateDataRepository;
 
     private ReferenceCheckService service;
 
@@ -82,6 +85,12 @@ class ReferenceCheckServiceTest {
         // referenceCheckPublicLink() needs to build a real link rather than logging a failure and
         // leaving the record at PENDING_SEND.
         ReflectionTestUtils.setField(service, "appUrl", "https://shumelahire.co.za");
+        // A real renderer over the real classpath default (register #141's PR A3) — these tests
+        // assert exact rendered content (referee name, job title, branded HTML structure), so a
+        // mocked renderer would make those assertions vacuous.
+        when(emailTemplateDataRepository.findActiveByKind(any())).thenReturn(Optional.empty());
+        ReflectionTestUtils.setField(service, "emailTemplateRenderer",
+                new EmailTemplateRenderer(emailTemplateDataRepository, "https://shumelahire.co.za"));
 
         Tenant tenant = new Tenant();
         tenant.setSubdomain("idc");

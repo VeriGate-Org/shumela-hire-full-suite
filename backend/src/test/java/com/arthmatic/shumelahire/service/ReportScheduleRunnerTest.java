@@ -4,7 +4,9 @@ import com.arthmatic.shumelahire.config.tenant.TenantContext;
 import com.arthmatic.shumelahire.dto.ReportScheduleResponse;
 import com.arthmatic.shumelahire.entity.ReportSchedule;
 import com.arthmatic.shumelahire.entity.Tenant;
+import com.arthmatic.shumelahire.repository.EmailTemplateDataRepository;
 import com.arthmatic.shumelahire.repository.TenantDataRepository;
+import com.arthmatic.shumelahire.service.email.EmailTemplateRenderer;
 import com.arthmatic.shumelahire.service.integration.EmailService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +17,7 @@ import org.mockito.ArgumentCaptor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,6 +37,7 @@ class ReportScheduleRunnerTest {
     private ReportScheduleService schedules;
     private ReportTemplateService templates;
     private EmailService email;
+    private EmailTemplateRenderer emailTemplateRenderer;
     private ReportScheduleRunner runner;
 
     /** Due schedules per tenant id, so a test can give each tenant its own work. */
@@ -56,7 +60,16 @@ class ReportScheduleRunnerTest {
         when(schedules.due()).thenAnswer(i ->
                 dueByTenant.getOrDefault(TenantContext.getCurrentTenant(), List.of()));
 
-        runner = new ReportScheduleRunner(new TenantSweep(tenants), schedules, templates, email, "https://shumelahire.co.za");
+        // A real renderer over the real classpath default (register #141's PR A3) — these tests
+        // assert exact rendered content (the report name, the tenant link, ASCII-only subject,
+        // HTML-structure and href presence/absence), so a mocked renderer would make those checks
+        // vacuous.
+        EmailTemplateDataRepository emailTemplateDataRepository = mock(EmailTemplateDataRepository.class);
+        when(emailTemplateDataRepository.findActiveByKind(any())).thenReturn(Optional.empty());
+        emailTemplateRenderer = new EmailTemplateRenderer(emailTemplateDataRepository, "https://shumelahire.co.za");
+
+        runner = new ReportScheduleRunner(new TenantSweep(tenants), schedules, templates, email,
+                emailTemplateRenderer, "https://shumelahire.co.za");
     }
 
     @AfterEach
@@ -245,7 +258,8 @@ class ReportScheduleRunnerTest {
     @Test
     @DisplayName("no base URL means no link, rather than a link that goes nowhere")
     void omitsTheLinkWhenTheBaseUrlIsUnset() {
-        runner = new ReportScheduleRunner(new TenantSweep(tenants), schedules, templates, email, "");
+        runner = new ReportScheduleRunner(new TenantSweep(tenants), schedules, templates, email,
+                emailTemplateRenderer, "");
         when(tenants.findByStatus("ACTIVE")).thenReturn(List.of(tenant("idc", "idc", "ACTIVE")));
         dueByTenant.put("idc", List.of(due("s1", "hr@idc.co.za")));
 
