@@ -46,6 +46,8 @@ PROFILE = os.environ.get("AWS_PROFILE", "alusa-dev")
 
 DATASET = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                        "data", "idc-reference-data.json")
+OFFICES = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                       "data", "idc-office-locations.json")
 
 now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
@@ -95,9 +97,9 @@ def value_id(list_type, value):
     return str(uuid.UUID(hashlib.sha256(seed.encode()).hexdigest()[:32]))
 
 
-def item_for(list_type, value, order, active, source):
+def item_for(list_type, value, order, active, source, label=None):
     rv_id = value_id(list_type, value)
-    return {
+    item = {
         "PK": {"S": f"TENANT#{TENANT_ID}"},
         "SK": {"S": f"REFERENCE_VALUE#{rv_id}"},
         "GSI1PK": {"S": f"REFLIST#{TENANT_ID}#{list_type}"},
@@ -114,6 +116,9 @@ def item_for(list_type, value, order, active, source):
         "createdAt": {"S": now_iso},
         "updatedAt": {"S": now_iso},
     }
+    if label:
+        item["label"] = {"S": label}
+    return item
 
 
 def aws(args):
@@ -127,9 +132,23 @@ def put(item):
                   "--item", json.dumps(item)])
     if result.returncode == 0:
         return "created"
-    if "ConditionalCheckFailedException" in result.stderr:
-        return "exists"
-    return "failed"
+    if "ConditionalCheckFailedException" not in result.stderr:
+        return "failed"
+    # The row is already there and is left exactly as it is — except for a label it has never had.
+    #
+    # Never overwriting is what makes a re-run safe, and that still holds: this fills an absence,
+    # it does not replace anything. Without it, a row seeded before labels existed sits beside
+    # twenty-three that have one, and the picker reads "Brits, North West" next to a bare
+    # "Sandton" — which looks like a data fault and is only a gap in when the row was written.
+    if item.get("label"):
+        patched = aws(["dynamodb", "update-item", "--table-name", TABLE_NAME,
+                       "--key", json.dumps({"PK": item["PK"], "SK": item["SK"]}),
+                       "--update-expression", "SET label = :l",
+                       "--condition-expression", "attribute_not_exists(label)",
+                       "--expression-attribute-values", json.dumps({":l": item["label"]})])
+        if patched.returncode == 0:
+            return "labelled"
+    return "exists"
 
 
 def harvest_existing(selected):
@@ -203,6 +222,27 @@ def warn_near_duplicates(found):
             print()
 
 
+def from_offices():
+    """
+    IDC's regional-office footprint, seeded ACTIVE.
+
+    <p>Unlike the TalentLink export, this is not one candidate vocabulary among several — it is the
+    list IDC publishes as where it has offices, so it is authoritative for WORK_LOCATION and goes in
+    switched on.
+
+    <p>The province becomes the label rather than part of the value. The value is what lands on
+    every record and has to stay stable; the label is free to say "Phuthaditjhaba, Free State" for
+    a recruiter who could not place it otherwise. Putting the province inside the value is how
+    "Sandton" and "Sandton, Gauteng" became two work locations in the first place.
+    """
+    if not os.path.exists(OFFICES):
+        sys.exit(f"{OFFICES} not found.")
+    with open(OFFICES) as fh:
+        data = json.load(fh)
+    return [(e["value"], f"{e['value']}, {e['province']}")
+            for e in data.get("locations", [])]
+
+
 def from_export(selected):
     if not os.path.exists(DATASET):
         sys.exit(f"{DATASET} not found — run scripts/extract-idc-reference-data.py first.")
@@ -223,13 +263,16 @@ def main():
                         help="seed the values this tenant's records already hold, active")
     parser.add_argument("--from-idc-export", action="store_true",
                         help="seed IDC's TalentLink values alongside, retired")
+    parser.add_argument("--from-idc-offices", action="store_true",
+                        help="seed IDC's published office footprint into WORK_LOCATION, active")
     parser.add_argument("--list", action="append", metavar="LIST_TYPE",
                         help="seed only this list; repeatable. Default: every list")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    if not args.from_existing and not args.from_idc_export:
-        parser.error("choose at least one of --from-existing / --from-idc-export")
+    if not (args.from_existing or args.from_idc_export or args.from_idc_offices):
+        parser.error("choose at least one of --from-existing / --from-idc-export / "
+                     "--from-idc-offices")
 
     # Seeding one list at a time is the normal case, not the exception.
     #
@@ -250,7 +293,7 @@ def main():
 
     print(f"tenant={TENANT_ID}  table={TABLE_NAME}  profile={PROFILE}  region={REGION}\n")
 
-    planned = []  # (list_type, value, order, active, source)
+    planned = []  # (list_type, value, order, active, source, label)
 
     if args.from_existing:
         existing = harvest_existing(selected)
@@ -259,7 +302,7 @@ def main():
             # Most-used first: a recruiter's commonest grade should not be last in the dropdown.
             for order, (value, n) in enumerate(counts.most_common(), start=1):
                 planned.append((list_type, value, order, True,
-                                f"existing tenant data ({n} records)"))
+                                f"existing tenant data ({n} records)", None))
 
     if args.from_idc_export:
         if TENANT_ID != "idc":
@@ -272,11 +315,28 @@ def main():
                 # Retired on arrival: these are IDC's real values, and which set governs is a
                 # question for IDC, not something a seed script should answer by switching them on.
                 planned.append((list_type, value, order, False,
-                                "TalentLink export 2026-12-18"))
+                                "TalentLink export 2026-12-18", None))
+
+    if args.from_idc_offices:
+        if "WORK_LOCATION" not in selected:
+            parser.error("--from-idc-offices only fills WORK_LOCATION; "
+                         "drop --list or include WORK_LOCATION")
+        if TENANT_ID != "idc":
+            print(f"  note: --from-idc-offices on tenant '{TENANT_ID}', which is not idc.\n")
+        already = {(lt, v) for lt, v, *_ in planned}
+        # Alphabetical, starting at 1: twenty-four towns across nine provinces are found by
+        # spelling, not by how often anyone has used them. Reorder in the admin screen if a
+        # different order turns out to read better.
+        for order, (value, label) in enumerate(from_offices(), start=1):
+            if ("WORK_LOCATION", value) in already:
+                continue
+            planned.append(("WORK_LOCATION", value, order, True,
+                            "IDC office footprint 2027-01-02", label))
 
     tally = Counter()
-    for list_type, value, order, active, source in planned:
-        outcome = "dry-run" if args.dry_run else put(item_for(list_type, value, order, active, source))
+    for list_type, value, order, active, source, label in planned:
+        outcome = ("dry-run" if args.dry_run
+                   else put(item_for(list_type, value, order, active, source, label)))
         tally[outcome] += 1
         state = "active " if active else "retired"
         print(f"  {outcome:<8} {state} {list_type:<17} {value}")
