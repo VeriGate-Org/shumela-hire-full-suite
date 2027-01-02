@@ -39,14 +39,26 @@ class ApplicationAuthorisationTest {
      * <p>INTERVIEWER was added so a panel member can open the candidate link a hiring manager sends
      * them. It is admitted on the single-record read and on no write route — InterviewerRecordAccessTest
      * pins that second half, which is the half that matters.
+     *
+     * <p>EXECUTIVE was added for register #140 — see {@link #SELF_SERVICE}.
      */
     private static final Set<String> EXPECTED_URL_RULE =
             Set.of("HR_ADMINISTRATOR", "ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "INTERVIEWER",
-                   "APPLICANT", "EMPLOYEE");
+                   "EXECUTIVE", "APPLICANT", "EMPLOYEE");
 
-    /** The applicant-facing set: apply, see your own, withdraw, check eligibility. */
+    /**
+     * The self-service set: apply, see your own, withdraw, check eligibility.
+     *
+     * <p>Register #140: a real company employee can hold any staff role, not just the literal
+     * EMPLOYEE tier — an Administrator using the internal-mobility apply page used to be rejected
+     * outright with "Applicant ID is required". Every role gets the same self-service reach now;
+     * {@code ApplicationController.resolveApplicantForSubmission} is what still refuses an
+     * APPLICANT or EMPLOYEE naming someone other than themselves — widening this set does not widen
+     * who may impersonate another applicant.
+     */
     private static final Set<String> SELF_SERVICE =
-            Set.of("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "APPLICANT", "EMPLOYEE");
+            Set.of("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "INTERVIEWER", "EXECUTIVE",
+                   "HR_ADMINISTRATOR", "APPLICANT", "EMPLOYEE");
 
     private static final Path CONTROLLER =
             Path.of("src/main/java/com/arthmatic/shumelahire/controller/ApplicationController.java");
@@ -135,13 +147,31 @@ class ApplicationAuthorisationTest {
     @DisplayName("An employee gets the same self-service reach as an applicant")
     void anEmployeeMatchesAnApplicantOnSelfService() throws IOException {
         String source = read(CONTROLLER);
-        for (String mapping : List.of(
-                "@PostMapping\n",
-                "@PostMapping(\"/{id}/withdraw\")\n",
-                "@GetMapping(\"/can-apply\")\n")) {
+        for (String mapping : List.of("@PostMapping\n", "@GetMapping(\"/can-apply\")\n")) {
             assertEquals(new TreeSet<>(SELF_SERVICE), rolesFor(source, mapping),
                     mapping.trim() + " should treat an employee exactly as it treats an applicant");
         }
+    }
+
+    @Test
+    @DisplayName("Withdraw gives an interviewer no more than their own application")
+    void withdrawScopesInterviewerToOwnership() throws IOException {
+        // Every other role on SELF_SERVICE reaches withdraw purely by role, same as submit and
+        // can-apply. INTERVIEWER is deliberately withheld from that blanket grant here — it passes
+        // only through @applicantAccess.ownsApplication, pinned separately by
+        // InterviewerRecordAccessTest.writesStillExcludeInterviewerExceptOwnApplication.
+        String source = read(CONTROLLER);
+        Set<String> blanketRoles = rolesFor(source, "@PostMapping(\"/{id}/withdraw\")\n");
+        Set<String> expected = new TreeSet<>(SELF_SERVICE);
+        expected.remove("INTERVIEWER");
+        assertEquals(expected, blanketRoles,
+                "withdraw's role list should match every self-service role except INTERVIEWER");
+
+        int at = source.indexOf("@PostMapping(\"/{id}/withdraw\")");
+        assertTrue(at > 0, "withdraw mapping not found — did it move?");
+        String preAuthorize = source.substring(at, source.indexOf("public ResponseEntity<?> withdrawApplication"));
+        assertTrue(preAuthorize.contains("@applicantAccess.ownsApplication(authentication, #id)"),
+                "an interviewer must only withdraw an application they own");
     }
 
     @Test

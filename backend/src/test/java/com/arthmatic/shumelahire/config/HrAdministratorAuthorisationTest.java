@@ -82,7 +82,10 @@ class HrAdministratorAuthorisationTest {
             "OnboardingController.createTemplate", "OnboardingController.updateTemplate",
             "OnboardingController.deleteTemplate", "OnboardingController.updateChecklistItem",
             // A POST only because it takes a list of ids; it changes nothing.
-            "ApplicationController.bulkDownloadApplicationDocuments");
+            "ApplicationController.bulkDownloadApplicationDocuments",
+            // Register #140: this role gets the same internal-mobility self-apply reach as every
+            // other staff role — submitting for themselves, withdrawing their own submission.
+            "ApplicationController.submitApplication", "ApplicationController.withdrawApplication");
 
     /** Endpoints that name the role, on the method or through a class rule the method inherits. */
     private Set<String> admitted(boolean writesOnly) throws IOException {

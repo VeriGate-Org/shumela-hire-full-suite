@@ -75,12 +75,27 @@ public class ApplicationController {
      * <p>It is resolved from the authenticated principal rather than the payload, because a
      * client-supplied applicant id on an endpoint an applicant can reach is an authorisation hole:
      * it would let any signed-in candidate file an application in somebody else's name. Staff roles
-     * capture applications on a candidate's behalf — agency submissions, paper forms — so they may
-     * still name the applicant, and for them the field stays required.</p>
+     * still capture applications on a candidate's behalf — agency submissions, paper forms — by
+     * naming the applicant explicitly.</p>
+     *
+     * <p>Register #140: a real company employee can hold any staff role (Admin, HR Manager,
+     * Recruiter, Hiring Manager, Interviewer, Executive), not just the generic {@code EMPLOYEE}
+     * tier — and the internal-mobility self-apply page never supplies {@code applicantId}
+     * regardless of which role the applying employee holds. Treating every non-{@code APPLICANT}/
+     * {@code EMPLOYEE} role as "must name someone else" rejected every one of them with "Applicant
+     * ID is required". An absent id now always resolves the caller's own applicant record, the same
+     * way Applicant/Employee self-service already did; an explicit id is still honoured as filing on
+     * somebody else's behalf. Nothing here widens who may *impersonate* another applicant — that
+     * stays refused for Applicant and Employee exactly as before.</p>
+     *
+     * <p>Interviewer is grouped with Applicant/Employee, not with the rest of staff: an interviewer
+     * keeps the read-only boundary pinned by {@code InterviewerRecordAccessTest} everywhere else, so
+     * self-apply must not become a side door for filing on someone else's behalf — they get the
+     * same self-service reach as an Applicant or Employee, never a staff-style named submission.</p>
      */
     private String resolveApplicantForSubmission(ApplicationCreateRequest request,
                                                  Authentication authentication) {
-        if (isApplicant(authentication) || isEmployee(authentication)) {
+        if (isApplicant(authentication) || isEmployee(authentication) || isInterviewer(authentication)) {
             String ownId = resolveApplicantId(authentication);
             String supplied = request.getApplicantId();
             if (supplied != null && !supplied.equals(ownId)) {
@@ -89,11 +104,13 @@ public class ApplicationController {
             return ownId;
         }
 
-        // Staff path: unchanged. Somebody has to say who this application is for.
-        if (request.getApplicantId() == null) {
-            throw new IllegalArgumentException("Applicant ID is required");
+        // Any other staff role: an explicit id is filing on a candidate's behalf, unchanged. No id
+        // is that staff member applying for themselves — internal mobility, same as Employee.
+        String supplied = request.getApplicantId();
+        if (supplied != null) {
+            return supplied;
         }
-        return request.getApplicantId();
+        return resolveApplicantId(authentication);
     }
 
     private String resolveApplicantId(Authentication authentication) {
@@ -101,12 +118,15 @@ public class ApplicationController {
         if (email == null) {
             throw new AccessDeniedException("Applicant email missing from authentication");
         }
-        if (isEmployee(authentication)) {
-            return applicantService.resolveOrCreateApplicantIdForEmployee(email);
+        if (isApplicant(authentication)) {
+            return applicantRepository.findByEmail(email)
+                    .map(Applicant::getId)
+                    .orElseThrow(() -> new AccessDeniedException("Applicant profile not found for authenticated user"));
         }
-        return applicantRepository.findByEmail(email)
-                .map(Applicant::getId)
-                .orElseThrow(() -> new AccessDeniedException("Applicant profile not found for authenticated user"));
+        // Every staff role auto-provisions an applicant profile on first self-apply, the same way
+        // Employee already did — resolveOrCreateApplicantIdForEmployee is role-agnostic by
+        // construction, it only ever resolves or creates against an email.
+        return applicantService.resolveOrCreateApplicantIdForEmployee(email);
     }
 
     private String extractAuthenticatedEmail(Authentication authentication) {
@@ -144,12 +164,22 @@ public class ApplicationController {
         return false;
     }
 
+    private boolean isInterviewer(Authentication authentication) {
+        if (authentication == null) return false;
+        for (GrantedAuthority authority : authentication.getAuthorities()) {
+            if ("ROLE_INTERVIEWER".equals(authority.getAuthority())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Submit new application
      * POST /api/applications
      */
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'APPLICANT', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER', 'EXECUTIVE', 'HR_ADMINISTRATOR', 'APPLICANT', 'EMPLOYEE')")
     public ResponseEntity<?> submitApplication(@Valid @RequestBody ApplicationCreateRequest request,
                                                Authentication authentication) {
         try {
@@ -366,9 +396,19 @@ public class ApplicationController {
     /**
      * Withdraw application
      * POST /api/applications/{id}/withdraw
+     *
+     * <p>Every other role on this list reaches it purely by role — nothing here checks that
+     * {@code id} is the caller's own application, which is a real gap for Applicant and Employee
+     * too, just not the one register #140 asked for. INTERVIEWER is scoped on top of that existing
+     * gap rather than into it, because the role's read-only boundary is deliberately pinned
+     * elsewhere ({@code InterviewerRecordAccessTest}): {@code @applicantAccess.ownsApplication}
+     * resolves the application's applicant and compares it to the caller's own, the same email
+     * match {@code resolveApplicantId} uses to provision it, so an interviewer can withdraw their
+     * own self-application and nothing else.</p>
      */
     @PostMapping("/{id}/withdraw")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'APPLICANT', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'EXECUTIVE', 'HR_ADMINISTRATOR', 'APPLICANT', 'EMPLOYEE') "
+            + "or (hasRole('INTERVIEWER') and @applicantAccess.ownsApplication(authentication, #id))")
     public ResponseEntity<?> withdrawApplication(
             Authentication authentication,
             @PathVariable String id,
@@ -498,7 +538,7 @@ public class ApplicationController {
      * GET /api/applications/can-apply?applicantId={id}&jobAdId={id}
      */
     @GetMapping("/can-apply")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'APPLICANT', 'EMPLOYEE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR_MANAGER', 'RECRUITER', 'HIRING_MANAGER', 'INTERVIEWER', 'EXECUTIVE', 'HR_ADMINISTRATOR', 'APPLICANT', 'EMPLOYEE')")
     public ResponseEntity<?> canApplicantApplyForJob(
             @RequestParam String applicantId,
             @RequestParam String jobAdId) {

@@ -25,8 +25,17 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
  * <p>The fix resolves the applicant from the authenticated principal rather than the payload. That
  * is not only a convenience: this endpoint is reachable by {@code ROLE_APPLICANT}, so honouring a
  * client-supplied applicant id would let any signed-in candidate file an application in another
- * person's name. Staff roles legitimately submit on a candidate's behalf, so for them the field
- * remains required.</p>
+ * person's name.</p>
+ *
+ * <p>Register #140: internal mobility (an employee applying for a different internal role) hit the
+ * same shape of bug for every role except the literal {@code EMPLOYEE} tier. A real company
+ * employee can hold any staff role — Admin, HR Manager, Recruiter, Hiring Manager, Interviewer,
+ * Executive — and the self-apply page never supplies {@code applicantId} regardless of which one.
+ * Treating an absent id as "staff forgot to name someone" rejected all of them with "Applicant ID
+ * is required". An absent id now always resolves the caller's own applicant record; an explicit id
+ * is still honoured as filing on somebody else's behalf (agency submissions, paper forms). Nothing
+ * widens who may impersonate another applicant — Applicant and Employee are still refused if the
+ * supplied id does not match their own.</p>
  *
  * <p>The resolution rule is reproduced here rather than exercised through the controller, which
  * needs the full Spring security context to construct. The rule is the whole of the decision.</p>
@@ -44,13 +53,19 @@ class ApplicationSubmissionApplicantResolutionTest {
     /**
      * Mirrors ApplicationController.resolveApplicantForSubmission().
      *
-     * @param callerIsApplicant  whether the principal holds ROLE_APPLICANT
-     * @param principalApplicant the applicant the principal resolves to, if any
+     * @param callerIsSelfService whether the principal holds ROLE_APPLICANT, ROLE_EMPLOYEE, or
+     *                            ROLE_INTERVIEWER — the roles that may never name someone other
+     *                            than themselves. Interviewer joins this group, not the staff
+     *                            group below, for a reason narrower than this method's own logic:
+     *                            InterviewerRecordAccessTest pins every other write route closed to
+     *                            the role, so self-apply must not become the one place it can name
+     *                            somebody else.
+     * @param principalApplicant  the applicant the principal resolves to, if any
      */
     private String resolve(ApplicationCreateRequest request,
-                           boolean callerIsApplicant,
+                           boolean callerIsSelfService,
                            Optional<String> principalApplicant) {
-        if (callerIsApplicant) {
+        if (callerIsSelfService) {
             String ownId = principalApplicant.orElseThrow(
                     () -> new Denied("Applicant profile not found for authenticated user"));
             String supplied = request.getApplicantId();
@@ -59,10 +74,12 @@ class ApplicationSubmissionApplicantResolutionTest {
             }
             return ownId;
         }
-        if (request.getApplicantId() == null) {
-            throw new IllegalArgumentException("Applicant ID is required");
+        String supplied = request.getApplicantId();
+        if (supplied != null) {
+            return supplied;
         }
-        return request.getApplicantId();
+        return principalApplicant.orElseThrow(
+                () -> new Denied("Applicant profile not found for authenticated user"));
     }
 
     private ApplicationCreateRequest request(String applicantId) {
@@ -101,18 +118,41 @@ class ApplicationSubmissionApplicantResolutionTest {
     }
 
     @Test
-    @DisplayName("Staff still name the applicant they are capturing for")
+    @DisplayName("An interviewer applying for themselves needs no applicant id either")
+    void interviewerNeedsNoApplicantId() {
+        assertEquals(OWN_ID, resolve(request(null), true, Optional.of(OWN_ID)));
+    }
+
+    @Test
+    @DisplayName("An interviewer may not apply, or withdraw, in somebody else's name")
+    void interviewerCannotImpersonate() {
+        Denied e = assertThrows(Denied.class,
+                () -> resolve(request(SOMEONE_ELSE), true, Optional.of(OWN_ID)));
+        assertEquals("Applicants may only apply on their own behalf", e.getMessage());
+    }
+
+    @Test
+    @DisplayName("Staff may still name the applicant they are capturing for")
     void staffMayNameAnyApplicant() {
-        assertEquals(SOMEONE_ELSE, resolve(request(SOMEONE_ELSE), false, Optional.empty()),
+        assertEquals(SOMEONE_ELSE, resolve(request(SOMEONE_ELSE), false, Optional.of(OWN_ID)),
                 "agency and paper submissions are entered by staff on a candidate's behalf");
     }
 
     @Test
-    @DisplayName("Staff omitting the applicant is still a bad request, not a silent null")
-    void staffMustNameSomeone() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> resolve(request(null), false, Optional.empty()));
-        assertEquals("Applicant ID is required", e.getMessage());
+    @DisplayName("An Admin, HR Manager, Recruiter or any other staff role applying for themselves needs no applicant id either")
+    void anyStaffRoleCanSelfApply() {
+        // Register #140: an Administrator (or HR Manager, Recruiter, Hiring Manager, Interviewer,
+        // Executive) using the internal-mobility apply page used to be rejected outright — only
+        // the literal EMPLOYEE role could self-resolve. A real company employee can hold any of
+        // these system roles.
+        assertEquals(OWN_ID, resolve(request(null), false, Optional.of(OWN_ID)),
+                "internal mobility self-apply never sends an applicant id, regardless of the caller's role");
+    }
+
+    @Test
+    @DisplayName("A staff role with no resolvable applicant profile and no named applicant is still refused")
+    void staffWithNeitherIsRefused() {
+        assertThrows(Denied.class, () -> resolve(request(null), false, Optional.empty()));
     }
 
     @Test
@@ -121,7 +161,8 @@ class ApplicationSubmissionApplicantResolutionTest {
         List<String> resolved = List.of(
                 resolve(request(null), true, Optional.of(OWN_ID)),
                 resolve(request(OWN_ID), true, Optional.of(OWN_ID)),
-                resolve(request(SOMEONE_ELSE), false, Optional.empty()));
+                resolve(request(SOMEONE_ELSE), false, Optional.of(OWN_ID)),
+                resolve(request(null), false, Optional.of(OWN_ID)));
         resolved.forEach(id -> assertNotNull(id, "a null here is what the old @NotNull was guarding against"));
         assertDoesNotThrow(() -> resolve(request(null), true, Optional.of(OWN_ID)));
     }
