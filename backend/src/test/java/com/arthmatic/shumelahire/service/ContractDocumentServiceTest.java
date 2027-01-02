@@ -3,6 +3,8 @@ package com.arthmatic.shumelahire.service;
 import com.arthmatic.shumelahire.config.tenant.TenantContext;
 import com.arthmatic.shumelahire.entity.Applicant;
 import com.arthmatic.shumelahire.entity.Application;
+import com.arthmatic.shumelahire.entity.ContractClause;
+import com.arthmatic.shumelahire.entity.ContractDocumentKind;
 import com.arthmatic.shumelahire.entity.JobPosting;
 import com.arthmatic.shumelahire.entity.JobProfileVersion;
 import com.arthmatic.shumelahire.entity.Offer;
@@ -217,5 +219,25 @@ class ContractDocumentServiceTest {
         IllegalStateException thrown = org.junit.jupiter.api.Assertions.assertThrows(
                 IllegalStateException.class, () -> service.renderOfferPackage(offer));
         assertTrue(thrown.getMessage().contains("CONSULTANT"));
+    }
+
+    @Test
+    @DisplayName("previewDraft substitutes the draft's clauses for the targeted kind, without affecting the real send path")
+    void previewDraftSubstitutesOnlyTheTargetedKind() throws Exception {
+        when(applicationRepository.findById("app-1")).thenReturn(Optional.empty());
+
+        ContractClause draftClause = new ContractClause();
+        draftClause.setClauseNumber("1");
+        draftClause.setBodyTemplate("UNIQUE_DRAFT_CLAUSE_TEXT_12345");
+        draftClause.setSortOrder(0);
+
+        String draftText = textOf(service.previewDraft(
+                offer(OfferType.FULL_TIME_PERMANENT), ContractDocumentKind.PERMANENT_CONTRACT, java.util.List.of(draftClause)));
+        assertTrue(draftText.contains("UNIQUE_DRAFT_CLAUSE_TEXT_12345"),
+                "expected the draft clause body to render in place of the active template, got:\n" + draftText);
+
+        String realSendText = textOf(service.renderOfferPackage(offer(OfferType.FULL_TIME_PERMANENT)));
+        assertFalse(realSendText.contains("UNIQUE_DRAFT_CLAUSE_TEXT_12345"),
+                "the real send path must never be affected by a draft preview");
     }
 }

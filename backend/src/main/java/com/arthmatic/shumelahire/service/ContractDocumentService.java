@@ -35,6 +35,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -87,19 +88,36 @@ public class ContractDocumentService {
 
     /** What actually gets sent for signature. */
     public byte[] renderOfferPackage(Offer offer) throws IOException {
-        return render(offer);
+        return render(offer, null, null);
     }
 
     /** The same render, for staff to review before {@code sendForSignature} fires. */
     public byte[] previewOfferPackage(Offer offer) throws IOException {
-        return render(offer);
+        return render(offer, null, null);
     }
 
-    private byte[] render(Offer offer) throws IOException {
+    /**
+     * The same render, with one document kind's clauses substituted for an in-progress, unsaved
+     * draft — the contract-template editor's "preview before activating" action. Every other
+     * input (merge fields, annexure, signatory) still resolves from the real {@code offer}
+     * exactly as {@link #renderOfferPackage} would, so the draft is shown next to the *other*
+     * document kind's genuinely active clauses, not a fabricated pair.
+     */
+    public byte[] previewDraft(Offer offer, ContractDocumentKind draftKind, List<ContractClause> draftClauses)
+            throws IOException {
+        return render(offer, draftKind, draftClauses);
+    }
+
+    private byte[] render(Offer offer, ContractDocumentKind overrideKind, List<ContractClause> overrideClauses)
+            throws IOException {
         DocumentKindPair pair = resolveDocumentKindPair(offer.getOfferType());
 
-        ContractTemplate letterTemplate = activeTemplate(pair.letterKind());
-        ContractTemplate contractTemplate = activeTemplate(pair.contractKind());
+        ContractTemplate letterTemplate = pair.letterKind() == overrideKind
+                ? draftTemplate(pair.letterKind(), overrideClauses)
+                : activeTemplate(pair.letterKind());
+        ContractTemplate contractTemplate = pair.contractKind() == overrideKind
+                ? draftTemplate(pair.contractKind(), overrideClauses)
+                : activeTemplate(pair.contractKind());
 
         Applicant applicant = resolveApplicant(offer);
         Map<String, String> fields = buildMergeFields(offer, applicant);
@@ -206,6 +224,15 @@ public class ContractDocumentService {
     private ContractTemplate activeTemplate(ContractDocumentKind kind) {
         return contractTemplateRepository.findActiveByDocumentKind(kind)
                 .orElseGet(() -> ContractTemplate.defaultFor(kind));
+    }
+
+    /** An unsaved template shell wrapping a draft's clauses — never persisted, used only to feed
+     *  the same render path {@link #activeTemplate} feeds. */
+    private ContractTemplate draftTemplate(ContractDocumentKind kind, List<ContractClause> clauses) {
+        ContractTemplate draft = new ContractTemplate();
+        draft.setDocumentKind(kind);
+        draft.setClauses(clauses);
+        return draft;
     }
 
     // ── Merge fields ──────────────────────────────────────────────────────────

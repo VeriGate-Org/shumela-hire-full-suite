@@ -1,8 +1,12 @@
 package com.arthmatic.shumelahire.controller;
 
+import com.arthmatic.shumelahire.entity.ContractClause;
 import com.arthmatic.shumelahire.entity.ContractDocumentKind;
 import com.arthmatic.shumelahire.entity.ContractTemplate;
+import com.arthmatic.shumelahire.entity.Offer;
 import com.arthmatic.shumelahire.repository.ContractTemplateDataRepository;
+import com.arthmatic.shumelahire.repository.OfferDataRepository;
+import com.arthmatic.shumelahire.service.ContractDocumentService;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -14,13 +18,18 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import java.util.List;
+import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -36,6 +45,12 @@ class ContractTemplateControllerTest {
 
     @Mock
     private ContractTemplateDataRepository contractTemplateRepository;
+
+    @Mock
+    private OfferDataRepository offerRepository;
+
+    @Mock
+    private ContractDocumentService contractDocumentService;
 
     @InjectMocks
     private ContractTemplateController controller;
@@ -90,5 +105,51 @@ class ContractTemplateControllerTest {
 
         assertEquals(3, response.getBody().getVersionNumber());
         assertFalse(response.getBody().getIsActive());
+    }
+
+    @Test
+    @DisplayName("preview renders the draft's clauses against the real offer and returns PDF bytes")
+    void previewRendersDraftAgainstRealOffer() throws Exception {
+        Offer offer = new Offer();
+        offer.setId("offer-1");
+        when(offerRepository.findById("offer-1")).thenReturn(Optional.of(offer));
+
+        ContractClause clause = new ContractClause();
+        clause.setClauseNumber("1");
+        clause.setBodyTemplate("Draft wording.");
+        byte[] pdfBytes = new byte[] {1, 2, 3};
+        when(contractDocumentService.previewDraft(eq(offer), eq(ContractDocumentKind.PERMANENT_CONTRACT), any()))
+                .thenReturn(pdfBytes);
+
+        ContractTemplateController.PreviewRequest request = new ContractTemplateController.PreviewRequest();
+        request.setOfferId("offer-1");
+        request.setDocumentKind(ContractDocumentKind.PERMANENT_CONTRACT);
+        request.setClauses(List.of(clause));
+
+        ResponseEntity<?> response = controller.preview(request);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertArrayEquals(pdfBytes, (byte[]) response.getBody());
+    }
+
+    @Test
+    @DisplayName("preview surfaces an unsupported offer type as a 400, not a 500")
+    void previewSurfacesUnsupportedOfferTypeAsBadRequest() throws Exception {
+        Offer offer = new Offer();
+        offer.setId("offer-1");
+        when(offerRepository.findById("offer-1")).thenReturn(Optional.of(offer));
+        when(contractDocumentService.previewDraft(any(), any(), any()))
+                .thenThrow(new IllegalStateException(
+                        "No contract document template exists for offer type CONSULTANT"));
+
+        ContractTemplateController.PreviewRequest request = new ContractTemplateController.PreviewRequest();
+        request.setOfferId("offer-1");
+        request.setDocumentKind(ContractDocumentKind.PERMANENT_CONTRACT);
+        request.setClauses(List.of());
+
+        ResponseEntity<?> response = controller.preview(request);
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+        assertTrue(((java.util.Map<?, ?>) response.getBody()).get("error").toString().contains("CONSULTANT"));
     }
 }

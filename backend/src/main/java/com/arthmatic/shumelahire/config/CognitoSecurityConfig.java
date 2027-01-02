@@ -124,7 +124,7 @@ public class CognitoSecurityConfig {
                 .requestMatchers(new AntPathRequestMatcher("/api/admin/**")).hasRole("ADMIN")
                 // Contract clause library maintenance — must match ContractTemplateController's
                 // own @PreAuthorize exactly, or this URL rule silently overrides it.
-                .requestMatchers(new AntPathRequestMatcher("/api/contract-templates/**")).hasRole("ADMIN")
+                .requestMatchers(new AntPathRequestMatcher("/api/contract-templates/**")).hasAnyRole("ADMIN", "HR_MANAGER")
                 // Email template library — must match EmailTemplateController's own @PreAuthorize
                 // exactly, or this URL rule silently overrides it.
                 .requestMatchers(new AntPathRequestMatcher("/api/email-templates/**")).hasAnyRole("ADMIN", "HR_MANAGER")
