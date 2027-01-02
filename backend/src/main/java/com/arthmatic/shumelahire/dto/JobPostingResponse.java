@@ -20,6 +20,7 @@ public class JobPostingResponse {
     private String location;
     private EmploymentType employmentType;
     private String employmentTypeDisplayName;
+    private String contractType;
     private ExperienceLevel experienceLevel;
     private String experienceLevelDisplayName;
     private String description;
@@ -98,6 +99,7 @@ public class JobPostingResponse {
         this.location = jobPosting.getLocation();
         this.employmentType = jobPosting.getEmploymentType();
         this.employmentTypeDisplayName = jobPosting.getEmploymentType().getDisplayName();
+        this.contractType = jobPosting.getContractType();
         this.experienceLevel = jobPosting.getExperienceLevel();
         this.experienceLevelDisplayName = jobPosting.getExperienceLevel().getDisplayName();
         this.description = jobPosting.getDescription();
@@ -243,6 +245,10 @@ public class JobPostingResponse {
         return employmentTypeDisplayName;
     }
     
+    public String getContractType() { return contractType; }
+
+    public void setContractType(String contractType) { this.contractType = contractType; }
+
     public void setEmploymentTypeDisplayName(String employmentTypeDisplayName) {
         this.employmentTypeDisplayName = employmentTypeDisplayName;
     }

@@ -41,6 +41,8 @@ interface RequisitionFormData {
   department: string;
   location: string;
   employmentType: string;
+  /** Tenure. A different question from employmentType, which is hours. Register #144. */
+  contractType: string;
   salaryMin: string;
   salaryMax: string;
   description: string;
@@ -74,6 +76,7 @@ interface FormErrors {
   department?: string;
   location?: string;
   employmentType?: string;
+  contractType?: string;
   salaryMin?: string;
   salaryMax?: string;
   description?: string;
@@ -112,6 +115,7 @@ const DEFAULT_REQUISITION_DATA: RequisitionFormData = {
   department: '',
   location: '',
   employmentType: '',
+  contractType: '',
   salaryMin: '',
   salaryMax: '',
   description: '',
@@ -170,6 +174,7 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
     department: initialData.department || '',
     location: initialData.location || '',
     employmentType: initialData.employmentType || '',
+    contractType: initialData.contractType || '',
     salaryMin: initialData.salaryMin || '',
     salaryMax: initialData.salaryMax || '',
     description: initialData.description || '',
@@ -682,6 +687,46 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
         {errors.employmentType && (
           <p role="alert" className="mt-1 text-xs text-red-600">{errors.employmentType}</p>
         )}
+        <p className="mt-1 text-xs text-muted-foreground">How much time the job takes.</p>
+      </div>
+
+      <div>
+        <label htmlFor="contractType" className={labelClass}>Contract Type</label>
+        {/* Tenure, not hours — a post can be full-time AND fixed-term for 24 months. Free text
+            until the tenant seeds CONTRACT_TYPE, a picker once they have. Register #144. */}
+        <ReferenceSelect
+          listType="CONTRACT_TYPE"
+          id="contractType"
+          name="contractType"
+          value={formData.contractType}
+          onChange={handleInputChange}
+          className={inputClass}
+          placeholder="e.g. Permanent or Fixed Term Contract (24 months)"
+          emptyOptionLabel="Select Contract Type"
+        />
+        <p className="mt-1 text-xs text-muted-foreground">How long the engagement lasts.</p>
+      </div>
+
+      <div>
+        <label htmlFor="contractDuration" className={labelClass}>Contract Duration</label>
+        {/* Not a new field. `contractDuration` has been on the Requisition entity and mapped in
+            DynamoRequisitionRepository all along, and the review step already renders it — but no
+            input existed anywhere, so it could only ever be set through the API. Register #144
+            gives it one, because the alternative is encoding the term inside the contract type
+            ("Fixed Term Contract (24 months)"), which makes "every fixed-term contract ending this
+            quarter" unanswerable. Offer already models this properly as contractDurationMonths. */}
+        <input
+          type="text"
+          id="contractDuration"
+          name="contractDuration"
+          value={formData.contractDuration || ''}
+          onChange={handleInputChange}
+          className={inputClass}
+          placeholder="e.g. 24 months"
+        />
+        <p className="mt-1 text-xs text-muted-foreground">
+          Leave blank for a permanent appointment.
+        </p>
       </div>
 
       <div>

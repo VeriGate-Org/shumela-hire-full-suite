@@ -54,6 +54,8 @@ public class JobPostingItem {
     private String department;
     private String location;
     private String employmentType;
+
+    private String contractType;
     private String experienceLevel;
     private String description;
     private String requirements;
@@ -195,6 +197,9 @@ public class JobPostingItem {
 
     public String getEmploymentType() { return employmentType; }
     public void setEmploymentType(String employmentType) { this.employmentType = employmentType; }
+
+    public String getContractType() { return contractType; }
+    public void setContractType(String contractType) { this.contractType = contractType; }
 
     public String getExperienceLevel() { return experienceLevel; }
     public void setExperienceLevel(String experienceLevel) { this.experienceLevel = experienceLevel; }

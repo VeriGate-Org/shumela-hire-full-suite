@@ -413,6 +413,7 @@ public class DynamoJobPostingRepository extends DynamoRepository<JobPostingItem,
         jp.setTitle(item.getTitle());
         jp.setDepartment(item.getDepartment());
         jp.setLocation(item.getLocation());
+        jp.setContractType(item.getContractType());
         if (item.getEmploymentType() != null) {
             try { jp.setEmploymentType(EmploymentType.valueOf(item.getEmploymentType())); }
             catch (IllegalArgumentException ignored) {}
@@ -570,6 +571,7 @@ public class DynamoJobPostingRepository extends DynamoRepository<JobPostingItem,
         if (entity.getEmploymentType() != null) {
             item.setEmploymentType(entity.getEmploymentType().name());
         }
+        item.setContractType(entity.getContractType());
         if (entity.getExperienceLevel() != null) {
             item.setExperienceLevel(entity.getExperienceLevel().name());
         }

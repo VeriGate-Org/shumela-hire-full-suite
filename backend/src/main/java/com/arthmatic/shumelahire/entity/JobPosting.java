@@ -25,6 +25,9 @@ public class JobPosting extends TenantAwareEntity {
     private String location;
     
     private EmploymentType employmentType = EmploymentType.FULL_TIME;
+
+    /** Tenure, carried from the requisition. See {@link Requisition#getContractType()}. */
+    private String contractType;
     
     private ExperienceLevel experienceLevel = ExperienceLevel.MID_LEVEL;
     
@@ -336,6 +339,10 @@ public class JobPosting extends TenantAwareEntity {
     public void setEmploymentType(EmploymentType employmentType) {
         this.employmentType = employmentType;
     }
+
+    public String getContractType() { return contractType; }
+
+    public void setContractType(String contractType) { this.contractType = contractType; }
     
     public ExperienceLevel getExperienceLevel() {
         return experienceLevel;

@@ -171,6 +171,7 @@ public class JobPostingService {
         if (requisition.getEmploymentType() != null) {
             posting.setEmploymentType(requisition.getEmploymentType());
         }
+        posting.setContractType(requisition.getContractType());
         posting.setExperienceLevel(experienceLevelFor(requisition.getOccupationalLevel()));
         posting.setDescription(requisition.getDescription());
         posting.setSalaryMin(requisition.getSalaryMin());
