@@ -91,11 +91,12 @@ export default function AdminConsolePage() {
     built.push({ ...area('retention'), ...countDetail(count(policies), 'policy', 'policies') });
     built.push({ ...area('custom-fields'), ...countDetail(count(customFields), 'field', 'fields') });
 
-    // Three areas carry no figure by design. The audit log's size says nothing about whether
-    // anything is wrong, and branding and templates are either set up or they are not — none is
-    // worth a request this page would not otherwise make.
+    // These areas carry no figure by design. The audit log's size says nothing about whether
+    // anything is wrong, and branding and both template libraries are either set up or they are
+    // not — none is worth a request this page would not otherwise make.
     built.push({ ...area('audit-logs'), detail: null, state: 'settled' });
     built.push({ ...area('document-templates'), detail: null, state: 'settled' });
+    built.push({ ...area('email-templates'), detail: null, state: 'settled' });
     built.push({ ...area('branding'), detail: null, state: 'settled' });
     // Reference lists carry no figure for the reason recorded in OMITTED: the count that would
     // matter costs one request per list type.
