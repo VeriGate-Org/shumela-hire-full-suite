@@ -54,6 +54,26 @@ export interface ReferenceValueCreateRequest {
   parentId?: string | null;
 }
 
+/**
+ * A list, whatever the response actually was.
+ *
+ * <p>The `result.content || result.data || result || []` idiom used elsewhere in this directory
+ * returns the body itself when it is neither paged nor wrapped — and an object body is truthy, so
+ * `{}` comes back in place of an array. The caller then reads `.length` as `undefined`, skips its
+ * empty check, calls `.map` and throws.
+ *
+ * <p>That is not hypothetical: it took down the whole requisition form in E2E, where the catch-all
+ * route fulfils unmatched requests with `{}`. A crash inside a field should never be able to cost
+ * the page its Cancel button, and a reference list that cannot be understood is indistinguishable
+ * from an empty one — which every caller already handles.
+ */
+function asArray<T>(body: unknown): T[] {
+  if (Array.isArray(body)) return body as T[];
+  const wrapped = (body as { content?: unknown; data?: unknown } | null)?.content
+    ?? (body as { data?: unknown } | null)?.data;
+  return Array.isArray(wrapped) ? (wrapped as T[]) : [];
+}
+
 /** The message the API sends when it refuses, in preference to a generic failure. */
 async function refusal(response: Response, fallback: string): Promise<string> {
   try {
@@ -69,8 +89,7 @@ export const referenceListService = {
   async getLists(): Promise<ReferenceListMeta[]> {
     const response = await apiFetch('/api/reference-lists');
     if (!response.ok) return [];
-    const result = await response.json();
-    return result.content || result.data || result || [];
+    return asArray<ReferenceListMeta>(await response.json());
   },
 
   /**
@@ -83,15 +102,13 @@ export const referenceListService = {
     const params = activeOnly ? '?activeOnly=true' : '';
     const response = await apiFetch(`/api/reference-lists/${listType}${params}`);
     if (!response.ok) return [];
-    const result = await response.json();
-    return result.content || result.data || result || [];
+    return asArray<ReferenceValue>(await response.json());
   },
 
   async getChildren(listType: ReferenceListTypeName, id: string): Promise<ReferenceValue[]> {
     const response = await apiFetch(`/api/reference-lists/${listType}/${id}/children`);
     if (!response.ok) return [];
-    const result = await response.json();
-    return result.content || result.data || result || [];
+    return asArray<ReferenceValue>(await response.json());
   },
 
   async create(

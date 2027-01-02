@@ -14,6 +14,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import { useHrManagers } from '@/hooks/useHrManagers';
 import { useExecutives } from '@/hooks/useExecutives';
 import { departmentService } from '@/services/departmentService';
+import ReferenceSelect from '@/components/ReferenceSelect';
 import { requisitionService } from '@/services/requisitionService';
 import { jobProfileService } from '@/services/jobProfileService';
 import { JobProfile } from '@/types/jobProfile';
@@ -641,16 +642,20 @@ const RequisitionForm: React.FC<RequisitionFormProps> = ({
 
         <div>
           <label htmlFor="location" className={labelClass}>Location *</label>
-          <input
-            type="text"
+          {/* Free text until the tenant seeds WORK_LOCATION, a select once they have. Register
+              #140: this field is how "Sandton", "Sandton, Gauteng" and "IDC Snadtom" all became
+              work locations in IDC's production data. */}
+          <ReferenceSelect
+            listType="WORK_LOCATION"
             id="location"
             name="location"
             value={formData.location}
             onChange={handleInputChange}
-            aria-required="true"
+            required
             aria-invalid={!!errors.location}
             className={errors.location ? errorInputClass : inputClass}
             placeholder="e.g., New York, NY or Remote"
+            emptyOptionLabel="Select Location"
           />
           {errors.location && (
             <p role="alert" className="mt-1 text-xs text-red-600">{errors.location}</p>
