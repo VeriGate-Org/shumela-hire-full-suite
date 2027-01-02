@@ -1,0 +1,52 @@
+[
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Application Status Update",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 0,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Dear {{candidateName}},</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 1,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Thank you for your interest in the position '{{jobTitle}}'.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 2,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>After careful consideration, we have decided to move forward with other candidates.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 3,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>We encourage you to apply for other opportunities with us.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 4,
+    "conditional": false,
+    "conditionKey": null
+  }
+]

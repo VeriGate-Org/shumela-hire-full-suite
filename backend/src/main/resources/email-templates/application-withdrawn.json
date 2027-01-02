@@ -1,0 +1,79 @@
+[
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Application Withdrawn",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 0,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Dear {{candidateName}},</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 1,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Your application for the position '{{jobTitle}}' has been withdrawn as requested.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 2,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "DETAILS_BOX",
+    "heading": "Application Details",
+    "bodyTemplate": null,
+    "linkTemplate": null,
+    "rows": [
+      {
+        "label": "Position",
+        "valueTemplate": "{{jobTitle}}"
+      },
+      {
+        "label": "Application ID",
+        "valueTemplate": "{{applicationId}}"
+      },
+      {
+        "label": "Withdrawal Date",
+        "valueTemplate": "{{withdrawnAt}}"
+      },
+      {
+        "label": "Reason",
+        "valueTemplate": "{{withdrawalReason}}"
+      }
+    ],
+    "sortOrder": 3,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>You are welcome to apply for other positions or reapply for this position in the future.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 4,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Thank you for your interest in our organization.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 5,
+    "conditional": false,
+    "conditionKey": null
+  }
+]

@@ -1,0 +1,47 @@
+[
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Interview Scheduled",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 0,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Dear {{candidateName}},</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 1,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Your {{interviewRound}} for the position {{jobTitle}} has been scheduled.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 2,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "DETAILS_BOX",
+    "heading": null,
+    "bodyTemplate": null,
+    "linkTemplate": null,
+    "rows": [
+      {
+        "label": "Date",
+        "valueTemplate": "{{interviewDate}}"
+      }
+    ],
+    "sortOrder": 3,
+    "conditional": false,
+    "conditionKey": null
+  }
+]

@@ -1,0 +1,75 @@
+[
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Congratulations! You've Been Shortlisted",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 0,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Dear {{candidateName}},</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 1,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Congratulations! We are pleased to inform you that your application for the position '{{jobTitle}}' has been shortlisted.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 2,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "DETAILS_BOX",
+    "heading": "Application Details",
+    "bodyTemplate": null,
+    "linkTemplate": null,
+    "rows": [
+      {
+        "label": "Position",
+        "valueTemplate": "{{jobTitle}}"
+      },
+      {
+        "label": "Department",
+        "valueTemplate": "{{department}}"
+      },
+      {
+        "label": "Application ID",
+        "valueTemplate": "{{applicationId}}"
+      }
+    ],
+    "sortOrder": 3,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>We will be in touch soon regarding the next steps in our selection process.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 4,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Thank you for your continued interest in our organization.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 5,
+    "conditional": false,
+    "conditionKey": null
+  }
+]

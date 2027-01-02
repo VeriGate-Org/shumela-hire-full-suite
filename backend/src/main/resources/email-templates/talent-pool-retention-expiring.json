@@ -1,0 +1,52 @@
+[
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Your details are due to be removed from our talent pool",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 0,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Dear {{candidateName}},</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 1,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>You are currently on our talent pool {{poolName}}, which means we may contact you about future opportunities that match your background.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 2,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>We only keep candidate details for as long as we have a reason to. Your entry has now reached that point, so unless we hear from you we will delete it in {{noticeDays}} days.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 3,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>If you would like to stay on the pool, reply to this message and we will keep your details on file. If you would rather be removed, you do not need to do anything.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 4,
+    "conditional": false,
+    "conditionKey": null
+  }
+]

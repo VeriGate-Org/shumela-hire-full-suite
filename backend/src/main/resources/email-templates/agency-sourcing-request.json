@@ -1,0 +1,71 @@
+[
+  {
+    "clauseType": "SUBJECT",
+    "heading": null,
+    "bodyTemplate": "Sourcing request: {{jobTitle}}",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 0,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Dear {{agencyContactPerson}},</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 1,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>We would like to ask {{agencyName}} to source candidates for the following role:</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 2,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "DETAILS_BOX",
+    "heading": null,
+    "bodyTemplate": null,
+    "linkTemplate": null,
+    "rows": [
+      {
+        "label": "Position",
+        "valueTemplate": "{{jobTitle}}"
+      },
+      {
+        "label": "Department",
+        "valueTemplate": "{{department}}"
+      }
+    ],
+    "sortOrder": 3,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>{{additionalMessage}}</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 4,
+    "conditional": false,
+    "conditionKey": null
+  },
+  {
+    "clauseType": "PARAGRAPH",
+    "heading": null,
+    "bodyTemplate": "<p>Please send any suitable candidates' details to your usual contact at our HR team.</p>",
+    "linkTemplate": null,
+    "rows": [],
+    "sortOrder": 5,
+    "conditional": false,
+    "conditionKey": null
+  }
+]
