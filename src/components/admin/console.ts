@@ -178,6 +178,15 @@ export const ADMIN_AREAS: AdminArea[] = [
     permission: 'email_templates:manage',
   },
   {
+    id: 'contract-templates',
+    label: 'Contract templates',
+    href: '/admin/contract-templates',
+    description: 'The clause library behind offer letters and service contracts',
+    // HR_MANAGER-reachable, same call as email templates: the backend controller was widened
+    // from ADMIN-only to admit HR_MANAGER too.
+    permission: 'contract_templates:manage',
+  },
+  {
     id: 'audit-logs',
     label: 'Audit log',
     href: '/admin/audit-logs',
