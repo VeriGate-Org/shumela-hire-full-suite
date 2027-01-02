@@ -14,6 +14,8 @@ import com.arthmatic.shumelahire.repository.AgencySubmissionDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicantDataRepository;
 import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.JobPostingDataRepository;
+import com.arthmatic.shumelahire.service.email.EmailTemplateRenderer;
+import com.arthmatic.shumelahire.service.email.EmailTemplateRenderer.RenderedEmail;
 import com.arthmatic.shumelahire.service.integration.EmailService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -74,6 +76,9 @@ class AgencySourcingTest {
     @Mock
     private EmailService emailService;
 
+    @Mock
+    private EmailTemplateRenderer emailTemplateRenderer;
+
     @InjectMocks
     private AgencyPortalService service;
 
@@ -108,6 +113,10 @@ class AgencySourcingTest {
                 .thenAnswer(inv -> inv.getArgument(0));
         when(jobPostingRepository.findById(JOB_ID)).thenReturn(Optional.of(jobPosting));
         when(agencyProfileRepository.findById(AGENCY_ID)).thenReturn(Optional.of(agency));
+        // This test doesn't care about the rendered content — AgencyPortalServiceEmailBrandingTest
+        // owns that — just that sendEmail gets called with something.
+        when(emailTemplateRenderer.render(any(com.arthmatic.shumelahire.entity.EmailTemplateKind.class), any(), any()))
+                .thenReturn(new RenderedEmail("Sourcing request", "<html></html>", "plain"));
     }
 
     @Test

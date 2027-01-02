@@ -26,8 +26,8 @@
     "linkTemplate": "{{reportLink}}",
     "rows": [],
     "sortOrder": 2,
-    "conditional": false,
-    "conditionKey": null
+    "conditional": true,
+    "conditionKey": "HAS_REPORT_LINK"
   },
   {
     "clauseType": "PARAGRAPH",

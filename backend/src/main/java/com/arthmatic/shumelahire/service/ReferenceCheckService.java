@@ -18,8 +18,10 @@ import com.arthmatic.shumelahire.repository.ApplicationDataRepository;
 import com.arthmatic.shumelahire.repository.ReferenceCheckDataRepository;
 import com.arthmatic.shumelahire.repository.ReferenceCheckTemplateDataRepository;
 import com.arthmatic.shumelahire.repository.RequisitionDataRepository;
+import com.arthmatic.shumelahire.entity.EmailTemplateKind;
 import com.arthmatic.shumelahire.repository.TenantDataRepository;
-import com.arthmatic.shumelahire.service.email.EmailBrandKit;
+import com.arthmatic.shumelahire.service.email.EmailTemplateRenderer;
+import com.arthmatic.shumelahire.service.email.EmailTemplateRenderer.RenderedEmail;
 import com.arthmatic.shumelahire.service.integration.EmailService;
 
 import org.slf4j.Logger;
@@ -95,6 +97,9 @@ public class ReferenceCheckService {
 
     @Autowired
     private NotificationService notificationService;
+
+    @Autowired
+    private EmailTemplateRenderer emailTemplateRenderer;
 
     @Value("${APP_URL:}")
     private String appUrl;
@@ -394,20 +399,19 @@ public class ReferenceCheckService {
             }
             String jobTitle = application != null && application.getJobTitle() != null
                     ? application.getJobTitle() : null;
-            String subject = "Reminder: reference request for " + candidateName;
             String roleClause = jobTitle != null
-                    ? " for their application for the role of " + EmailBrandKit.bold(jobTitle)
+                    ? " for their application for the role of " + jobTitle
                     : " for their application";
-            String body = EmailBrandKit.paragraphOf("Dear ", EmailBrandKit.bold(referenceCheck.getRefereeName()), ",")
-                    + EmailBrandKit.paragraphOf("This is a reminder that ", EmailBrandKit.bold(candidateName),
-                            " has listed you as a reference", roleClause,
-                            ", and we have not yet received your response.")
-                    + EmailBrandKit.paragraph("Please complete the short reference form using the link below. "
-                            + "This link is for your use only.")
-                    + EmailBrandKit.cta("Complete the reference form", link)
-                    + EmailBrandKit.signOff();
-            String emailHtml = new EmailBrandKit(appUrl).render("Reminder", subject, body);
-            return emailService.sendEmail(referenceCheck.getRefereeEmail(), subject, emailHtml);
+
+            Map<String, String> fields = new HashMap<>();
+            fields.put("refereeName", referenceCheck.getRefereeName());
+            fields.put("candidateName", candidateName);
+            fields.put("roleClause", roleClause);
+            fields.put("referenceLink", link);
+            RenderedEmail rendered = emailTemplateRenderer.render(
+                    EmailTemplateKind.REFERENCE_CHECK_REMINDER, fields, null);
+
+            return emailService.sendEmail(referenceCheck.getRefereeEmail(), rendered.subject(), rendered.html());
         } catch (RuntimeException e) {
             logger.error("Error sending reference-check reminder for request {}: {}",
                     referenceCheck.getId(), e.getMessage(), e);
@@ -486,17 +490,17 @@ public class ReferenceCheckService {
                 return false;
             }
             String candidateName = resolveCandidateName(application);
-            String subject = "Reference request for " + candidateName;
-            String body = EmailBrandKit.paragraphOf("Dear ", EmailBrandKit.bold(referenceCheck.getRefereeName()), ",")
-                    + EmailBrandKit.paragraphOf(EmailBrandKit.bold(candidateName),
-                            " has listed you as a reference for their application for the role of ",
-                            EmailBrandKit.bold(application.getJobTitle()), ".")
-                    + EmailBrandKit.paragraph("Please complete the short reference form using the link below. "
-                            + "This link is for your use only and expires in " + TOKEN_VALIDITY_DAYS + " days.")
-                    + EmailBrandKit.cta("Complete the reference form", link)
-                    + EmailBrandKit.signOff();
-            String emailHtml = new EmailBrandKit(appUrl).render("Reference request", subject, body);
-            return emailService.sendEmail(referenceCheck.getRefereeEmail(), subject, emailHtml);
+
+            Map<String, String> fields = new HashMap<>();
+            fields.put("refereeName", referenceCheck.getRefereeName());
+            fields.put("candidateName", candidateName);
+            fields.put("jobTitle", application.getJobTitle());
+            fields.put("tokenValidityDays", String.valueOf(TOKEN_VALIDITY_DAYS));
+            fields.put("referenceLink", link);
+            RenderedEmail rendered = emailTemplateRenderer.render(
+                    EmailTemplateKind.REFERENCE_CHECK_REQUEST, fields, null);
+
+            return emailService.sendEmail(referenceCheck.getRefereeEmail(), rendered.subject(), rendered.html());
         } catch (RuntimeException e) {
             logger.error("Error sending reference-check email for request {}: {}",
                     referenceCheck.getId(), e.getMessage(), e);
