@@ -242,16 +242,10 @@ public final class ContractPdfRenderer {
         return lines;
     }
 
-    /** Merges {@code {{tokenName}}} placeholders in a clause's body template against a field map,
-     *  leaving unresolved tokens visible rather than silently blank — a missing merge field should
-     *  be an obvious review flag in the preview, not an invisible gap. */
+    /** Merges {@code {{tokenName}}} placeholders in a clause's body template against a field map.
+     *  Delegates to {@link TemplateMergeUtils#merge}, shared with {@code EmailTemplateRenderer} —
+     *  identical logic, no reason for two copies. */
     public static String merge(String bodyTemplate, Map<String, String> fields) {
-        if (bodyTemplate == null) return "";
-        String result = bodyTemplate;
-        for (Map.Entry<String, String> entry : fields.entrySet()) {
-            String value = entry.getValue() != null ? entry.getValue() : "";
-            result = result.replace("{{" + entry.getKey() + "}}", value);
-        }
-        return result;
+        return TemplateMergeUtils.merge(bodyTemplate, fields);
     }
 }
