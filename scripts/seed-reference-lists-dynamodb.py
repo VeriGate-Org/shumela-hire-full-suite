@@ -13,18 +13,22 @@ already in use becomes a permitted value, so switching enforcement on later refu
 is already there. IDC's real TalentLink values go in alongside but retired, so somebody can
 activate them deliberately and decide what happens to the records still pointing at the old ones.
 
-That matters here specifically: IDC's production records carry grades 5/C4/D3/D4, TalentLink says
-A/M/M1/P/S Band, and IDC's published framework says E/M2/M1/M/P/A. Three sets, no two the same.
-This script does not choose between them — it makes all of them visible and lets IDC choose.
+On job grades specifically, an earlier version of this note claimed IDC's production records
+disagree with IDC's own export — "three sets, no two the same". Checking the data disproved that.
+IDC's recruitment records (requisition, job profile) grade on "P Band", which is the export's
+"P-Band" spelled differently; only the salary recommendations carry 5/C4/D3/D4, and uThukela's
+employee records carry B3/C1/C2/C3 — that is Paterson, the scheme SA salary survey data uses.
+Two vocabularies doing two jobs, not three rival schemes. See EXISTING_FIELDS for what follows
+from that.
 
 Usage:
   AWS_PROFILE=alusa-dev DYNAMODB_TABLE_NAME=shumelahire-dev-data TENANT_ID=idc \\
     python3 scripts/seed-reference-lists-dynamodb.py \\
       --from-existing --from-idc-export --list WORK_LOCATION [--dry-run]
 
---list seeds one list and leaves the rest alone, which is the normal case. Work location is ready;
-job grade is not, because three different grade schemes are in play and seeding one as active would
-make "which scheme governs" look answered. Omit --list only when you intend every list at once.
+--list seeds one list and leaves the rest alone, which is the normal case. Work location is done;
+job grade still waits on IDC confirming whether the band scheme in their framework (E/M2/M1/M/P/A)
+is the one recruitment should offer. Omit --list only when you intend every list at once.
 
 Nothing is ever overwritten: a conditional put leaves a value that is already there alone, so a
 re-run cannot undo an edit somebody has made in the admin screen.
@@ -58,8 +62,30 @@ now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 # Sandton" — not a place a job is based. Harvesting without the filter put boardrooms into the
 # work-location list on the first dry run, which is the same conflation register #139 set out to
 # avoid and would have been baked in by its own seeder.
+# The prefixes below are the SK spellings DynamoDB actually uses, which are NOT derived from the
+# entity class names and are not internally consistent: JOB_POSTING# and JOB_AD# carry underscores,
+# JOBPROFILE# and JOBPROFILEVERSION# do not. "JOB_PROFILE#" was configured here and matches nothing
+# at all, so every job profile's grade was silently skipped — the harvest simply came back smaller.
+# A missing prefix cannot announce itself, which is why warn_unmatched_prefixes exists below.
+#
+# SALREC# is excluded from JOB_GRADE deliberately, and this is the important one.
+#
+# What is observed: IDC's recruitment records (requisition, job profile) grade on "P Band", while
+# IDC's salary recommendations grade on 5/C4/D3/D4 and uThukela's employee records on B3/C1/C2/C3.
+# Two different vocabularies, split cleanly by record type rather than scattered at random.
+#
+# What is inferred, and worth confirming with IDC: the C/D form looks like Paterson, which is what
+# South African salary survey data is published against — so benchmarking would be speaking the
+# market's language on purpose rather than holding bad data. If that is right, mixing SALREC into
+# JOB_GRADE would merge two scales, and constraining SalaryRecommendation.jobGrade to IDC's bands
+# would break benchmarking. If it is wrong and SALREC is simply seeded demo data, this exclusion
+# costs nothing either way — which is why it is safe to act on the inference now and confirm later.
+#
+# JOBPROFILEVERSION# is excluded too, for a duller reason: a version is a snapshot the system writes
+# from the profile, not something anybody types, so its grade is always a grade the profile already
+# had.
 EXISTING_FIELDS = {
-    "JOB_GRADE": ("jobGrade", ("REQUISITION#", "JOB_PROFILE#", "EMPLOYEE#")),
+    "JOB_GRADE": ("jobGrade", ("REQUISITION#", "JOBPROFILE#", "EMPLOYEE#")),
     "DEPARTMENT": ("department", ("REQUISITION#", "JOB_POSTING#", "JOB_AD#", "APPLICATION#")),
     "WORK_LOCATION": ("location", ("REQUISITION#", "JOB_POSTING#", "JOB_AD#")),
 }
@@ -168,13 +194,21 @@ def harvest_existing(selected):
 
     found = {k: Counter() for k in fields}
     skipped = Counter()
-    for row in json.loads(result.stdout).get("Items", []):
+    # Per configured prefix, how many records it actually matched. A prefix that matches nothing is
+    # the failure this whole function cannot otherwise report: the harvest just comes back smaller.
+    matched = {(lt, p): 0 for lt, (_, prefixes) in fields.items() for p in prefixes}
+    seen_prefixes = Counter()
+    rows = json.loads(result.stdout).get("Items", [])
+    for row in rows:
         if row.get("PK", {}).get("S") != f"TENANT#{TENANT_ID}":
             continue
         sk = row.get("SK", {}).get("S", "")
+        seen_prefixes[sk.split("#")[0]] += 1
         for list_type, (attribute, prefixes) in fields.items():
-            if not sk.startswith(prefixes):
+            hit = next((p for p in prefixes if sk.startswith(p)), None)
+            if hit is None:
                 continue
+            matched[(list_type, hit)] += 1
             v = row.get(attribute, {}).get("S")
             if not v:
                 continue
@@ -183,12 +217,39 @@ def harvest_existing(selected):
                 continue
             found[list_type][v.strip()] += 1
 
+    warn_unmatched_prefixes(matched, seen_prefixes)
+
     if skipped:
         print("  skipped as not a real value:")
         for entry, n in skipped.most_common():
             print(f"    {entry}  ({n} records)")
         print()
     return found
+
+
+def warn_unmatched_prefixes(matched, seen_prefixes):
+    """
+    Say when a configured record-type prefix matched nothing at all.
+
+    <p>The SK spellings are not derived from the entity class names and are not consistent with each
+    other — {@code JOB_POSTING#} and {@code JOB_AD#} carry underscores, {@code JOBPROFILE#} does not.
+    {@code JOB_PROFILE#} was configured for JOB_GRADE and matched zero records, so every job
+    profile's grade was skipped and the harvest simply came back smaller. Nothing failed; there was
+    nothing to see.
+
+    <p>Zero matches is not proof of a typo — a tenant may genuinely have no records of that type —
+    so this reports rather than exits, and prints the prefixes that do exist so the right spelling
+    is visible next to the wrong one.
+    """
+    dead = [(lt, p) for (lt, p), n in sorted(matched.items()) if n == 0]
+    if not dead:
+        return
+    print("  prefixes that matched no records:")
+    for list_type, prefix in dead:
+        near = [p for p in seen_prefixes if p.replace("_", "") == prefix.rstrip("#").replace("_", "")]
+        hint = f"  — did you mean {near[0]}# ?" if near else ""
+        print(f"    {list_type}: {prefix}{hint}")
+    print(f"    this tenant has: {', '.join(sorted(seen_prefixes))}\n")
 
 
 def warn_near_duplicates(found):
