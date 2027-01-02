@@ -246,6 +246,12 @@ public class SecurityConfig {
                 // above.
                 .requestMatchers(new AntPathRequestMatcher("/api/job-templates/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "HR_ADMINISTRATOR")
 
+                // Register #139: the tenant's reference lists. Must stay identical to the rule in
+                // CognitoSecurityConfig — HrAdministratorAuthorisationTest compares the two configs
+                // path for path, and caught this rule existing in only one of them, which would
+                // have meant dev and prod disagreeing about who can reach it.
+                .requestMatchers(new AntPathRequestMatcher("/api/reference-lists/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "HR_ADMINISTRATOR")
+
                 // Document template endpoints
                 .requestMatchers(new AntPathRequestMatcher("/api/document-templates/**")).hasAnyRole("ADMIN", "HR_MANAGER")
 

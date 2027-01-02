@@ -216,6 +216,15 @@ public class CognitoSecurityConfig {
                 // three roles match JobAdTemplateController's own class-level @PreAuthorize.
                 .requestMatchers(new AntPathRequestMatcher("/api/job-templates/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "HR_ADMINISTRATOR")
 
+                // Register #139: the tenant's reference lists (job grades, departments, work
+                // locations, contract types, sourcing channels). Stated explicitly rather than
+                // left to fall through to "/api/**" -> authenticated(), which the job-templates
+                // note above records as having let any authenticated role — APPLICANT included —
+                // reach a controller. Reading a list is open to everyone who fills in a form; the
+                // write endpoints narrow to ADMIN/HR_MANAGER at the method level, which this rule
+                // must stay wide enough not to override.
+                .requestMatchers(new AntPathRequestMatcher("/api/reference-lists/**")).hasAnyRole("ADMIN", "HR_MANAGER", "RECRUITER", "HIRING_MANAGER", "HR_ADMINISTRATOR")
+
                 // CV upload. APPLICANT is included so a candidate can attach their own CV;
                 // the controller restricts them to their own record, since a supplied applicantId
                 // would otherwise let anyone attach a document to somebody else's file.
