@@ -3,7 +3,7 @@ import { apiFetch } from '@/lib/api-fetch';
 /**
  * The tenant's controlled lists.
  *
- * <p>Register #140, wiring the tables register #139 built. Until this existed the API at
+ * <p>Register #144, wiring the tables register #139 built. Until this existed the API at
  * `/api/reference-lists` had no caller at all — a complete backend with no consumer.
  *
  * <p><b>Ids are UUID strings.</b> `Department.id` next door is a `number`, and copying that shape

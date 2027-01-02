@@ -26,7 +26,7 @@ import {
 /**
  * The tenant's controlled lists.
  *
- * <p>Register #140. Register #139 built the tables, the repository, the service and a full CRUD
+ * <p>Register #144. Register #139 built the tables, the repository, the service and a full CRUD
  * API, and then nothing called any of it — <em>"retired by hand in the admin screen"</em> appears
  * in two of my own comments describing a screen that did not exist. This is that screen.
  *

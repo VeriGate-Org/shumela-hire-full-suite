@@ -2,7 +2,7 @@
 """
 Retire a reference value, or reinstate one, without the admin screen.
 
-Register #140. The screen that normally does this (/admin/reference-lists) and the API behind it
+Register #144. The screen that normally does this (/admin/reference-lists) and the API behind it
 both landed after v2.35.0, so neither is in production yet — and the values seeded on 2 Jan 2027
 need correcting before the release that will first show them in a picker. This is the stopgap for
 that window.

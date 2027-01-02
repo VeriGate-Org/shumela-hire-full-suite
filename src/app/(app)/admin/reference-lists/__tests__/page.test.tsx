@@ -6,7 +6,7 @@ import AdminReferenceListsPage from '../page';
 /**
  * The reference lists admin screen.
  *
- * <p>Register #140. Register #139 built the tables and a full CRUD API, and nothing called any of
+ * <p>Register #144. Register #139 built the tables and a full CRUD API, and nothing called any of
  * it — including two of my own comments telling the reader that values are "retired by hand in the
  * admin screen", a screen that did not exist.
  *
