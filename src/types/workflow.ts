@@ -48,6 +48,15 @@ export interface RequisitionData {
   department: string;
   location: string;
   employmentType: string;
+  /**
+   * Tenure — register #144.
+   *
+   * <p>Separate from employmentType, which is hours: a post can be full-time and fixed-term for
+   * 24 months. The contractDuration below is older than this and was already declared — it has
+   * been on the entity, mapped in DynamoRequisitionRepository and rendered in the review step all
+   * along, with no input anywhere to set it.
+   */
+  contractType?: string;
   salaryMin?: number;
   salaryMax?: number;
   description: string;

@@ -88,6 +88,8 @@ class JobPostingFromRequisitionTest {
         requisition.setDepartment("Finance");
         requisition.setLocation("Sandton");
         requisition.setEmploymentType(EmploymentType.FULL_TIME);
+        requisition.setContractType("Fixed Term Contract");
+        requisition.setContractDuration("24 months");
         requisition.setOccupationalLevel("Professionally Qualified");
         requisition.setDescription("Analyse investment proposals.");
         requisition.setSalaryMin(new BigDecimal("700000"));
@@ -123,6 +125,10 @@ class JobPostingFromRequisitionTest {
         assertEquals("Finance", draft.getDepartment());
         assertEquals("Sandton", draft.getLocation());
         assertEquals(EmploymentType.FULL_TIME, draft.getEmploymentType());
+        // Hours and tenure both carry, and they disagree on purpose: this post is full-time AND
+        // fixed-term for 24 months. A single field could not say that, which is why register #144
+        // split them — and why this assertion is the one that would catch the copy being dropped.
+        assertEquals("Fixed Term Contract", draft.getContractType());
         assertEquals(ExperienceLevel.SENIOR, draft.getExperienceLevel());
         assertEquals("Analyse investment proposals.", draft.getDescription());
         assertEquals(new BigDecimal("900000"), draft.getSalaryMax());

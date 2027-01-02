@@ -224,6 +224,7 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         entity.setJobTitle(item.getJobTitle());
         entity.setDepartment(item.getDepartment());
         entity.setLocation(item.getLocation());
+        entity.setContractType(item.getContractType());
         if (item.getEmploymentType() != null) {
             entity.setEmploymentType(EmploymentType.valueOf(item.getEmploymentType()));
         }
@@ -372,6 +373,7 @@ public class DynamoRequisitionRepository extends DynamoRepository<RequisitionIte
         item.setJobTitle(entity.getJobTitle());
         item.setDepartment(entity.getDepartment());
         item.setLocation(entity.getLocation());
+        item.setContractType(entity.getContractType());
         if (entity.getEmploymentType() != null) {
             item.setEmploymentType(entity.getEmploymentType().name());
         }

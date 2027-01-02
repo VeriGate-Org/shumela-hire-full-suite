@@ -17,6 +17,19 @@ public class Requisition extends TenantAwareEntity {
 
     private EmploymentType employmentType;
 
+    /**
+     * How long the engagement lasts — "Permanent", "Fixed Term Contract (24 months)", "Graduate".
+     *
+     * <p>A different question from {@link #employmentType}, which is hours: a post can be full-time
+     * AND fixed-term for 24 months. They were one field until register #144, and the strain shows in
+     * production — CONTRACT appears in employmentType because tenure had nowhere else to go, and
+     * JobAdTemplate carries a third spelling ("Fixed-term Contract") as free text.
+     *
+     * <p>A String rather than an enum, backed by the CONTRACT_TYPE reference list: IDC's nine values
+     * are seven durations of fixed term, which no product-wide enum can enumerate for every tenant.
+     */
+    private String contractType;
+
     private BigDecimal salaryMin;
 
     private BigDecimal salaryMax;
@@ -245,6 +258,9 @@ public class Requisition extends TenantAwareEntity {
 
     public EmploymentType getEmploymentType() { return employmentType; }
     public void setEmploymentType(EmploymentType employmentType) { this.employmentType = employmentType; }
+
+    public String getContractType() { return contractType; }
+    public void setContractType(String contractType) { this.contractType = contractType; }
 
     public BigDecimal getSalaryMin() { return salaryMin; }
     public void setSalaryMin(BigDecimal salaryMin) { this.salaryMin = salaryMin; }
