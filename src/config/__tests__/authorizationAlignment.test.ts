@@ -140,6 +140,10 @@ describe('Authorization alignment', () => {
     expectNavRoles('compliance', ['ADMIN']);
     expectNavRoles('departments', ['ADMIN']);
     expectNavRoles('custom-fields', ['ADMIN']);
+    // Narrower than ReferenceValueController, whose writes admit HR_MANAGER too — the same console
+    // narrowing departments carries, for the same reason: which values a field may hold is tenant
+    // configuration, not HR work. The capability is unchanged; only the door is.
+    expectNavRoles('reference-lists', ['ADMIN']);
     expectNavRoles('hr-analytics', ['ADMIN', 'HR_MANAGER', 'EXECUTIVE', 'HIRING_MANAGER', 'RECRUITER']);
     // ReportExportController is ADMIN/HR_MANAGER only — EXECUTIVE was never
     // admitted, so the entry it used to get here would have 403'd. The nav

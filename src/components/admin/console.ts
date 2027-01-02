@@ -56,6 +56,11 @@ export const OMITTED: Record<string, string> = {
     + 'costs one request per document.',
   'document retention — policies with no period set':
     'No field on the policy distinguishes "not set" from "set to zero".',
+  'reference lists — lists populated':
+    'The useful figure is how many of the lists have any values, which is the difference between '
+    + 'this area doing something and being inert. /api/reference-lists returns only which lists '
+    + 'exist — always five — so the count costs one request per list type, nearly doubling what '
+    + 'this page fetches. Omitted on the same grounds as the acknowledgement count above.',
 };
 
 /**
@@ -92,6 +97,16 @@ export const ADMIN_AREAS: AdminArea[] = [
     href: '/admin/departments',
     description: 'The organisational units vacancies are raised against',
     permission: 'manage_departments',
+  },
+  {
+    id: 'reference-lists',
+    label: 'Reference lists',
+    href: '/admin/reference-lists',
+    description: 'The values job grade, work location and contract type may hold',
+    // ADMIN only, the same narrowing departments carries: the values a field may hold is tenant
+    // configuration rather than HR work. The backend still admits HR_MANAGER to the write
+    // endpoints, so this narrows the console door, not the capability.
+    permission: 'manage_reference_lists',
   },
   {
     id: 'company-documents',

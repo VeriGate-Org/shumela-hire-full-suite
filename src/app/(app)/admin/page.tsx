@@ -97,6 +97,9 @@ export default function AdminConsolePage() {
     built.push({ ...area('audit-logs'), detail: null, state: 'settled' });
     built.push({ ...area('document-templates'), detail: null, state: 'settled' });
     built.push({ ...area('branding'), detail: null, state: 'settled' });
+    // Reference lists carry no figure for the reason recorded in OMITTED: the count that would
+    // matter costs one request per list type.
+    built.push({ ...area('reference-lists'), detail: null, state: 'settled' });
     built.push({ ...area('reference-check-questions'), detail: null, state: 'settled' });
     built.push({ ...area('interview-questions'), detail: null, state: 'settled' });
     built.push({ ...area('interview-guides'), detail: null, state: 'settled' });
