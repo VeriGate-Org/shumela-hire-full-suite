@@ -1,0 +1,30 @@
+{
+  "_source": "Derived from IDC's TalentLink export (scripts/data/idc-reference-data.json, employment.contract_types), which lists nine values.",
+  "_decision": "Arthur, 2 January 2027: go with the four kinds. The export's nine values are four kinds of engagement with the term written into seven of them — 'Fixed Term Contract (12 months)' through '(60 months)'. The term now lives in Requisition.contractDuration, which already existed on the entity and gained an input in register #144, so encoding it here too would let one requisition claim 24 months in one field and 36 in the other. Four kinds plus a duration also makes 'every fixed-term contract ending this quarter' answerable, which the nine-value form never could.",
+  "_captured": "2027-01-02",
+  "contractTypes": [
+    {
+      "value": "Permanent",
+      "collapsedFrom": ["Permanent"]
+    },
+    {
+      "value": "Fixed Term Contract",
+      "collapsedFrom": [
+        "Fixed Term Contract (12 months)",
+        "Fixed Term Contract (18 months)",
+        "Fixed Term Contract (24 months)",
+        "Fixed Term Contract (36 months)",
+        "Fixed Term Contract (40 months)",
+        "Fixed Term Contract (60 months)"
+      ]
+    },
+    {
+      "value": "Fixed Term Contractor",
+      "collapsedFrom": ["Fixed Term Contractor"]
+    },
+    {
+      "value": "Graduate",
+      "collapsedFrom": ["Graduate"]
+    }
+  ]
+}

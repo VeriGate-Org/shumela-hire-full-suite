@@ -50,8 +50,35 @@ PROFILE = os.environ.get("AWS_PROFILE", "alusa-dev")
 
 DATASET = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                        "data", "idc-reference-data.json")
-OFFICES = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                       "data", "idc-office-locations.json")
+def _data(name):
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", name)
+
+
+OFFICES = _data("idc-office-locations.json")
+
+# Lists where IDC has given a definitive answer, seeded ACTIVE.
+#
+# Distinct from the TalentLink export, which is one candidate vocabulary among several and goes in
+# retired. These are decisions: the office footprint Arthur supplied, and the four contract kinds
+# he chose over the export's nine. Each entry is (file, json key, how to read one row).
+CURATED = {
+    "WORK_LOCATION": (
+        OFFICES, "locations",
+        # The province is the LABEL, never part of the value. The value lands on every record and
+        # has to stay stable; the label is free to say "Phuthaditjhaba, Free State" for a recruiter
+        # who could not place it. Putting the province inside the value is how "Sandton" and
+        # "Sandton, Gauteng" became two work locations in the first place.
+        lambda e: (e["value"], f"{e['value']}, {e['province']}"),
+        "IDC office footprint 2027-01-02",
+    ),
+    "CONTRACT_TYPE": (
+        _data("idc-contract-types.json"), "contractTypes",
+        # No label: "Permanent" reads as itself. The term that the export wrote into seven of its
+        # nine values lives in Requisition.contractDuration instead.
+        lambda e: (e["value"], None),
+        "IDC contract kinds 2027-01-02",
+    ),
+}
 
 now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
@@ -283,25 +310,20 @@ def warn_near_duplicates(found):
             print()
 
 
-def from_offices():
+def from_curated(list_type):
     """
-    IDC's regional-office footprint, seeded ACTIVE.
+    A list IDC has settled, read from its committed data file.
 
-    <p>Unlike the TalentLink export, this is not one candidate vocabulary among several — it is the
-    list IDC publishes as where it has offices, so it is authoritative for WORK_LOCATION and goes in
-    switched on.
-
-    <p>The province becomes the label rather than part of the value. The value is what lands on
-    every record and has to stay stable; the label is free to say "Phuthaditjhaba, Free State" for
-    a recruiter who could not place it otherwise. Putting the province inside the value is how
-    "Sandton" and "Sandton, Gauteng" became two work locations in the first place.
+    <p>Seeded active, unlike the TalentLink export. The export is one candidate vocabulary among
+    several and which governs is IDC's call; these files record a call already made, so leaving
+    them retired would mean nobody could use the answer.
     """
-    if not os.path.exists(OFFICES):
-        sys.exit(f"{OFFICES} not found.")
-    with open(OFFICES) as fh:
+    path, key, read_row, _ = CURATED[list_type]
+    if not os.path.exists(path):
+        sys.exit(f"{path} not found.")
+    with open(path) as fh:
         data = json.load(fh)
-    return [(e["value"], f"{e['value']}, {e['province']}")
-            for e in data.get("locations", [])]
+    return [read_row(e) for e in data.get(key, [])]
 
 
 def from_export(selected):
@@ -324,16 +346,18 @@ def main():
                         help="seed the values this tenant's records already hold, active")
     parser.add_argument("--from-idc-export", action="store_true",
                         help="seed IDC's TalentLink values alongside, retired")
-    parser.add_argument("--from-idc-offices", action="store_true",
-                        help="seed IDC's published office footprint into WORK_LOCATION, active")
+    parser.add_argument("--from-idc-curated", "--from-idc-offices", action="store_true",
+                        dest="from_idc_curated",
+                        help="seed the lists IDC has settled (work location, contract type), active. "
+                             "--from-idc-offices is the old name for this and still works.")
     parser.add_argument("--list", action="append", metavar="LIST_TYPE",
                         help="seed only this list; repeatable. Default: every list")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    if not (args.from_existing or args.from_idc_export or args.from_idc_offices):
+    if not (args.from_existing or args.from_idc_export or args.from_idc_curated):
         parser.error("choose at least one of --from-existing / --from-idc-export / "
-                     "--from-idc-offices")
+                     "--from-idc-curated")
 
     # Seeding one list at a time is the normal case, not the exception.
     #
@@ -378,21 +402,23 @@ def main():
                 planned.append((list_type, value, order, False,
                                 "TalentLink export 2026-12-18", None))
 
-    if args.from_idc_offices:
-        if "WORK_LOCATION" not in selected:
-            parser.error("--from-idc-offices only fills WORK_LOCATION; "
-                         "drop --list or include WORK_LOCATION")
+    if args.from_idc_curated:
+        curated = [lt for lt in CURATED if lt in selected]
+        if not curated:
+            parser.error("--from-idc-curated fills " + "/".join(sorted(CURATED))
+                         + "; --list names none of them")
         if TENANT_ID != "idc":
-            print(f"  note: --from-idc-offices on tenant '{TENANT_ID}', which is not idc.\n")
+            print(f"  note: --from-idc-curated on tenant '{TENANT_ID}', which is not idc.\n")
         already = {(lt, v) for lt, v, *_ in planned}
-        # Alphabetical, starting at 1: twenty-four towns across nine provinces are found by
-        # spelling, not by how often anyone has used them. Reorder in the admin screen if a
-        # different order turns out to read better.
-        for order, (value, label) in enumerate(from_offices(), start=1):
-            if ("WORK_LOCATION", value) in already:
-                continue
-            planned.append(("WORK_LOCATION", value, order, True,
-                            "IDC office footprint 2027-01-02", label))
+        for list_type in curated:
+            source = CURATED[list_type][3]
+            # Source order, starting at 1. The files are written in the order they should read —
+            # locations alphabetically, because twenty-four towns are found by spelling; contract
+            # kinds commonest first, because there are four and Permanent is most of them.
+            for order, (value, label) in enumerate(from_curated(list_type), start=1):
+                if (list_type, value) in already:
+                    continue
+                planned.append((list_type, value, order, True, source, label))
 
     tally = Counter()
     for list_type, value, order, active, source, label in planned:
